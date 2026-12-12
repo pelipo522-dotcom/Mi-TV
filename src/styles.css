@@ -82,3 +82,51 @@ h1 { font-size:clamp(29px,7vw,39px); line-height:1.08; letter-spacing:-1.6px; ma
 .provider-status { color:#8191a6; font-size:9px; line-height:1.5; margin:9px 0; }
 .provider-attributions { display:flex; flex-wrap:wrap; gap:12px; padding-top:9px; border-top:1px solid var(--line); }
 .provider-attributions a { color:#9fb0c5; font-size:9px; text-decoration:underline; text-underline-offset:3px; }
+
+/* Functional daily agenda */
+.agenda-toolbar { margin-top:24px; padding:16px; border:1px solid var(--line); border-radius:17px; background:var(--panel); }
+.date-navigation { display:flex; align-items:center; justify-content:space-between; gap:10px; }
+.date-arrow { display:grid; place-items:center; flex:0 0 38px; width:38px; height:38px; border:1px solid var(--line); border-radius:12px; background:#1a2637; color:var(--green); font-size:25px; }
+.date-picker-label,.filter-label { display:flex; flex-direction:column; gap:7px; color:var(--muted); font-size:10px; font-weight:700; }
+.date-picker-label { flex:1; text-align:center; }
+.date-picker-label input,.filter-label select { width:100%; min-height:42px; padding:9px 11px; border:1px solid var(--line); border-radius:10px; background:#0b1320; color:#f4f7fb; font:inherit; font-size:13px; }
+.today-button { display:block; margin:12px auto 16px; border:0; background:transparent; color:var(--green); font-size:11px; font-weight:800; }
+.filter-label select { font-size:12px; }
+.agenda-summary { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-top:17px; padding:15px 17px; border:1px solid rgba(49,214,160,.17); border-radius:15px; background:#10231f; }
+.agenda-summary div { display:grid; grid-template-columns:auto auto; align-items:baseline; column-gap:9px; }
+.agenda-summary .eyebrow { grid-column:1 / -1; margin-bottom:4px; }
+.agenda-summary strong { color:var(--green); font-size:25px; }
+.agenda-summary span { color:var(--muted); font-size:10px; }
+.agenda-list { padding:17px; border:1px solid var(--line); border-radius:17px; background:#0e1521; }
+.event-card { border-bottom:1px solid var(--line); }
+.event-card:last-child { border-bottom:0; }
+.event-toggle { display:flex; width:100%; align-items:center; justify-content:space-between; gap:12px; padding:15px 2px; border:0; background:transparent; text-align:left; }
+.event-main { min-width:0; }
+.event-competition { color:var(--green); font-size:9px; font-weight:800; letter-spacing:.6px; text-transform:uppercase; margin-bottom:6px; }
+.event-teams { display:flex; align-items:center; flex-wrap:wrap; gap:6px; font-size:13px; font-weight:750; line-height:1.4; }
+.versus { color:#718198; font-size:10px; font-weight:500; }
+.event-meta { color:var(--muted); font-size:10px; margin-top:6px; text-transform:capitalize; }
+.event-trailing { display:flex; align-items:center; gap:10px; }
+.event-score { font-size:14px; white-space:nowrap; }
+.expand-chevron { display:grid; place-items:center; width:24px; height:24px; border:1px solid var(--line); border-radius:8px; color:#aab8c9; }
+.event-detail { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; padding:4px 3px 16px; }
+.event-detail div { display:flex; flex-direction:column; gap:4px; min-width:0; }
+.event-detail span { color:var(--muted); font-size:9px; }
+.event-detail strong { color:#e7edf5; font-size:11px; overflow-wrap:anywhere; }
+.event-detail a,.text-link { color:var(--green); font-size:10px; text-decoration:none; }
+.event-detail a { grid-column:1 / -1; margin-top:2px; }
+.provider-status { display:flex; flex-wrap:wrap; align-items:center; gap:7px; color:#8191a6; font-size:9px; line-height:1.5; margin:12px 0; }
+.provider-pill { display:inline-flex; padding:4px 7px; border-radius:7px; background:#1b2635; color:#aab8c9; }
+.provider-pill.ok { background:#14352d; color:#79dfbd; }
+.provider-pill.error { background:#3a2026; color:#ff9b9b; }
+.text-link { display:block; margin:12px 0 2px auto; border:0; background:transparent; font-weight:800; }
+.agenda-disclaimer { margin:16px 2px; color:var(--muted); font-size:10px; line-height:1.6; }
+.empty-state.compact { margin:12px 0; padding:22px 14px; }
+.loader { width:25px; height:25px; margin:0 auto 12px; border:2px solid #263648; border-top-color:var(--green); border-radius:50%; animation:mi-tv-spin .8s linear infinite; }
+@keyframes mi-tv-spin { to { transform:rotate(360deg); } }
+@media (min-width:600px) {
+  .agenda-toolbar { display:grid; grid-template-columns:1fr auto; align-items:end; column-gap:15px; }
+  .agenda-toolbar .today-button { margin:0 0 16px; }
+  .agenda-toolbar .filter-label { grid-column:1 / -1; }
+  .agenda-summary { margin-top:20px; }
+}
