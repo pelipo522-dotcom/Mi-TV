@@ -34,3 +34,6 @@ Player update: the dual video/radio mode now supports a configurable manual radi
 
 
 Radio directory integration: selecting an official station from the radio directory now opens the integrated player workspace with that station's official portal ready to launch. The catalog explicitly marks these as `official-portal` sources and leaves `directStreamUrl` null until a broadcaster publishes a documented, authorized direct media URL. Mi TV does not scrape or infer stream endpoints, and it does not pretend a normal web page is an embeddable audio stream.
+
+
+RTVE radio directory: the RNE card links separately to the official `Tablero Deportivo` programme page, where RTVE publishes programme episodes and sports coverage information. This is a programme destination, not a direct live audio stream; live match commentary still depends on the published schedule and rights.
