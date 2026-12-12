@@ -284,7 +284,7 @@ h1 { font-size:clamp(29px,7vw,39px); line-height:1.08; letter-spacing:-1.6px; ma
 
 
 /* Collapsible match controls: anchored above the bottom navigation */
-.player-bottom-dock{position:fixed;z-index:12;left:50%;bottom:calc(76px + env(safe-area-inset-bottom));transform:translateX(-50%);width:min(calc(100% - 24px),720px);pointer-events:none}
+.player-bottom-dock{position:fixed;z-index:12;left:50%;bottom:calc(76px + env(safe-area-inset-bottom));transform:translateX(-50%);width:min(calc(100% - 24px),720px);pointer-events:none;opacity:1;transition:opacity .24s ease,transform .24s ease}.player-bottom-dock.is-auto-hidden{opacity:0;transform:translateX(-50%) translateY(calc(100% + 28px));pointer-events:none}
 .player-dock-toggle{pointer-events:auto;width:100%;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 15px;border:1px solid rgba(255,255,255,.16);border-radius:16px;background:rgba(17,25,39,.96);color:var(--text);box-shadow:0 8px 28px rgba(0,0,0,.32);backdrop-filter:blur(18px);text-align:left;min-height:54px}
 .player-dock-toggle span:first-child{display:grid;gap:2px}
 .player-dock-toggle strong{font-size:13px}
@@ -311,4 +311,4 @@ h1 { font-size:clamp(29px,7vw,39px); line-height:1.08; letter-spacing:-1.6px; ma
  .player-dock-modes{gap:5px}
  .player-dock-modes button{font-size:10px;min-height:44px}
 }
-@media(prefers-reduced-motion:reduce){.player-dock-chevron{transition:none}}
+@media(prefers-reduced-motion:reduce){.player-dock-chevron,.player-bottom-dock{transition:none}}
