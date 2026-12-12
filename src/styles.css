@@ -475,3 +475,19 @@ h1 { font-size:clamp(29px,7vw,39px); line-height:1.08; letter-spacing:-1.6px; ma
 .player-match-lineups ul{margin:7px 0 0;padding-left:17px;color:var(--text,#e8edf5);font-size:11px;line-height:1.7}
 .player-match-lineups li small{color:var(--muted,#9aa9bb)}
 @media(max-width:360px){.player-lineup-columns{gap:7px}.player-match-lineups ul{font-size:10px}}
+
+/* Team and athlete profiles */
+.profile-panel{margin:16px 0;padding:16px;border:1px solid var(--border,rgba(255,255,255,.12));border-radius:16px;background:var(--surface-2,rgba(255,255,255,.035))}
+.profile-panel-head{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.profile-panel-head>div{flex:1;min-width:120px}
+.profile-panel-head h2{margin:2px 0;font-size:19px}
+.sports-profile-image{width:64px;height:64px;object-fit:contain;border-radius:12px;background:rgba(255,255,255,.06)}
+.profile-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:16px}
+.profile-fields>div{display:flex;flex-direction:column;gap:4px;padding:10px;border-radius:10px;background:rgba(255,255,255,.035);min-width:0}
+.profile-fields small{color:var(--muted,#9aa9bb);font-size:10px}
+.profile-fields strong{font-size:12px;overflow-wrap:anywhere}
+.profile-description{margin-top:14px}
+.profile-description h3{font-size:13px;margin:0 0 6px}
+.profile-description p{font-size:12px;line-height:1.55;white-space:pre-line;max-height:240px;overflow:auto}
+.profile-open-button{display:block;margin-top:8px;padding:7px 10px;border:1px solid var(--border,rgba(255,255,255,.14));border-radius:9px;background:transparent;color:var(--accent,#8de0b2);font-weight:700;font-size:11px}
+@media(max-width:360px){.profile-panel{padding:12px}.profile-fields{gap:7px}.profile-fields>div{padding:8px}}
