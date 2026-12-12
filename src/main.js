@@ -352,7 +352,8 @@ function playbackView() {
     </form>
     ${state.playbackError ? `<p class="player-error" role="alert">${escapeHtml(state.playbackError)}</p>` : ""}
     <p id="player-status" class="player-status" role="status" aria-live="polite">Listo para cargar una fuente multimedia.</p>
-    ${(state.videoUrl||state.radioUrl)?`<div class="player-retry-actions" aria-label="Reintentar fuentes">${state.videoUrl?`<button type="button" class="secondary-button" data-player-retry="video">↻ Reintentar vídeo</button>`:""}${state.radioUrl?`<button type="button" class="secondary-button" data-player-retry="radio">↻ Reintentar radio</button>`:""}</div>`:""}
+    ${(state.videoUrl||state.radioUrl)?`<div class="player-retry-actions" aria-label="Herramientas de fuentes">${state.videoUrl?`<button type="button" class="secondary-button" data-player-retry="video">↻ Reintentar vídeo</button><button type="button" class="secondary-button" data-player-diagnose="video">ⓘ Diagnosticar vídeo</button>`:""}${state.radioUrl?`<button type="button" class="secondary-button" data-player-retry="radio">↻ Reintentar radio</button><button type="button" class="secondary-button" data-player-diagnose="radio">ⓘ Diagnosticar radio</button>`:""}</div>`:""}
+    <section id="player-diagnostic" class="player-diagnostic" aria-live="polite" hidden></section>
     ${mode==="video-radio" && state.videoUrl && state.radioUrl ? `<div class="player-sync-actions"><label class="radio-delay-control">Retrasar la radio respecto al vídeo<select id="radio-delay"><option value="0" ${state.radioDelaySeconds===0?"selected":""}>Sin retraso</option><option value="3" ${state.radioDelaySeconds===3?"selected":""}>3 segundos</option><option value="5" ${state.radioDelaySeconds===5?"selected":""}>5 segundos</option><option value="10" ${state.radioDelaySeconds===10?"selected":""}>10 segundos</option><option value="15" ${state.radioDelaySeconds===15?"selected":""}>15 segundos</option><option value="20" ${state.radioDelaySeconds===20?"selected":""}>20 segundos</option><option value="30" ${state.radioDelaySeconds===30?"selected":""}>30 segundos</option></select></label><button type="button" class="primary-button" data-playback-action="play-both">▶ Iniciar vídeo + radio</button><button type="button" class="secondary-button" data-playback-action="pause-both">Ⅱ Pausar ambos</button></div>` : ""}
 
     <section class="player-bottom-dock" id="player-bottom-dock" aria-label="Controles rápidos del reproductor">
@@ -583,6 +584,38 @@ function render() {
     media.addEventListener("ended",()=>setPlayerStatus(label+": reproducción finalizada.","ended"));
     media.addEventListener("error",()=>setPlayerStatus(mediaErrorMessage(media),"error"));
   };
+  app.querySelectorAll("[data-player-diagnose]").forEach(button=>button.addEventListener("click",()=>{
+    const kind=button.dataset.playerDiagnose;
+    const label=kind==="video"?"Vídeo":"Radio";
+    const media=app.querySelector(kind==="video"?"#mi-tv-video":"#mi-tv-audio");
+    const url=kind==="video"?state.videoUrl:state.radioUrl;
+    const panel=app.querySelector("#player-diagnostic");
+    if(!panel||!media||!url)return;
+    let parsed=null;
+    try{parsed=new URL(url);}catch{}
+    const extension=parsed?.pathname.match(/\\.([a-z0-9]+)$/i)?.[1]?.toLowerCase()||"sin extensión reconocible";
+    const formats={mp4:"Vídeo MP4",m3u8:"Lista HLS",mp3:"Audio MP3",aac:"Audio AAC",m4a:"Audio M4A",ogg:"Audio OGG",webm:"WebM"};
+    const code=media.error?.code||0;
+    const errors={1:"La reproducción fue cancelada.",2:"El navegador informa de un error de red.",3:"El navegador no pudo decodificar los datos.",4:"El recurso o formato no es compatible."};
+    const network=["Sin solicitud","En espera","Descargando","No hay más datos disponibles"];
+    const ready=["Sin datos","Metadatos disponibles","Datos actuales disponibles","Se pueden reproducir algunos datos","Se puede reproducir hasta el final sin interrupción"];
+    const findings=[];
+    if(!parsed)findings.push("La dirección no se puede interpretar como URL.");
+    else if(parsed.protocol!=="https:")findings.push("La dirección no usa HTTPS.");
+    else findings.push("La dirección tiene sintaxis HTTPS válida.");
+    findings.push("Formato detectado: "+(formats[extension]||extension)+".");
+    if(!navigator.onLine)findings.push("El dispositivo indica que no tiene conexión a Internet.");
+    else findings.push("El dispositivo indica que está conectado a Internet; esto no garantiza acceso al servidor.");
+    findings.push("Estado de red del reproductor: "+(network[media.networkState]||"desconocido")+".");
+    findings.push("Datos multimedia: "+(ready[media.readyState]||"estado desconocido")+".");
+    if(code)findings.push("Error del navegador: "+(errors[code]||"código "+code));
+    else if(media.readyState>=2)findings.push("El navegador ha recibido datos multimedia.");
+    else findings.push("Todavía no hay datos suficientes para confirmar la reproducción.");
+    findings.push("No se puede confirmar desde aquí si el servidor exige permisos, bloquea el acceso, aplica restricciones territoriales o rechaza solicitudes externas.");
+    panel.hidden=false;
+    panel.innerHTML="<strong>Diagnóstico de "+label+"</strong><ul>"+findings.map(item=>"<li>"+escapeHtml(item)+"</li>").join("")+"</ul>";
+    panel.scrollIntoView({behavior:"smooth",block:"nearest"});
+  }));
   app.querySelectorAll("[data-player-retry]").forEach(button=>button.addEventListener("click",async()=>{
     const kind=button.dataset.playerRetry;
     const media=app.querySelector(kind==="video"?"#mi-tv-video":"#mi-tv-audio");
