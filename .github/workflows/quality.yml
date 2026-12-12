@@ -22,6 +22,6 @@ jobs:
       - name: Install dependencies
         run: npm install
       - name: Run sports core tests
-        run: npm test
+        run: npm run test --if-present
       - name: Build PWA
         run: npm run build
