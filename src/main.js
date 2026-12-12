@@ -234,19 +234,19 @@ function moreView(){
  const permission=("Notification" in window)?Notification.permission:"unsupported";
  const teams=state.favorites.filter(item=>item.type==="team");
  const matched=(state.sportsResult?.events||[]).filter(eventMatchesFavorite);
- return "<section class=\\"welcome-row\\"><div><p class=\\"eyebrow\\">PERSONALIZA TU EXPERIENCIA</p><h1>Más</h1></div></section>"+
- "<section class=\\"section-block alert-settings-card\\"><div class=\\"section-heading\\"><div><p class=\\"eyebrow\\">AVISOS DEPORTIVOS</p><h2>Alertas de tus equipos</h2></div><span class=\\"section-note\\">"+(state.alertsEnabled?"ACTIVAS":"DESACTIVADAS")+"</span></div>"+
- "<p class=\\"sports-hint\\">Recibirás un aviso cuando un equipo que sigues tenga un evento programado para comenzar en los próximos 10 minutos, siempre que la fuente facilite la hora y el evento aparezca en la agenda consultada.</p>"+
- "<button class=\\"primary-button alert-toggle\\" id=\\"toggle-alerts\\" type=\\"button\\">"+(state.alertsEnabled?"Desactivar alertas":"Activar notificaciones")+"</button>"+
- "<p class=\\"search-disclaimer\\">Permiso del navegador: "+(permission==="unsupported"?"no compatible":permission==="granted"?"concedido":permission==="denied"?"bloqueado":"pendiente")+".</p>"+
- (state.alertError?"<p class=\\"sports-error\\">"+escapeHtml(state.alertError)+"</p>":"")+
- "<p class=\\"search-disclaimer\\">Importante: el control periódico funciona mientras Mi TV está abierta y el navegador permite ejecutar la página. iOS puede suspenderla al salir; no garantiza avisos con la app cerrada.</p></section>"+
- "<section class=\\"section-block\\"><div class=\\"section-heading\\"><h2>Equipos que sigues</h2><span class=\\"section-note\\">"+teams.length+" EQUIPOS</span></div>"+
- (teams.map(item=>"<div class=\\"favorite-row\\"><strong>"+escapeHtml(item.name)+"</strong><small>Equipo</small></div>").join("")||"<p class=\\"sports-hint\\">Añade equipos desde Buscar para recibir avisos relacionados.</p>")+"</section>"+
- "<section class=\\"section-block\\"><div class=\\"section-heading\\"><h2>Eventos relacionados</h2><span class=\\"section-note\\">"+matched.length+" EN ESTA CONSULTA</span></div>"+
- (matched.map(event=>"<div class=\\"favorite-row\\"><strong>"+escapeHtml(event.title)+"</strong><small>"+escapeHtml(event.startTime?formatDate(event.startTime,{time:true}):"Hora no disponible")+"</small></div>").join("")||"<p class=\\"sports-hint\\">Todavía no hay eventos de tus equipos en los datos consultados.</p>")+
- "<button class=\\"secondary-button\\" id=\\"refresh-alert-events\\" type=\\"button\\">Actualizar agenda ↻</button></section>"+
- "<section class=\\"section-block\\"><div class=\\"section-heading\\"><h2>Privacidad</h2></div><p class=\\"sports-hint\\">Tus equipos favoritos y preferencias de alertas se guardan en este dispositivo. Mi TV no los envía a un servidor.</p></section>";
+ return "<section class=\"welcome-row\"><div><p class=\"eyebrow\">PERSONALIZA TU EXPERIENCIA</p><h1>Más</h1></div></section>"+
+ "<section class=\"section-block alert-settings-card\"><div class=\"section-heading\"><div><p class=\"eyebrow\">AVISOS DEPORTIVOS</p><h2>Alertas de tus equipos</h2></div><span class=\"section-note\">"+(state.alertsEnabled?"ACTIVAS":"DESACTIVADAS")+"</span></div>"+
+ "<p class=\"sports-hint\">Recibirás un aviso cuando un equipo que sigues tenga un evento programado para comenzar en los próximos 10 minutos, siempre que la fuente facilite la hora y el evento aparezca en la agenda consultada.</p>"+
+ "<button class=\"primary-button alert-toggle\" id=\"toggle-alerts\" type=\"button\">"+(state.alertsEnabled?"Desactivar alertas":"Activar notificaciones")+"</button>"+
+ "<p class=\"search-disclaimer\">Permiso del navegador: "+(permission==="unsupported"?"no compatible":permission==="granted"?"concedido":permission==="denied"?"bloqueado":"pendiente")+".</p>"+
+ (state.alertError?"<p class=\"sports-error\">"+escapeHtml(state.alertError)+"</p>":"")+
+ "<p class=\"search-disclaimer\">Importante: el control periódico funciona mientras Mi TV está abierta y el navegador permite ejecutar la página. iOS puede suspenderla al salir; no garantiza avisos con la app cerrada.</p></section>"+
+ "<section class=\"section-block\"><div class=\"section-heading\"><h2>Equipos que sigues</h2><span class=\"section-note\">"+teams.length+" EQUIPOS</span></div>"+
+ (teams.map(item=>"<div class=\"favorite-row\"><strong>"+escapeHtml(item.name)+"</strong><small>Equipo</small></div>").join("")||"<p class=\"sports-hint\">Añade equipos desde Buscar para recibir avisos relacionados.</p>")+"</section>"+
+ "<section class=\"section-block\"><div class=\"section-heading\"><h2>Eventos relacionados</h2><span class=\"section-note\">"+matched.length+" EN ESTA CONSULTA</span></div>"+
+ (matched.map(event=>"<div class=\"favorite-row\"><strong>"+escapeHtml(event.title)+"</strong><small>"+escapeHtml(event.startTime?formatDate(event.startTime,{time:true}):"Hora no disponible")+"</small></div>").join("")||"<p class=\"sports-hint\">Todavía no hay eventos de tus equipos en los datos consultados.</p>")+
+ "<button class=\"secondary-button\" id=\"refresh-alert-events\" type=\"button\">Actualizar agenda ↻</button></section>"+
+ "<section class=\"section-block\"><div class=\"section-heading\"><h2>Privacidad</h2></div><p class=\"sports-hint\">Tus equipos favoritos y preferencias de alertas se guardan en este dispositivo. Mi TV no los envía a un servidor.</p></section>";
 }
 
 function placeholderView(id) {
