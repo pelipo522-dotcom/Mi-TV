@@ -37,3 +37,8 @@ Radio directory integration: selecting an official station from the radio direct
 
 
 RTVE radio directory: the RNE card links separately to the official `Tablero Deportivo` programme page, where RTVE publishes programme episodes and sports coverage information. This is a programme destination, not a direct live audio stream; live match commentary still depends on the published schedule and rights.
+
+
+### Visor de portales oficiales de radio
+
+The Mi TV player now offers an explicit, opt-in in-app web view for a selected broadcaster's official portal. This loads the broadcaster page itself in an iframe; it is not a direct audio stream, does not extract media URLs, and may be refused by the broadcaster's framing policy or fail on iOS. The official external link remains available as a fallback. Users activate the iframe only after tapping the in-app viewer button.
