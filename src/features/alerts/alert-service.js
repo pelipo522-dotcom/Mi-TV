@@ -1,4 +1,4 @@
-const validScore = score => score && Number.isFinite(Number(score.home)) && Number.isFinite(Number(score.away));
+const validScore = score => score && score.home !== null && score.home !== undefined && score.away !== null && score.away !== undefined && Number.isFinite(Number(score.home)) && Number.isFinite(Number(score.away));
 const sameScore = (a,b) => validScore(a) && validScore(b) && Number(a.home)===Number(b.home) && Number(a.away)===Number(b.away);
 const keyOf = event => `${event.providerId||"unknown"}:${event.id||event.title}`;
 const followed = (event,favorites) => {
