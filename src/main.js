@@ -593,7 +593,7 @@ function render() {
     if(!panel||!media||!url)return;
     let parsed=null;
     try{parsed=new URL(url);}catch{}
-    const extension=parsed?.pathname.match(/\\.([a-z0-9]+)$/i)?.[1]?.toLowerCase()||"sin extensión reconocible";
+    const extension=parsed?.pathname.match(/\.([a-z0-9]+)$/i)?.[1]?.toLowerCase()||"sin extensión reconocible";
     const formats={mp4:"Vídeo MP4",m3u8:"Lista HLS",mp3:"Audio MP3",aac:"Audio AAC",m4a:"Audio M4A",ogg:"Audio OGG",webm:"WebM"};
     const code=media.error?.code||0;
     const errors={1:"La reproducción fue cancelada.",2:"El navegador informa de un error de red.",3:"El navegador no pudo decodificar los datos.",4:"El recurso o formato no es compatible."};
