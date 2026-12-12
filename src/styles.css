@@ -255,3 +255,22 @@ h1 { font-size:clamp(29px,7vw,39px); line-height:1.08; letter-spacing:-1.6px; ma
   .player-fullscreen-button{min-height:38px;padding:8px 11px}
   .player-media-label{margin-bottom:7px}
 }
+
+
+/* Compact source switching inside the player */
+.player-quick-switch{margin:12px 0;padding:14px;border:1px solid var(--line);border-radius:16px;background:var(--panel);display:grid;gap:12px}
+.player-quick-switch-heading,.player-quick-actions{display:flex;align-items:center;justify-content:space-between;gap:9px;flex-wrap:wrap}
+.player-quick-switch-heading h2{margin:2px 0 0;font-size:17px}
+.player-quick-switch-heading .eyebrow{margin:0;font-size:9px;letter-spacing:1px}
+.player-quick-switch label{display:grid;gap:7px;color:var(--muted);font-size:12px;font-weight:700}
+.player-quick-switch select{width:100%;min-height:44px;padding:10px 12px;border:1px solid var(--line);border-radius:11px;background:var(--surface,#101820);color:var(--text);font:inherit}
+.player-quick-actions button,.player-quick-switch-heading button{min-height:40px}
+.player-quick-switch .search-disclaimer{margin:0;font-size:11px;line-height:1.45}
+.player-quick-switch button:disabled{opacity:.45;cursor:not-allowed}
+@media(max-width:480px){
+ .player-quick-switch{padding:12px}
+ .player-quick-switch-heading{align-items:flex-start}
+ .player-quick-switch-heading button{font-size:11px;padding:8px}
+ .player-quick-actions{display:grid;grid-template-columns:1fr 1fr}
+ .player-quick-actions button{width:100%;padding:9px 7px;font-size:11px}
+}
