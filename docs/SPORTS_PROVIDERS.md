@@ -28,10 +28,19 @@ License: ODbL 1.0.
 
 The earlier prototype adapter is retained only as an experimental file. Its endpoint/schema has not been validated against sufficiently clear official API documentation in this project, so it is deliberately not registered or used by the app. It must not be described as a working data connection.
 
+## OpenF1 — active Formula 1 calendar
+
+Official documentation: https://openf1.org/docs/
+
+- The free, no-authentication tier covers historical session data from 2023 onwards and documents up to 3 requests/second and 30 requests/minute.
+- The active adapter uses the meetings endpoint to display Grand Prix weekend dates. It does not request live timing, telemetry or real-time race data.
+- OpenF1 states that real-time session data requires its paid supporter plan. Mi TV does not use or activate that plan.
+- OpenF1 is an independent community project, not an official Formula 1/FIA feed.
+
 ## Other sports
 
-- OpenF1 and other specialist feeds will be evaluated separately for Formula 1, MotoGP and cycling.
-- No free, stable and sufficiently documented MotoGP/cycling feed is assumed until verified.
+- MotoGP and cycling specialist feeds remain under evaluation.
+- TheSportsDB may return some events for these sports, but coverage is not assumed to be complete or authoritative.
 - No paid API, key, subscription or service is activated by this project.
 
 ## Technical limits
