@@ -168,3 +168,41 @@ test("TheSportsDB filtra por deporte cuando se solicita uno concreto", async () 
     clearProviderCache();
   }
 });
+
+
+import { openF1Provider } from "../src/data/providers/openf1.js";
+
+test("OpenF1 ofrece calendario de Grandes Premios sin solicitar telemetría en directo", async () => {
+  clearProviderCache();
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async url => {
+    assert.match(String(url), /\/meetings\?year=2026/);
+    return {
+      ok: true,
+      json: async () => [{
+        meeting_key: 100,
+        meeting_name: "Gran Premio de prueba",
+        country_name: "España",
+        location: "Barcelona",
+        date_start: "2026-06-12T10:00:00Z",
+        is_cancelled: false
+      }]
+    };
+  };
+
+  try {
+    const result = await openF1Provider.getEvents({ sport: "formula1", year: 2026 });
+    assert.equal(result.events.length, 1);
+    assert.equal(result.events[0].sport, "formula1");
+    assert.equal(result.events[0].title, "Gran Premio de prueba");
+    assert.equal(result.events[0].providerId, "openf1");
+  } finally {
+    globalThis.fetch = originalFetch;
+    clearProviderCache();
+  }
+});
+
+test("OpenF1 no genera eventos cuando se consulta otro deporte", async () => {
+  const result = await openF1Provider.getEvents({ sport: "football", year: 2026 });
+  assert.deepEqual(result.events, []);
+});
