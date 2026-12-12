@@ -204,3 +204,8 @@ h1 { font-size:clamp(29px,7vw,39px); line-height:1.08; letter-spacing:-1.6px; ma
 .radio-delay-control{display:grid;flex:1 1 100%;gap:7px;color:var(--muted);font-size:10px;font-weight:700}
 .radio-delay-control select{width:100%;min-height:40px;padding:8px 10px;border:1px solid var(--line);border-radius:9px;background:#0b1320;color:#e8eef6}
 @media(min-width:600px){.radio-delay-control{flex:1 1 100%;max-width:320px}}
+
+
+.radio-select-player{width:100%;margin-top:8px;cursor:pointer;font:inherit;text-align:left}
+.selected-radio-notice{margin:14px 0}
+.selected-radio-notice .watch-open-link{display:inline-flex;margin-top:8px}
