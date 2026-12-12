@@ -281,13 +281,14 @@ function watchView() {
       <h2>${escapeHtml(source.name)}</h2>
       <p class="watch-source-meta">${escapeHtml(source.provider)} · ${escapeHtml(source.country)} · ${escapeHtml(source.language)}</p>
       <p class="watch-source-description">${escapeHtml(source.description)}</p>
+      <p class="watch-source-access"><strong>Acceso:</strong> ${escapeHtml(source.access)}</p>
       <p class="watch-source-limit"><strong>Disponibilidad:</strong> ${escapeHtml(source.limitation)}</p>
       <a class="watch-open-link" href="${escapeHtml(source.url)}" target="_blank" rel="noopener noreferrer">Abrir fuente oficial <span>↗</span></a>
-      <small class="watch-source-foot">Destino oficial identificado · retransmisión concreta no verificada</small>
+      <small class="watch-source-foot">Portal oficial identificado · no confirma la emisión de un partido concreto</small>
     </article>`).join("");
   return `
     <section class="welcome-row"><div><p class="eyebrow">RETRANSMISIONES Y FUENTES</p><h1>Ver</h1></div><span class="section-note">CATÁLOGO SEGURO</span></section>
-    <section class="watch-intro"><div class="watch-intro-mark">▶</div><div><h2>Encuentra dónde verlo</h2><p>Directorio inicial de portales oficiales. Mi TV te lleva a la fuente; no suplanta su reproductor ni promete que un partido esté disponible.</p></div></section>
+    <section class="watch-intro"><div class="watch-intro-mark">▶</div><div><h2>Encuentra dónde verlo</h2><p>Directorio de portales oficiales y opciones deportivas. Mi TV te lleva al titular; no suplanta su reproductor ni promete que un partido esté disponible.</p></div></section>
     <form id="watch-search-form" class="watch-filters">
       <label class="search-input-wrap">Buscar fuente, canal o deporte
         <input id="watch-query" value="${escapeHtml(state.watchQuery)}" placeholder="Ej. Teledeporte, tenis, fútbol">
