@@ -61,3 +61,54 @@ export function searchWatchSources({ query = "", sport = "all", kind = "all" } =
     return matchesText && matchesSport && matchesKind;
   });
 }
+
+
+/**
+ * Emisoras españolas con páginas oficiales de escucha o programación.
+ * Se enlaza la página del medio; no se extraen streams ni se garantiza
+ * que haya narración de un encuentro concreto en ese momento.
+ */
+export const radioSources = [
+  {
+    id: "rne-audio", name: "RNE Audio · Tablero Deportivo", provider: "RTVE",
+    scope: "Nacional", language: "Español",
+    url: "https://www.rtve.es/play/radio/",
+    description: "Radio Nacional y sus emisoras en directo; incluye Tablero Deportivo en su programación.",
+    limitation: "La narración deportiva depende de la parrilla y de los derechos de cada competición."
+  },
+  {
+    id: "canal-sur-radio", name: "Canal Sur Radio · La Gran Jugada", provider: "RTVA",
+    scope: "Andalucía", language: "Español",
+    url: "https://www.canalsur.es/radio/directo-radio/",
+    description: "Radio pública andaluza. La Gran Jugada ofrece seguimiento del deporte andaluz y retransmisiones en su programación.",
+    limitation: "El programa y los partidos narrados dependen del horario y de los derechos."
+  },
+  {
+    id: "cadena-ser", name: "Cadena SER · Emisoras", provider: "PRISA",
+    scope: "Nacional, autonómico y local", language: "Español",
+    url: "https://cadenaser.com/ser/emisoras/",
+    description: "Directorio oficial para elegir emisoras por comunidad autónoma y acceder a su programación local y deportiva.",
+    limitation: "El contenido deportivo y las narraciones varían entre emisoras y franjas horarias."
+  },
+  {
+    id: "onda-cero-marbella", name: "Onda Cero Marbella · Onda Deportiva", provider: "Atresmedia",
+    scope: "Local · Marbella", language: "Español",
+    url: "https://www.ondacero.es/emisoras/andalucia/marbella/",
+    description: "Emisora local con directos, audios y espacios de actualidad deportiva de Marbella.",
+    limitation: "No es una señal de narración continua de todos los partidos."
+  },
+  {
+    id: "onda-cero-directo", name: "Onda Cero · Mi Radio", provider: "Atresmedia",
+    scope: "Nacional y local", language: "Español",
+    url: "https://www.ondacero.es/miradio/",
+    description: "Acceso oficial a la escucha en directo, emisoras y programas como Radioestadio.",
+    limitation: "La retransmisión deportiva depende de la programación y los derechos."
+  }
+];
+
+export function searchRadioSources(query = "") {
+  const term = String(query).trim().toLocaleLowerCase("es");
+  return radioSources.filter(source => !term ||
+    [source.name,source.provider,source.scope,source.language,source.description]
+      .join(" ").toLocaleLowerCase("es").includes(term));
+}
