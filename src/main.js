@@ -22,10 +22,13 @@ const RADIO_FAVORITES_KEY="mi-tv:radio-favorites:v1";
 const RADIO_RECENTS_KEY="mi-tv:radio-recents:v1";
 const PLAYBACK_MODE_KEY="mi-tv:playback-mode:v1";
 const LAST_RADIO_KEY="mi-tv:last-radio:v1";
+const RADIO_DELAY_KEY="mi-tv:radio-delay:v1";
 const PLAYBACK_MODES=["radio","video-radio","video-original","video-muted","video"];
 function readPlaybackMode(){try{const value=localStorage.getItem(PLAYBACK_MODE_KEY);return PLAYBACK_MODES.includes(value)?value:"video"}catch{return"video"}}
 function savePlaybackMode(value){if(!PLAYBACK_MODES.includes(value))return;try{localStorage.setItem(PLAYBACK_MODE_KEY,value)}catch{}}
 function readLastRadioId(){try{return localStorage.getItem(LAST_RADIO_KEY)||""}catch{return""}}
+function readRadioDelay(){try{const value=Number(localStorage.getItem(RADIO_DELAY_KEY));return [0,3,5,10,15,20,30].includes(value)?value:0}catch{return 0}}
+function saveRadioDelay(value){try{localStorage.setItem(RADIO_DELAY_KEY,String(value))}catch{}}
 const VIDEO_VOLUME_KEY="mi-tv:video-volume:v1";
 const RADIO_VOLUME_KEY="mi-tv:radio-volume:v1";
 function readStoredVolume(key){try{const value=Number(localStorage.getItem(key));return Number.isFinite(value)&&localStorage.getItem(key)!==null?Math.min(1,Math.max(0,value)):1}catch{return 1}}
@@ -54,7 +57,7 @@ const state = {
   sportsError: null,
   selectedDate: today,
   selectedSport: "all",
-  expandedEvent:null,searchType:"team",searchQuery:"",searchSport:"all",searchLoading:false,searchError:null,searchResult:null,favorites:getFavorites(),alertsEnabled:getAlertSetting(),alertedEventKeys:getAlerted(),alertSnapshot:getAlertSnapshot(),alertError:null,watchQuery:"",watchSport:"all",watchTab:"video",playbackMode:readPlaybackMode(),videoUrl:"",radioUrl:"",radioDelaySeconds:0,selectedRadioSource:null,showRadioPortal:false,playbackError:""
+  expandedEvent:null,searchType:"team",searchQuery:"",searchSport:"all",searchLoading:false,searchError:null,searchResult:null,favorites:getFavorites(),alertsEnabled:getAlertSetting(),alertedEventKeys:getAlerted(),alertSnapshot:getAlertSnapshot(),alertError:null,watchQuery:"",watchSport:"all",watchTab:"video",playbackMode:readPlaybackMode(),videoUrl:"",radioUrl:"",radioDelaySeconds:readRadioDelay(),selectedRadioSource:null,showRadioPortal:false,playbackError:""
 };
 const restoredRadioId=readLastRadioId();
 state.selectedRadioSource=restoredRadioId?searchRadioSources("").find(source=>source.id===restoredRadioId)||null:null;
@@ -354,7 +357,7 @@ function playbackView() {
     <p id="player-status" class="player-status" role="status" aria-live="polite">Listo para cargar una fuente multimedia.</p>
     ${(state.videoUrl||state.radioUrl)?`<div class="player-retry-actions" aria-label="Herramientas de fuentes">${state.videoUrl?`<button type="button" class="secondary-button" data-player-retry="video">↻ Reintentar vídeo</button><button type="button" class="secondary-button" data-player-diagnose="video">ⓘ Diagnosticar vídeo</button>`:""}${state.radioUrl?`<button type="button" class="secondary-button" data-player-retry="radio">↻ Reintentar radio</button><button type="button" class="secondary-button" data-player-diagnose="radio">ⓘ Diagnosticar radio</button>`:""}</div>`:""}
     <section id="player-diagnostic" class="player-diagnostic" aria-live="polite" hidden></section>
-    ${mode==="video-radio" && state.videoUrl && state.radioUrl ? `<div class="player-sync-actions"><label class="radio-delay-control">Retrasar la radio respecto al vídeo<select id="radio-delay"><option value="0" ${state.radioDelaySeconds===0?"selected":""}>Sin retraso</option><option value="3" ${state.radioDelaySeconds===3?"selected":""}>3 segundos</option><option value="5" ${state.radioDelaySeconds===5?"selected":""}>5 segundos</option><option value="10" ${state.radioDelaySeconds===10?"selected":""}>10 segundos</option><option value="15" ${state.radioDelaySeconds===15?"selected":""}>15 segundos</option><option value="20" ${state.radioDelaySeconds===20?"selected":""}>20 segundos</option><option value="30" ${state.radioDelaySeconds===30?"selected":""}>30 segundos</option></select></label><button type="button" class="primary-button" data-playback-action="play-both">▶ Iniciar vídeo + radio</button><button type="button" class="secondary-button" data-playback-action="pause-both">Ⅱ Pausar ambos</button></div>` : ""}
+    ${mode==="video-radio" && state.videoUrl && state.radioUrl ? `<div class="player-sync-actions"><label class="radio-delay-control">Retrasar la radio respecto al vídeo<select id="radio-delay"><option value="0" ${state.radioDelaySeconds===0?"selected":""}>Sin retraso</option><option value="3" ${state.radioDelaySeconds===3?"selected":""}>3 segundos</option><option value="5" ${state.radioDelaySeconds===5?"selected":""}>5 segundos</option><option value="10" ${state.radioDelaySeconds===10?"selected":""}>10 segundos</option><option value="15" ${state.radioDelaySeconds===15?"selected":""}>15 segundos</option><option value="20" ${state.radioDelaySeconds===20?"selected":""}>20 segundos</option><option value="30" ${state.radioDelaySeconds===30?"selected":""}>30 segundos</option></select></label><button type="button" class="primary-button" data-playback-action="play-both">▶ Iniciar vídeo + radio</button><button type="button" class="secondary-button" data-playback-action="pause-both">Ⅱ Pausar ambos</button><button type="button" class="secondary-button" data-playback-action="resync-radio">↻ Reajustar radio</button><p class="player-sync-hint">Retraso añadido: <strong>${state.radioDelaySeconds} s</strong>. El ajuste retrasa el inicio de la radio; no mide ni corrige automáticamente el desfase real de la emisión.</p></div>` : ""}
 
     <section class="player-bottom-dock" id="player-bottom-dock" aria-label="Controles rápidos del reproductor">
       <div class="player-dock-expanded" id="player-dock-expanded" hidden>
@@ -684,7 +687,7 @@ function render() {
   });
 
   app.querySelectorAll("[data-playback-mode]").forEach(button=>button.addEventListener("click",()=>{state.playbackMode=button.dataset.playbackMode;savePlaybackMode(state.playbackMode);state.playbackError="";render();}));
-  app.querySelector("#radio-delay")?.addEventListener("change",event=>{state.radioDelaySeconds=Number(event.target.value)||0;});
+  app.querySelector("#radio-delay")?.addEventListener("change",event=>{state.radioDelaySeconds=Number(event.target.value)||0;saveRadioDelay(state.radioDelaySeconds);const hint=app.querySelector(".player-sync-hint");if(hint)hint.innerHTML=`Retraso añadido: <strong>${state.radioDelaySeconds} s</strong>. El ajuste retrasa el inicio de la radio; no mide ni corrige automáticamente el desfase real de la emisión.`;});
   app.querySelector('[data-playback-action="play-both"]')?.addEventListener("click",()=>{
     if(radioStartTimer)clearTimeout(radioStartTimer);
     const video=app.querySelector("#mi-tv-video");
@@ -694,7 +697,8 @@ function render() {
     if(state.radioDelaySeconds>0){
       if(status)status.textContent="Vídeo iniciado. La radio comenzará dentro de "+state.radioDelaySeconds+" segundos.";
       radioStartTimer=setTimeout(()=>{
-        audio?.play().then(()=>{if(status)status.textContent="Vídeo y radio reproduciéndose. Ajusta el retraso si necesitas sincronizarlos mejor.";}).catch(()=>{if(status)status.textContent="No se pudo iniciar la radio. Comprueba la fuente o utiliza su portal oficial.";});
+        radioStartTimer=null;
+        audio?.play().then(()=>{if(status)status.textContent="Vídeo y radio iniciados. El retraso aplicado es orientativo; comprueba la sincronía y reajusta si hace falta.";}).catch(()=>{if(status)status.textContent="Safari ha bloqueado el inicio retardado de la radio. Pulsa reproducir en sus controles.";});
       },state.radioDelaySeconds*1000);
       Promise.resolve(videoPlay).catch(()=>{if(status)status.textContent="No se pudo iniciar el vídeo. Comprueba el enlace.";});
     }else{
@@ -702,7 +706,18 @@ function render() {
       Promise.all([videoPlay,audioPlay].filter(Boolean)).then(()=>{if(status)status.textContent="Vídeo y radio reproduciéndose sin retraso añadido.";}).catch(()=>{if(status)status.textContent="Safari ha bloqueado una de las reproducciones o la fuente no está disponible. Prueba los controles de cada señal.";});
     }
   });
-app.querySelector('[data-playback-action="pause-both"]')?.addEventListener("click",()=>{
+app.querySelector('[data-playback-action="resync-radio"]')?.addEventListener("click",()=>{
+    if(radioStartTimer){clearTimeout(radioStartTimer);radioStartTimer=null;}
+    const audio=app.querySelector("#mi-tv-audio");
+    const status=app.querySelector("#player-status");
+    if(!audio){if(status)status.textContent="No hay una señal directa de radio cargada para reajustar.";return;}
+    audio.pause();
+    const delay=state.radioDelaySeconds;
+    if(status)status.textContent=delay?`Radio pausada. Se reanudará en ${delay} segundos; el vídeo seguirá reproduciéndose.`:"Radio pausada. Reanudando ahora; el vídeo seguirá reproduciéndose.";
+    const resume=()=>{radioStartTimer=null;audio.play().then(()=>{if(status)status.textContent="Radio reanudada. Comprueba si la narración queda sincronizada; Mi TV no puede medir el desfase real.";}).catch(()=>{if(status)status.textContent="El navegador ha bloqueado la reanudación automática. Pulsa reproducir en los controles de radio.";});};
+    if(delay)radioStartTimer=setTimeout(resume,delay*1000);else resume();
+  });
+  app.querySelector('[data-playback-action="pause-both"]')?.addEventListener("click",()=>{
     if(radioStartTimer){clearTimeout(radioStartTimer);radioStartTimer=null;}
     app.querySelector("#mi-tv-video")?.pause();
     app.querySelector("#mi-tv-audio")?.pause();
