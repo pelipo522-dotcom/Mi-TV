@@ -132,7 +132,28 @@ export const theSportsDbProvider = {
       birthLocation:record.strBirthLocation||null,description:record.strDescriptionEN||null,
       image:record.strThumb||record.strCutout||null,website:record.strWebsite||null
     };
-    return {profile,checkedAt:new Date().toISOString(),provider:"TheSportsDB"};
+    let recentEvents=[];
+    let upcomingEvents=[];
+    let scheduleAvailability={recent:false,upcoming:false};
+    if(type==="team"){
+      const nextUrl=new URL(`${BASE}/eventsnext.php`);
+      nextUrl.searchParams.set("id",String(profile.id));
+      const lastUrl=new URL(`${BASE}/eventslast.php`);
+      lastUrl.searchParams.set("id",String(profile.id));
+      const [nextResult,lastResult]=await Promise.allSettled([
+        fetchJsonCached(nextUrl,{signal},600000),
+        fetchJsonCached(lastUrl,{signal},600000)
+      ]);
+      if(nextResult.status==="fulfilled"){
+        upcomingEvents=(Array.isArray(nextResult.value?.events)?nextResult.value.events:[]).map(mapEvent).filter(Boolean).sort((a,b)=>(a.startTime||"").localeCompare(b.startTime||""));
+        scheduleAvailability.upcoming=upcomingEvents.length>0;
+      }
+      if(lastResult.status==="fulfilled"){
+        recentEvents=(Array.isArray(lastResult.value?.results)?lastResult.value.results:Array.isArray(lastResult.value?.events)?lastResult.value.events:[]).map(mapEvent).filter(Boolean).sort((a,b)=>(b.startTime||"").localeCompare(a.startTime||""));
+        scheduleAvailability.recent=recentEvents.length>0;
+      }
+    }
+    return {profile,recentEvents,upcomingEvents,scheduleAvailability,checkedAt:new Date().toISOString(),provider:"TheSportsDB"};
   },
   async getCompetitionDetails({id,season,signal}={}) {
     if(!/^\d+$/.test(String(id||""))) throw new TypeError("Identificador de competición no válido.");
@@ -188,7 +209,8 @@ export const theSportsDbProvider = {
       goalsAgainst:Number(row.intGoalsAgainst??row.goalsAgainst)||0,
       goalDifference:Number(row.intGoalDifference??row.goalDifference)||0,
       points:Number(row.intPoints??row.points)||0,
-      badge:row.strBadge||null
+      badge:row.strBadge||null,
+      teamId:row.idTeam?String(row.idTeam):null
     })).filter(row=>row.team);
     const rawEvents=scheduleResult.status==="fulfilled"&&Array.isArray(scheduleResult.value?.events)?scheduleResult.value.events:[];
     const events=rawEvents.map(mapEvent).filter(Boolean).sort((a,b)=>(a.startTime||"").localeCompare(b.startTime||""));
