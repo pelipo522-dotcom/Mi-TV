@@ -258,6 +258,7 @@ function render() {
     state.selectedSport = event.target.value;
     state.expandedEvent = null;
     render();
+    refreshSports();
   });
 }
 async function refreshSports() {
