@@ -1,8 +1,8 @@
 # Mi TV — Sports core architecture
 
-## Current milestone
+## Current implementation
 
-The sports domain, provider registry, repository boundary and agenda service are in place. The registry intentionally starts with zero connected providers. Consequently, the app must not show fictional fixtures, scores, tables or stream availability.
+The sports domain, provider registry, repository boundary and agenda service are implemented. The active registry connects TheSportsDB, OpenF1 and (by default) OpenLigaDB. Each adapter is isolated behind the provider contract. SportScore remains inactive until its endpoint, schema and access conditions can be verified against reliable documentation.
 
 ## Data flow
 
@@ -20,9 +20,10 @@ SportsService
 SportsRepository
    |
 ProviderRegistry
-   |---- Official / licensed sports data
-   |---- Public data providers (reviewed individually)
-   |---- Other approved integrations
+   |---- TheSportsDB (limited free daily schedule)
+   |---- OpenLigaDB (selected community football data)
+   |---- OpenF1 (Grand Prix meeting calendar)
+   |---- SportScore (inactive / unverified)
 ```
 
 ## Normalized event
@@ -35,7 +36,7 @@ ProviderRegistry
 - Optional score, venue, round and source URL
 - Optional upstream update timestamp
 
-Unknown data remains null. It is never replaced with an estimate presented as fact.
+Unknown data remains null. It is never replaced with an estimate presented as fact. The app must not infer that a fixture is live solely because its scheduled start time has passed.
 
 ## Provider requirements
 
@@ -47,16 +48,28 @@ Before connecting a provider, review:
 - reliability and failure behavior;
 - whether the service is genuinely free for the intended use.
 
-Every displayed data set should make its provider and last-check time available. Provider errors must remain visible as warnings and must not be hidden by invented fallback data.
+Every displayed data set should make its provider and last-check time available. Provider errors remain visible as warnings and must not be hidden by invented fallback data. A successful empty response is not proof of complete coverage.
 
-## Security and privacy
+## Caching and quotas
 
-- Keep credentials out of browser code and Git.
-- Do not request unnecessary personal information.
+The current HTTP cache is local to each browser installation and uses short provider-specific TTLs. It reduces repeated requests from one installation but does not enforce a shared quota across all users. Before a larger public rollout, introduce a compliant shared cache/backend and review provider terms. Do not increase polling frequency without checking provider limits.
+
+## PWA, playback and privacy
+
+- The PWA uses relative paths so it can be served from a domain root or a GitHub Pages project subpath.
+- The service worker caches the application shell; sports data and third-party media still require network access.
+- Favorites, preferences and playback settings are stored locally in the browser.
+- The player accepts user-supplied direct HTTPS media URLs; official directory entries link to broadcaster pages and are not represented as direct streams.
+- Third-party portals may refuse iframe embedding. iOS media behavior and notification availability require real-device testing.
 - Do not bypass authentication, DRM, paywalls, geoblocks or access restrictions.
-- External links require independent validation before being presented as playable sources.
-- User preferences should remain local unless a separately reviewed feature requires otherwise.
+- Keep credentials out of browser code and Git.
 
-## Not implemented yet
+## Current limitations
 
-No live sports API, fixtures, scores, standings, match search, stream discovery, radio, notifications, AI or VPN is connected at this stage.
+- Free provider coverage is incomplete and differs by sport and competition.
+- TheSportsDB integration uses its limited daily schedule endpoint, not paid live-score functions.
+- OpenLigaDB currently supplements a selected football league and is community-maintained.
+- OpenF1 integration supplies meeting dates, not live timing or telemetry.
+- Browser notifications are polled only while the app is active/visible; this is not a background push service and is not guaranteed after iOS suspends the app.
+- A green CI build validates automated tests and compilation, not CORS, provider uptime, iPhone installation, iframe compatibility or real media playback.
+- Automatic video/radio synchronization, an AI assistant and VPN functionality are not implemented.
