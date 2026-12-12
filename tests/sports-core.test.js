@@ -282,3 +282,24 @@ test("el directorio de radio contiene emisoras oficiales nacionales, andaluzas y
   assert.ok(source.name&&source.provider&&source.scope&&source.description&&source.limitation);
  }
 });
+
+
+test("normaliza estadísticas conocidas y descarta valores desconocidos o ausentes",()=>{
+ const event=normalizeEvent({
+  id:"stats-1",sport:"football",status:"live",
+  statistics:[
+   {key:"possession",home:57,away:43},
+   {key:"shotsOnTarget",home:5,away:2},
+   {key:"corners",home:null,away:null},
+   {key:"inventedMetric",home:99,away:1}
+  ]
+ },"stats-provider");
+ assert.deepEqual(event.statistics,[
+  {key:"possession",label:"Posesión",unit:"%",home:57,away:43},
+  {key:"shotsOnTarget",label:"Tiros a puerta",unit:"",home:5,away:2}
+ ]);
+});
+test("no inventa estadísticas cuando el proveedor no las entrega",()=>{
+ const event=normalizeEvent({id:"no-stats",sport:"basketball"},"stats-provider");
+ assert.deepEqual(event.statistics,[]);
+});
