@@ -153,7 +153,33 @@ export const theSportsDbProvider = {
         scheduleAvailability.recent=recentEvents.length>0;
       }
     }
-    return {profile,recentEvents,upcomingEvents,scheduleAvailability,checkedAt:new Date().toISOString(),provider:"TheSportsDB"};
+    let recentPerformance=null;
+    if(type==="team"){
+      const played=recentEvents.filter(event=>{
+        if(!event.score||event.score.home===null||event.score.away===null||event.status==="live"||event.status==="scheduled")return false;
+        const same=(a,b)=>String(a||"").trim().toLocaleLowerCase()===String(b||"").trim().toLocaleLowerCase();
+        const isHome=(event.home?.id&&String(event.home.id)===String(profile.id))||same(event.home?.name,profile.name);
+        const isAway=(event.away?.id&&String(event.away.id)===String(profile.id))||same(event.away?.name,profile.name);
+        return isHome!==isAway;
+      }).map(event=>{
+        const isHome=(event.home?.id&&String(event.home.id)===String(profile.id))||String(event.home?.name||"").trim().toLocaleLowerCase()===String(profile.name||"").trim().toLocaleLowerCase();
+        const goalsFor=Number(isHome?event.score.home:event.score.away);
+        const goalsAgainst=Number(isHome?event.score.away:event.score.home);
+        if(!Number.isFinite(goalsFor)||!Number.isFinite(goalsAgainst))return null;
+        return {result:goalsFor>goalsAgainst?"W":goalsFor<goalsAgainst?"L":"D",goalsFor,goalsAgainst};
+      }).filter(Boolean);
+      recentPerformance=played.length?{
+        matches:played.length,
+        wins:played.filter(item=>item.result==="W").length,
+        draws:played.filter(item=>item.result==="D").length,
+        losses:played.filter(item=>item.result==="L").length,
+        goalsFor:played.reduce((sum,item)=>sum+item.goalsFor,0),
+        goalsAgainst:played.reduce((sum,item)=>sum+item.goalsAgainst,0),
+        goalDifference:played.reduce((sum,item)=>sum+item.goalsFor-item.goalsAgainst,0),
+        form:played.map(item=>item.result)
+      }:null;
+    }
+    return {profile,recentEvents,upcomingEvents,scheduleAvailability,recentPerformance,checkedAt:new Date().toISOString(),provider:"TheSportsDB"};
   },
   async getCompetitionDetails({id,season,signal}={}) {
     if(!/^\d+$/.test(String(id||""))) throw new TypeError("Identificador de competición no válido.");
