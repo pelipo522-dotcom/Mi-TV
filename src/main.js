@@ -337,6 +337,7 @@ function watchView() {
       <p class="watch-source-limit"><strong>Disponibilidad:</strong> ${escapeHtml(source.limitation)}</p>
       <button class="watch-open-link radio-select-player" type="button" data-radio-source="${escapeHtml(source.id)}">Preparar en Mi reproductor <span>▣</span></button>
       <a class="watch-open-link" href="${escapeHtml(source.url)}" target="_blank" rel="noopener noreferrer">Abrir emisión oficial <span>↗</span></a>
+      ${source.sportsProgramUrl ? `<a class="watch-open-link radio-program-link" href="${escapeHtml(source.sportsProgramUrl)}" target="_blank" rel="noopener noreferrer">${escapeHtml(source.sportsProgramLabel || "Abrir programa deportivo")} <span>↗</span></a>` : ""}
       <small class="watch-source-foot">Portal oficial identificado · no hay una URL directa de audio autorizada y verificada para insertar en Mi TV.</small>
     </article>`).join("");
   return `
