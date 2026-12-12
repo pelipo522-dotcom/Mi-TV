@@ -95,7 +95,7 @@ function validDate(value) {
 }
 
 function validDateOnly(value) {
-  if (typeof value !== "string" || !/^\\d{4}-\\d{2}-\\d{2}$/.test(value)) return null;
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
   const date = new Date(value + "T00:00:00Z");
   return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value ? value : null;
 }
@@ -238,7 +238,7 @@ export function buildStandingsEvolution(events, now = Date.now()) {
       else if (hg < ag) { away.won++; away.points += 3; home.lost++; }
       else { home.drawn++; away.drawn++; home.points++; away.points++; }
     }
-    const label = group.round ? (/^\\d+$/.test(group.round) ? "Jornada " + group.round : group.round) : new Date(group.date + "T12:00:00Z").toLocaleDateString("es-ES", { day: "2-digit", month: "2-digit" });
+    const label = group.round ? (/^\d+$/.test(group.round) ? "Jornada " + group.round : group.round) : new Date(group.date + "T12:00:00Z").toLocaleDateString("es-ES", { day: "2-digit", month: "2-digit" });
     for (const [key, row] of table) {
       snapshots.get(key).push({
         label, played: row.played, points: row.points,
