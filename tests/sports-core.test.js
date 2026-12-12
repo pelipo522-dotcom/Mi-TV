@@ -303,3 +303,22 @@ test("no inventa estadísticas cuando el proveedor no las entrega",()=>{
  const event=normalizeEvent({id:"no-stats",sport:"basketball"},"stats-provider");
  assert.deepEqual(event.statistics,[]);
 });
+
+
+test("normaliza alineaciones e incidencias con datos explícitos",()=>{
+ const event=normalizeEvent({
+  sport:"football",
+  lineups:{home:[{name:"Jugador A",number:9,position:"Delantero",starter:true}],away:["Jugador B"]},
+  incidents:[{type:"goal",minute:34,team:"Equipo A",player:"Jugador A"},{type:"substitution",minute:70,team:"Equipo B",player:"Jugador C"},{type:"unknown",minute:99}]
+ },"test-provider");
+ assert.deepEqual(event.lineups.home,[{name:"Jugador A",number:9,position:"Delantero",starter:true}]);
+ assert.equal(event.lineups.away[0].name,"Jugador B");
+ assert.equal(event.incidents.length,2);
+ assert.equal(event.incidents[0].type,"goal");
+ assert.equal(event.incidents[0].minute,34);
+});
+test("no inventa alineaciones ni cronología si no hay datos",()=>{
+ const event=normalizeEvent({sport:"football"},"test-provider");
+ assert.equal(event.lineups,null);
+ assert.deepEqual(event.incidents,[]);
+});
