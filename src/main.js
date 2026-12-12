@@ -20,13 +20,19 @@ const ALERTED_KEY="mi-tv:alerted:v1";
 const ALERT_SNAPSHOT_KEY="mi-tv:alert-snapshot:v1";
 const RADIO_FAVORITES_KEY="mi-tv:radio-favorites:v1";
 const RADIO_RECENTS_KEY="mi-tv:radio-recents:v1";
+const PLAYBACK_MODE_KEY="mi-tv:playback-mode:v1";
+const LAST_RADIO_KEY="mi-tv:last-radio:v1";
+const PLAYBACK_MODES=["radio","video-radio","video-original","video-muted","video"];
+function readPlaybackMode(){try{const value=localStorage.getItem(PLAYBACK_MODE_KEY);return PLAYBACK_MODES.includes(value)?value:"video"}catch{return"video"}}
+function savePlaybackMode(value){if(!PLAYBACK_MODES.includes(value))return;try{localStorage.setItem(PLAYBACK_MODE_KEY,value)}catch{}}
+function readLastRadioId(){try{return localStorage.getItem(LAST_RADIO_KEY)||""}catch{return""}}
 const VIDEO_VOLUME_KEY="mi-tv:video-volume:v1";
 const RADIO_VOLUME_KEY="mi-tv:radio-volume:v1";
 function readStoredVolume(key){try{const value=Number(localStorage.getItem(key));return Number.isFinite(value)&&localStorage.getItem(key)!==null?Math.min(1,Math.max(0,value)):1}catch{return 1}}
 function writeStoredVolume(key,value){try{localStorage.setItem(key,String(Math.min(1,Math.max(0,Number(value)||0))))}catch{}}
 function readLocalList(key){try{const value=JSON.parse(localStorage.getItem(key)||"[]");return Array.isArray(value)?value:[]}catch{return[]}}
 function writeLocalList(key,value){try{localStorage.setItem(key,JSON.stringify(value))}catch{}}
-function rememberRadioSource(id){if(!id)return;writeLocalList(RADIO_RECENTS_KEY,[id,...readLocalList(RADIO_RECENTS_KEY).filter(item=>item!==id)].slice(0,5))}
+function rememberRadioSource(id){if(!id)return;writeLocalList(RADIO_RECENTS_KEY,[id,...readLocalList(RADIO_RECENTS_KEY).filter(item=>item!==id)].slice(0,5));try{localStorage.setItem(LAST_RADIO_KEY,id)}catch{}}
 function radioSourceIsFavorite(id){return readLocalList(RADIO_FAVORITES_KEY).includes(id)}
 
 let alertPoller=null;
@@ -48,8 +54,10 @@ const state = {
   sportsError: null,
   selectedDate: today,
   selectedSport: "all",
-  expandedEvent:null,searchType:"team",searchQuery:"",searchSport:"all",searchLoading:false,searchError:null,searchResult:null,favorites:getFavorites(),alertsEnabled:getAlertSetting(),alertedEventKeys:getAlerted(),alertSnapshot:getAlertSnapshot(),alertError:null,watchQuery:"",watchSport:"all",watchTab:"video",playbackMode:"video",videoUrl:"",radioUrl:"",radioDelaySeconds:0,selectedRadioSource:null,showRadioPortal:false,playbackError:""
+  expandedEvent:null,searchType:"team",searchQuery:"",searchSport:"all",searchLoading:false,searchError:null,searchResult:null,favorites:getFavorites(),alertsEnabled:getAlertSetting(),alertedEventKeys:getAlerted(),alertSnapshot:getAlertSnapshot(),alertError:null,watchQuery:"",watchSport:"all",watchTab:"video",playbackMode:readPlaybackMode(),videoUrl:"",radioUrl:"",radioDelaySeconds:0,selectedRadioSource:null,showRadioPortal:false,playbackError:""
 };
+const restoredRadioId=readLastRadioId();
+state.selectedRadioSource=restoredRadioId?searchRadioSources("").find(source=>source.id===restoredRadioId)||null:null;
 
 function localDate(date) {
   const year = date.getFullYear();
@@ -598,7 +606,7 @@ function render() {
     state.watchTab="video";state.watchQuery="";render();
   });
 
-  app.querySelectorAll("[data-playback-mode]").forEach(button=>button.addEventListener("click",()=>{state.playbackMode=button.dataset.playbackMode;state.playbackError="";render();}));
+  app.querySelectorAll("[data-playback-mode]").forEach(button=>button.addEventListener("click",()=>{state.playbackMode=button.dataset.playbackMode;savePlaybackMode(state.playbackMode);state.playbackError="";render();}));
   app.querySelector("#radio-delay")?.addEventListener("change",event=>{state.radioDelaySeconds=Number(event.target.value)||0;});
   app.querySelector('[data-playback-action="play-both"]')?.addEventListener("click",()=>{
     if(radioStartTimer)clearTimeout(radioStartTimer);
