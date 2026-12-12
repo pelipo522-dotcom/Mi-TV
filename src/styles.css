@@ -328,3 +328,5 @@ h1 { font-size:clamp(29px,7vw,39px); line-height:1.08; letter-spacing:-1.6px; ma
 .player-diagnostic strong{display:block;margin-bottom:7px;font-size:12px}
 .player-diagnostic ul{margin:0;padding-left:19px}
 .player-diagnostic li+li{margin-top:5px}
+
+.player-sync-hint{flex:1 1 100%;margin:2px 0 0;color:var(--muted);font-size:11px;line-height:1.5}.player-sync-hint strong{color:var(--text);font-variant-numeric:tabular-nums}.player-sync-actions [data-playback-action="resync-radio"]{border-color:var(--accent);color:var(--accent)}
