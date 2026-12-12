@@ -18,6 +18,7 @@ const FAVORITES_KEY="mi-tv:favorites:v1";
 const ALERTS_KEY="mi-tv:alerts:v1";
 const ALERTED_KEY="mi-tv:alerted:v1";
 const ALERT_SNAPSHOT_KEY="mi-tv:alert-snapshot:v1";
+const MATCH_TOASTED_KEY="mi-tv:match-toasted:v1";
 const RADIO_FAVORITES_KEY="mi-tv:radio-favorites:v1";
 const RADIO_RECENTS_KEY="mi-tv:radio-recents:v1";
 const PLAYBACK_MODE_KEY="mi-tv:playback-mode:v1";
@@ -50,6 +51,8 @@ function getAlerted(){try{return JSON.parse(localStorage.getItem(ALERTED_KEY)||"
 function saveAlerted(v){try{localStorage.setItem(ALERTED_KEY,JSON.stringify(v.slice(-250)))}catch{}}
 function getAlertSnapshot(){try{return JSON.parse(localStorage.getItem(ALERT_SNAPSHOT_KEY)||"[]")}catch{return[]}}
 function saveAlertSnapshot(v){try{localStorage.setItem(ALERT_SNAPSHOT_KEY,JSON.stringify(v))}catch{}}
+function getMatchToasted(){try{return JSON.parse(localStorage.getItem(MATCH_TOASTED_KEY)||"[]")}catch{return[]}}
+function saveMatchToasted(v){try{localStorage.setItem(MATCH_TOASTED_KEY,JSON.stringify(v.slice(-250)))}catch{}}
 const today = localDate(new Date());
 let agendaRequestId = 0;
 const state = {
@@ -59,7 +62,7 @@ const state = {
   sportsError: null,
   selectedDate: today,
   selectedSport: "all",
-  expandedEvent:null,searchType:"team",searchQuery:"",searchSport:"all",searchLoading:false,searchError:null,searchResult:null,favorites:getFavorites(),alertsEnabled:getAlertSetting(),alertedEventKeys:getAlerted(),alertSnapshot:getAlertSnapshot(),alertError:null,watchQuery:"",watchSport:"all",watchTab:"video",playbackMode:readPlaybackMode(),videoUrl:"",radioUrl:"",radioDelaySeconds:readRadioDelay(),selectedRadioSource:null,showRadioPortal:false,playbackError:"",playerEventKey:"",playerMatchCheckedAt:null,playerMatchRefreshState:"idle"
+  expandedEvent:null,searchType:"team",searchQuery:"",searchSport:"all",searchLoading:false,searchError:null,searchResult:null,favorites:getFavorites(),alertsEnabled:getAlertSetting(),alertedEventKeys:getAlerted(),alertSnapshot:getAlertSnapshot(),matchToastedKeys:getMatchToasted(),matchToasts:[],alertError:null,watchQuery:"",watchSport:"all",watchTab:"video",playbackMode:readPlaybackMode(),videoUrl:"",radioUrl:"",radioDelaySeconds:readRadioDelay(),selectedRadioSource:null,showRadioPortal:false,playbackError:"",playerEventKey:"",playerMatchCheckedAt:null,playerMatchRefreshState:"idle"
 };
 const restoredRadioId=readLastRadioId();
 state.selectedRadioSource=restoredRadioId?searchRadioSources("").find(source=>source.id===restoredRadioId)||null:null;
@@ -239,9 +242,40 @@ async function deliverAlert(title,body,tag){
  if(!("Notification" in window)||Notification.permission!=="granted")return false;
  try{const options={body,tag};if("serviceWorker" in navigator){const registration=await navigator.serviceWorker.ready;await registration.showNotification(title,options);}else{new Notification(title,options);}return true;}catch(error){console.warn("No se pudo mostrar el aviso:",error);return false;}
 }
+function matchToastMarkup(toast){
+ const icon=toast.type==="started"?"▶":toast.type==="finished"?"✓":"↗";
+ return '<article class="match-toast match-toast-'+escapeHtml(toast.type)+'" role="status">'+
+  '<span class="match-toast-icon" aria-hidden="true">'+icon+'</span>'+
+  '<div class="match-toast-copy"><strong>'+escapeHtml(toast.title)+'</strong><span>'+escapeHtml(toast.body)+'</span></div>'+
+  '<button type="button" class="match-toast-close" data-dismiss-match-toast="'+escapeHtml(toast.id)+'" aria-label="Cerrar aviso">×</button></article>';
+}
+function renderMatchToasts(){
+ const host=document.querySelector("#match-toast-region");
+ if(!host)return;
+ host.innerHTML=state.matchToasts.map(matchToastMarkup).join("");
+ host.querySelectorAll("[data-dismiss-match-toast]").forEach(button=>button.addEventListener("click",()=>{
+  state.matchToasts=state.matchToasts.filter(item=>item.id!==button.dataset.dismissMatchToast);
+  renderMatchToasts();
+ }));
+}
+function pushMatchToast(update){
+ const title=update.type==="started"?"Encuentro iniciado":update.type==="finished"?"Encuentro finalizado":"Marcador actualizado";
+ const teams=update.home&&update.away?update.home+" – "+update.away:update.title;
+ const score=update.score&&update.score.home!==null&&update.score.away!==null?" · "+update.score.home+"-"+update.score.away:"";
+ const toast={id:update.dedupeKey,title,body:teams+score+(update.competition?" · "+update.competition:""),type:update.type};
+ state.matchToasts=[toast,...state.matchToasts.filter(item=>item.id!==toast.id)].slice(0,3);
+ renderMatchToasts();
+ window.setTimeout(()=>{
+  state.matchToasts=state.matchToasts.filter(item=>item.id!==toast.id);
+  renderMatchToasts();
+ },9000);
+}
 async function checkFavoriteAlerts(){
  const current=state.sportsResult?.events||[];
  const updates=detectFavoriteEventUpdates(state.alertSnapshot,current,state.favorites);
+ const toasted=new Set(state.matchToastedKeys);
+ for(const update of updates){if(!toasted.has(update.dedupeKey)){pushMatchToast(update);toasted.add(update.dedupeKey);}}
+ state.matchToastedKeys=[...toasted];saveMatchToasted(state.matchToastedKeys);
  if(state.alertsEnabled){
   const notified=new Set(state.alertedEventKeys);
   for(const update of updates){
@@ -551,10 +585,12 @@ function render() {
         <div class="topbar-actions"><button class="icon-button" type="button" aria-label="Buscar" data-go="search">⌕</button><button class="avatar-button" type="button" aria-label="Mi perfil" data-go="more">JT</button></div>
       </header>
       <main class="main-content">${content}</main>
+      <div id="match-toast-region" class="match-toast-region" aria-live="polite" aria-relevant="additions"></div>
       <nav class="bottom-nav" aria-label="Navegación principal">
         ${navigation.map(item => `<button class="nav-item ${state.active === item.id ? "active" : ""}" type="button" data-go="${item.id}" ${state.active === item.id ? 'aria-current="page"' : ""}><span class="nav-icon">${item.icon}</span><span>${item.label}</span></button>`).join("")}
       </nav>
     </div>`;
+  renderMatchToasts();
   app.querySelector("#toggle-alerts")?.addEventListener("click",toggleAlerts);
   app.querySelectorAll("[data-watch-tab]").forEach(button=>button.addEventListener("click",()=>{state.watchTab=button.dataset.watchTab;state.watchQuery="";render();}));
   app.querySelector("#watch-search-form")?.addEventListener("submit",event=>{event.preventDefault();state.watchQuery=app.querySelector("#watch-query")?.value||"";state.watchSport=app.querySelector("#watch-sport")?.value||state.watchSport;render();});
