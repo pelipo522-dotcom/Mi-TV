@@ -42,3 +42,5 @@ RTVE radio directory: the RNE card links separately to the official `Tablero Dep
 ### Visor de portales oficiales de radio
 
 The Mi TV player now offers an explicit, opt-in in-app web view for a selected broadcaster's official portal. This loads the broadcaster page itself in an iframe; it is not a direct audio stream, does not extract media URLs, and may be refused by the broadcaster's framing policy or fail on iOS. The official external link remains available as a fallback. Users activate the iframe only after tapping the in-app viewer button.
+
+The embedded broadcaster portal is sandboxed with only the browser capabilities needed for scripts, forms, pop-ups and media presentation. Mi TV explicitly does not claim it can detect whether a third-party player has started audio; the external official link remains the reliable fallback when framing is blocked or playback is unavailable.
