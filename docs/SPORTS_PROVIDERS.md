@@ -6,7 +6,7 @@ Official documentation: https://www.thesportsdb.com/docs/api
 
 - Free V1 API key documented by the provider: `123`.
 - Daily schedule endpoint: `eventsday.php?d=YYYY-MM-DD`, with optional sport filter.
-- Free API documentation lists a 3-request limit for the day-schedule endpoint and a general free rate limit of 30 requests/minute. The stricter endpoint limit governs our use.
+- The official documentation lists a free result limit of 3 events for the day-schedule endpoint (not 3 requests per day) and a general free rate limit of 30 requests/minute. Premium raises the endpoint result limit substantially. The app must display that free-tier coverage may be incomplete.
 - The provider's own documentation says live scores and selected advanced functions are Premium; this integration is a fixture/day schedule source, not a guaranteed live-score feed.
 - Coverage varies by sport, league and event; an empty response does not prove that no event exists.
 - The app caches identical responses for 60 seconds and does not poll continuously.
