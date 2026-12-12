@@ -189,7 +189,7 @@ export function buildStandingsEvolution(events, now = Date.now()) {
     const start = event?.startTime ? Date.parse(event.startTime) : NaN;
     const homeScore = event?.score?.home;
     const awayScore = event?.score?.away;
-    if (!home || !away || !Number.isFinite(start) || !Number.isFinite(Number(homeScore)) || !Number.isFinite(Number(awayScore))) return false;
+    if (!home || !away || !Number.isFinite(start) || homeScore === null || homeScore === undefined || awayScore === null || awayScore === undefined || homeScore === "" || awayScore === "" || !Number.isFinite(Number(homeScore)) || !Number.isFinite(Number(awayScore))) return false;
     if (event.status === "finished") return true;
     return event.status === "unknown" && start < now;
   }).sort((a, b) => Date.parse(a.startTime) - Date.parse(b.startTime));
