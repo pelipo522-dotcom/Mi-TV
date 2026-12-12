@@ -3,6 +3,7 @@ import { createSportsServices } from "./data/providers/index.js";
 import { SportsSearchService } from "./features/search/search-service.js";
 import { theSportsDbProvider } from "./data/providers/thesportsdb.js";
 import { detectFavoriteEventUpdates, mergeEventSnapshot } from "./features/alerts/alert-service.js";
+import { searchWatchSources } from "./features/watch/source-catalog.js";
 
 const navigation = [
   { id: "home", label: "Inicio", icon: "⌂" },
@@ -35,7 +36,7 @@ const state = {
   sportsError: null,
   selectedDate: today,
   selectedSport: "all",
-  expandedEvent:null,searchType:"team",searchQuery:"",searchSport:"all",searchLoading:false,searchError:null,searchResult:null,favorites:getFavorites(),alertsEnabled:getAlertSetting(),alertedEventKeys:getAlerted(),alertSnapshot:getAlertSnapshot(),alertError:null
+  expandedEvent:null,searchType:"team",searchQuery:"",searchSport:"all",searchLoading:false,searchError:null,searchResult:null,favorites:getFavorites(),alertsEnabled:getAlertSetting(),alertedEventKeys:getAlerted(),alertSnapshot:getAlertSnapshot(),alertError:null,watchQuery:"",watchSport:"all"
 };
 
 function localDate(date) {
@@ -272,11 +273,45 @@ function moreView(){
  "<section class=\"section-block\"><div class=\"section-heading\"><h2>Privacidad</h2></div><p class=\"sports-hint\">Tus equipos favoritos y preferencias de alertas se guardan en este dispositivo. Mi TV no los envía a un servidor.</p></section>";
 }
 
+function watchView() {
+  const sources = searchWatchSources({ query: state.watchQuery, sport: state.watchSport });
+  const cards = sources.map(source => `
+    <article class="watch-source-card">
+      <div class="watch-source-top"><span class="watch-source-icon">▶</span><span class="watch-official">✓ Portal oficial</span></div>
+      <h2>${escapeHtml(source.name)}</h2>
+      <p class="watch-source-meta">${escapeHtml(source.provider)} · ${escapeHtml(source.country)} · ${escapeHtml(source.language)}</p>
+      <p class="watch-source-description">${escapeHtml(source.description)}</p>
+      <p class="watch-source-limit"><strong>Disponibilidad:</strong> ${escapeHtml(source.limitation)}</p>
+      <a class="watch-open-link" href="${escapeHtml(source.url)}" target="_blank" rel="noopener noreferrer">Abrir fuente oficial <span>↗</span></a>
+      <small class="watch-source-foot">Destino oficial identificado · retransmisión concreta no verificada</small>
+    </article>`).join("");
+  return `
+    <section class="welcome-row"><div><p class="eyebrow">RETRANSMISIONES Y FUENTES</p><h1>Ver</h1></div><span class="section-note">CATÁLOGO SEGURO</span></section>
+    <section class="watch-intro"><div class="watch-intro-mark">▶</div><div><h2>Encuentra dónde verlo</h2><p>Directorio inicial de portales oficiales. Mi TV te lleva a la fuente; no suplanta su reproductor ni promete que un partido esté disponible.</p></div></section>
+    <form id="watch-search-form" class="watch-filters">
+      <label class="search-input-wrap">Buscar fuente, canal o deporte
+        <input id="watch-query" value="${escapeHtml(state.watchQuery)}" placeholder="Ej. Teledeporte, tenis, fútbol">
+      </label>
+      <label class="filter-label">Deporte
+        <select id="watch-sport">
+          <option value="all" ${state.watchSport==="all"?"selected":""}>Todos los deportes</option>
+          <option value="football" ${state.watchSport==="football"?"selected":""}>Fútbol</option>
+          <option value="basketball" ${state.watchSport==="basketball"?"selected":""}>Baloncesto</option>
+          <option value="tennis" ${state.watchSport==="tennis"?"selected":""}>Tenis</option>
+          <option value="cycling" ${state.watchSport==="cycling"?"selected":""}>Ciclismo</option>
+          <option value="other" ${state.watchSport==="other"?"selected":""}>Otros deportes</option>
+        </select>
+      </label>
+      <button class="primary-button search-submit" type="submit">Aplicar filtros</button>
+    </form>
+    <section class="section-block"><div class="section-heading"><h2>Fuentes encontradas</h2><span class="section-note">${sources.length} PORTALES</span></div>
+      <div class="watch-source-list">${cards || '<p class="sports-hint">No hay fuentes del catálogo que coincidan. Prueba con otro término o deporte.</p>'}</div>
+    </section>
+    <section class="watch-safety-note"><strong>Cómo verificamos las fuentes</strong><p>“Portal oficial” identifica al titular o distribuidor legítimo del destino. No significa que una competición concreta esté emitiéndose ahora. La disponibilidad, el idioma, el territorio y los derechos pueden cambiar; Mi TV no extrae enlaces privados ni sortea bloqueos, DRM o suscripciones.</p></section>
+    <div class="provider-attributions"><a href="https://www.rtve.es/play/videos/directo/deportes/" target="_blank" rel="noopener noreferrer">Comprobar programación deportiva de RTVE ↗</a></div>`;
+}
 function placeholderView(id) {
-  const content = {
-    watch: ["Ver eventos", "Aquí aparecerán opciones de retransmisión autorizadas y fuentes identificadas."],
-    more: ["Más de Mi TV", "Aquí estarán favoritos, alertas, ajustes, privacidad y Mi TV AI."]
-  }[id] || ["Mi TV", "Estamos preparando esta sección."];
+  const content = { more: ["Más de Mi TV", "Aquí estarán favoritos, alertas, ajustes, privacidad y Mi TV AI."] }[id] || ["Mi TV", "Estamos preparando esta sección."];
   return `
     <section class="welcome-row"><div><p class="eyebrow">MI TV</p><h1>${content[0]}</h1></div></section>
     <section class="empty-state"><div class="empty-icon">✦</div><h2>Estamos preparando esta sección</h2><p>${content[1]}</p><button class="secondary-button" type="button" data-go="home">Volver a Inicio</button></section>`;
@@ -315,6 +350,7 @@ function render() {
     : state.active === "agenda" ? agendaView()
     : state.active === "search" ? searchView()
     : state.active === "more" ? moreView()
+    : state.active === "watch" ? watchView()
     : placeholderView(state.active);
   app.innerHTML = `
     <div class="app-shell">
@@ -328,6 +364,7 @@ function render() {
       </nav>
     </div>`;
   app.querySelector("#toggle-alerts")?.addEventListener("click",toggleAlerts);
+  app.querySelector("#watch-search-form")?.addEventListener("submit",event=>{event.preventDefault();state.watchQuery=app.querySelector("#watch-query")?.value||"";state.watchSport=app.querySelector("#watch-sport")?.value||"all";render();});
   app.querySelector("#refresh-alert-events")?.addEventListener("click",refreshSports);
   app.querySelectorAll("[data-go]").forEach(button => button.addEventListener("click", () => {
     state.active = button.dataset.go;
