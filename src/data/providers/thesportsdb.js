@@ -1,4 +1,4 @@
-import { normalizeEvent } from "../../domain/sports.js";
+import { normalizeEvent, buildStandingsEvolution } from "../../domain/sports.js";
 import { fetchJsonCached } from "./http-cache.js";
 
 const BASE = "https://www.thesportsdb.com/api/v1/json/123";
@@ -289,8 +289,9 @@ export const theSportsDbProvider = {
     });
     const rawEvents=scheduleResult.status==="fulfilled"&&Array.isArray(scheduleResult.value?.events)?scheduleResult.value.events:[];
     const events=rawEvents.map(mapEvent).filter(Boolean).sort((a,b)=>(a.startTime||"").localeCompare(b.startTime||""));
+    const evolution=buildStandingsEvolution(events);
     return {
-      competition,seasons,selectedSeason,standings,events,
+      competition,seasons,selectedSeason,standings,events,evolution,
       availability:{
         details:true,seasons:seasons.length>0,
         standings:standings.length>0,
