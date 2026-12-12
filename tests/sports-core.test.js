@@ -206,3 +206,8 @@ test("OpenF1 no genera eventos cuando se consulta otro deporte", async () => {
   const result = await openF1Provider.getEvents({ sport: "football", year: 2026 });
   assert.deepEqual(result.events, []);
 });
+
+
+import {SportsSearchService} from "../src/features/search/search-service.js";
+test("la búsqueda normaliza resultados del proveedor",async()=>{const s=new SportsSearchService({async searchEntities(){return{items:[{idTeam:"1",strTeam:"Real Madrid"}],provider:"TheSportsDB",checkedAt:"2026-12-12",limitation:"limitada"};}});const r=await s.search({type:"team",query:"Real Madrid"});assert.equal(r.results[0].name,"Real Madrid");assert.equal(r.limitation,"limitada");});
+test("la búsqueda exige dos caracteres",async()=>{const s=new SportsSearchService({async searchEntities(){throw Error("no");}});await assert.rejects(s.search({type:"team",query:"R"}),/dos caracteres/);});
