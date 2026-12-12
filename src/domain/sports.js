@@ -78,6 +78,7 @@ export function normalizeEvent(raw, providerId = "unknown") {
     startTime: validStartTime,
     status,
     score: normalizeScore(raw.score),
+    statistics: normalizeStatistics(raw.statistics),
     venue: text(raw.venue) || null,
     round: text(raw.round) || null,
     sourceUrl: safeHttpUrl(raw.sourceUrl),
@@ -88,6 +89,38 @@ export function normalizeEvent(raw, providerId = "unknown") {
 function validDate(value) {
   const date = new Date(value);
   return Number.isNaN(date.getTime()) ? null : date.toISOString();
+}
+
+
+const STAT_LABELS = Object.freeze({
+  possession: ["Posesión", "%"],
+  shots: ["Tiros", ""],
+  shotsOnTarget: ["Tiros a puerta", ""],
+  corners: ["Córneres", ""],
+  fouls: ["Faltas", ""],
+  yellowCards: ["Tarjetas amarillas", ""],
+  redCards: ["Tarjetas rojas", ""],
+  saves: ["Paradas", ""],
+  passes: ["Pases", ""],
+  passAccuracy: ["Precisión de pase", "%"]
+});
+
+function normalizeStatistics(value) {
+  if (!value || typeof value !== "object") return [];
+  const entries = Array.isArray(value)
+    ? value.map(item => [item?.key, item])
+    : Object.entries(value);
+  const output = [];
+  for (const [rawKey, rawValue] of entries) {
+    const key = text(rawKey);
+    const definition = STAT_LABELS[key];
+    if (!definition || !rawValue || typeof rawValue !== "object") continue;
+    const home = finiteNumber(rawValue.home);
+    const away = finiteNumber(rawValue.away);
+    if (home === null && away === null) continue;
+    output.push({ key, label: definition[0], unit: definition[1], home, away });
+  }
+  return output;
 }
 
 function normalizeScore(score) {
