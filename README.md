@@ -6,41 +6,38 @@ Mi TV is an independent, mobile-first sports PWA project.
 - iPhone-first responsive experience.
 - Dark interface by default.
 - Sports-focused product; no general TV channel catalogue.
-- Provider-independent architecture as integrations are added.
+- Provider-independent sports data architecture.
 - No fabricated scores, statistics, stream availability, or quality claims.
 - Only authorized streaming destinations may be presented as playable sources.
 - No paid services, subscriptions, purchases, or infrastructure are enabled without explicit approval.
-- User preferences should remain local by default.
+- User preferences and favorites remain local to the browser by default.
 
 ## Development
 
 ```bash
 npm install
 npm run dev
+npm run test
 npm run build
 npm run preview
 ```
 
-## Current status
+## Current implementation
 
-Current development includes the responsive five-section PWA shell, sports agenda adapters, team/player/competition search, local favorites, browser-based alerts while the app is active, and a curated Ver directory with official video portals plus official Spanish sports-radio destinations at national, autonomous and local levels, including Radio MARCA, COPE Tiempo de Juego, RAC1, Catalunya Ràdio, Radio Galega, Radio Euskadi and Aragón Radio. The radio tab links to the broadcasters' own listening pages; it does not yet mix radio audio with video playback. The integrated player, synchronized audio modes, AI assistant, and VPN are not implemented. Live provider responses and cross-origin behavior still require browser/device verification.
+The current branch contains a responsive five-section PWA shell (Inicio, Agenda, Buscar, Ver and Más), a normalized multi-provider sports agenda, team/player/competition search, local favorites, and browser notifications for followed teams while the app is open and permitted to run. The agenda combines TheSportsDB's limited free daily schedule, OpenLigaDB's selected football data and OpenF1's Grand Prix meeting calendar. Coverage is incomplete and varies by provider; the app exposes provider status and limitations rather than treating an empty response as proof that no event exists.
 
-## Architecture direction
+The Ver section contains a curated directory of official video portals and Spanish sports-radio destinations. These are links to broadcaster/platform websites, not guarantees that a particular match is being shown or narrated. The integrated media player accepts user-supplied direct HTTPS media URLs that the user is authorized to play. It supports browser-native video/audio controls, separate volume settings, optional combined video/radio playback and a manually adjustable radio delay. This delay is not automatic synchronization. Official broadcaster pages can optionally be opened in an in-app iframe, but many sites block embedding and iOS playback behavior varies; the external official link remains the fallback.
 
-Keep sports data, stream discovery, playback, radio, AI, and security behind independent adapters. Each integration must expose provenance, last-checked time where measured, availability, and limitations. The Ver directory links only to identified official video portals and broadcaster pages. Official status does not confirm that a specific event is live or available, and radio links do not confirm a specific match commentary. Do not bypass DRM, paywalls, geoblocks, private groups, or other access controls.
+The PWA includes a service worker and an offline app-shell cache. Live provider data still requires a network connection. Installation, third-party API CORS behavior, notifications, iframe behavior and media playback must be verified in Safari on a real iPhone before claiming device-level compatibility.
 
+## Data-provider limits
 
-Player update: the dual video/radio mode now supports a configurable manual radio delay (0–30 seconds), combined start/pause controls, and playback status/error messages. This is a manual adjustment, not automatic synchronization. Official radio pages are not treated as direct stream URLs.
+- TheSportsDB free daily schedule has a small per-response result limit and does not provide the paid live-score functions used by some commercial services.
+- OpenLigaDB is community-maintained and currently supplements a selected football league; it is not a universal or authoritative fixture source.
+- OpenF1 supplies a meeting calendar in this integration, not live timing or telemetry.
+- SportScore is not registered as an active provider because its endpoint, schema and access conditions have not been verified sufficiently.
+- Browser-side caching is per installation, not a shared quota-control layer. A larger public deployment would need a compliant shared cache and a review of provider terms.
 
+## Explicitly out of scope
 
-Radio directory integration: selecting an official station from the radio directory now opens the integrated player workspace with that station's official portal ready to launch. The catalog explicitly marks these as `official-portal` sources and leaves `directStreamUrl` null until a broadcaster publishes a documented, authorized direct media URL. Mi TV does not scrape or infer stream endpoints, and it does not pretend a normal web page is an embeddable audio stream.
-
-
-RTVE radio directory: the RNE card links separately to the official `Tablero Deportivo` programme page, where RTVE publishes programme episodes and sports coverage information. This is a programme destination, not a direct live audio stream; live match commentary still depends on the published schedule and rights.
-
-
-### Visor de portales oficiales de radio
-
-The Mi TV player now offers an explicit, opt-in in-app web view for a selected broadcaster's official portal. This loads the broadcaster page itself in an iframe; it is not a direct audio stream, does not extract media URLs, and may be refused by the broadcaster's framing policy or fail on iOS. The official external link remains available as a fallback. Users activate the iframe only after tapping the in-app viewer button.
-
-The embedded broadcaster portal is sandboxed with only the browser capabilities needed for scripts, forms, pop-ups and media presentation. Mi TV explicitly does not claim it can detect whether a third-party player has started audio; the external official link remains the reliable fallback when framing is blocked or playback is unavailable.
+Mi TV does not extract streams, bypass DRM, paywalls, geoblocks, private groups or other access controls. It does not activate paid APIs, subscriptions, a VPN or hosted infrastructure. An official portal listing does not establish that a specific event is available in the user's territory. The app does not claim that notifications work after iOS suspends or closes the browser/PWA.
