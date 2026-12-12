@@ -158,3 +158,9 @@ h1 { font-size:clamp(29px,7vw,39px); line-height:1.08; letter-spacing:-1.6px; ma
 
 .watch-source-access{margin:9px 0;padding:9px 10px;border:1px solid rgba(49,214,160,.14);border-radius:9px;color:#a8dbc8;font-size:10px;line-height:1.45}
 .watch-source-access strong{color:#d5f6e8}
+
+
+.watch-mode-tabs{display:flex;gap:8px;margin-top:18px;padding:5px;border:1px solid var(--line);border-radius:13px;background:var(--panel)}
+.watch-mode-tabs button{flex:1;padding:11px 12px;border:0;border-radius:9px;background:transparent;color:#9eacc0;font-size:11px;font-weight:800}
+.watch-mode-tabs button.selected{background:#1b3b34;color:#8ce5c5;box-shadow:inset 0 0 0 1px rgba(49,214,160,.2)}
+.radio-source-card .watch-source-icon{font-size:19px}
