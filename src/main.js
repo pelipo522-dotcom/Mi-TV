@@ -670,7 +670,7 @@ function homeView() {
     </section>
     <section class="feature-card" aria-labelledby="feature-title">
       <div class="feature-glow"></div><div class="feature-content">
-        <span class="feature-kicker">MI TV · DEPORTE EN VIVO</span>
+        <span class="feature-kicker">MI TV · DEPORTE Y ACTUALIDAD</span>
         <h2 id="feature-title">Tu próxima emoción<br>empieza aquí.</h2>
         <p>Consulta eventos deportivos, fechas y fuentes de información en un solo sitio.</p>
         <button class="primary-button" type="button" data-go="agenda">Explorar agenda <span>→</span></button>
@@ -682,12 +682,12 @@ function homeView() {
         <button class="quick-card" data-go="agenda"><span class="quick-icon green">▦</span><strong>Agenda</strong><small>Próximos eventos</small></button>
         <button class="quick-card" data-go="search"><span class="quick-icon blue">⌕</span><strong>Buscar</strong><small>Equipos y deportes</small></button>
         <button class="quick-card" data-go="watch"><span class="quick-icon purple">▷</span><strong>Ver</strong><small>Opciones autorizadas</small></button>
-        <button class="quick-card" data-go="more"><span class="quick-icon orange">✦</span><strong>Mi TV AI</strong><small>Asistente deportivo</small></button>
+        <button class="quick-card" data-go="more"><span class="quick-icon orange">✦</span><strong>Alertas</strong><small>Avisos de tus equipos</small></button>
       </div>
     </section>
     <section class="section-block coming-section"><div class="section-heading"><div><p class="eyebrow">EN DESARROLLO</p><h2>La experiencia Mi TV</h2></div></div>
       <p class="muted-copy">Estamos ampliando competiciones, perfiles, alertas, búsqueda de retransmisiones autorizadas y radio española.</p>
-      <div class="status-line"><span class="status-dot"></span> Núcleo deportivo y agenda funcional en desarrollo</div>
+      <div class="status-line"><span class="status-dot"></span> Agenda conectada a fuentes deportivas públicas</div>
     </section>`;
 }
 function render() {
