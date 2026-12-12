@@ -182,11 +182,11 @@ export const theSportsDbProvider = {
     return {profile,recentEvents,upcomingEvents,scheduleAvailability,recentPerformance,checkedAt:new Date().toISOString(),provider:"TheSportsDB"};
   },
   async getHeadToHead({teamA,teamB,signal}={}) {
-    const validTeam=team=>team&&/^\\d+$/.test(String(team.id||""))&&String(team.name||"").trim();
+    const validTeam=team=>team&&/^\d+$/.test(String(team.id||""))&&String(team.name||"").trim();
     if(!validTeam(teamA)||!validTeam(teamB)||String(teamA.id)===String(teamB.id)) {
       throw new TypeError("Selecciona dos equipos distintos y válidos.");
     }
-    const same=(a,b)=>String(a||"").normalize("NFD").replace(/[\\u0300-\\u036f]/g,"").trim().toLocaleLowerCase()===String(b||"").normalize("NFD").replace(/[\\u0300-\\u036f]/g,"").trim().toLocaleLowerCase();
+    const same=(a,b)=>String(a||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").trim().toLocaleLowerCase()===String(b||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").trim().toLocaleLowerCase();
     const [aResult,bResult]=await Promise.allSettled([teamA,teamB].map(team=>{
       const url=new URL(`${BASE}/eventslast.php`);
       url.searchParams.set("id",String(team.id));
