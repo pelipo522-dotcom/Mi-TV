@@ -103,7 +103,7 @@ export const radioSources = [
     url: "https://www.ondacero.es/miradio/",
     description: "Acceso oficial a la escucha en directo, emisoras y programas como Radioestadio.",
     limitation: "La retransmisión deportiva depende de la programación y los derechos."
-  }
+  },
   {
     id: "cope-tiempo-juego", name: "COPE · Tiempo de Juego", provider: "COPE",
     scope: "Nacional", language: "Español",
