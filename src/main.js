@@ -13,8 +13,15 @@ const navigation = [
 const sportsServices = createSportsServices();
 const searchService = new SportsSearchService(theSportsDbProvider);
 const FAVORITES_KEY="mi-tv:favorites:v1";
+const ALERTS_KEY="mi-tv:alerts:v1";
+const ALERTED_KEY="mi-tv:alerted:v1";
+let alertPoller=null;
 function getFavorites(){try{return JSON.parse(localStorage.getItem(FAVORITES_KEY)||"[]")}catch{return[]}}
 function setFavorites(v){try{localStorage.setItem(FAVORITES_KEY,JSON.stringify(v))}catch{}}
+function getAlertSetting(){try{return localStorage.getItem(ALERTS_KEY)==="true"}catch{return false}}
+function saveAlertSetting(v){try{localStorage.setItem(ALERTS_KEY,String(v))}catch{}}
+function getAlerted(){try{return JSON.parse(localStorage.getItem(ALERTED_KEY)||"[]")}catch{return[]}}
+function saveAlerted(v){try{localStorage.setItem(ALERTED_KEY,JSON.stringify(v.slice(-250)))}catch{}}
 const today = localDate(new Date());
 let agendaRequestId = 0;
 const state = {
@@ -24,7 +31,7 @@ const state = {
   sportsError: null,
   selectedDate: today,
   selectedSport: "all",
-  expandedEvent:null,searchType:"team",searchQuery:"",searchSport:"all",searchLoading:false,searchError:null,searchResult:null,favorites:getFavorites()
+  expandedEvent:null,searchType:"team",searchQuery:"",searchSport:"all",searchLoading:false,searchError:null,searchResult:null,favorites:getFavorites(),alertsEnabled:getAlertSetting(),alertedEventKeys:getAlerted(),alertError:null
 };
 
 function localDate(date) {
@@ -192,9 +199,58 @@ function searchView(){
 async function doSearch(){state.searchLoading=true;state.searchError=null;render();try{state.searchResult=await searchService.search({type:state.searchType,query:state.searchQuery,sport:state.searchSport});}catch(e){state.searchError=e.message||"Error de búsqueda";}finally{state.searchLoading=false;render();}}
 function favoriteClick(key){const item=state.searchResult?.results.find(x=>x.type+":"+x.id===key),exists=state.favorites.some(x=>x.key===key);state.favorites=exists?state.favorites.filter(x=>x.key!==key):item?[...state.favorites,{key,id:item.id,type:item.type,name:item.name}]:state.favorites;setFavorites(state.favorites);render();}
 
+
+function normalizedName(value){return String(value||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim();}
+function eventMatchesFavorite(event){
+ const followed=state.favorites.filter(item=>item.type==="team").map(item=>normalizedName(item.name));
+ return [event.home?.name,event.away?.name].some(name=>name&&followed.includes(normalizedName(name)));
+}
+function checkFavoriteAlerts(){
+ if(!state.alertsEnabled||!("Notification" in window)||Notification.permission!=="granted")return;
+ const now=Date.now(), notified=new Set(state.alertedEventKeys);
+ for(const event of state.sportsResult?.events||[]){
+  if(!event.startTime||event.status!=="scheduled"||!eventMatchesFavorite(event))continue;
+  const start=Date.parse(event.startTime), key=event.providerId+":"+event.id;
+  if(!Number.isFinite(start)||start<now||start-now>10*60*1000||notified.has(key))continue;
+  const teams=event.home?.name&&event.away?.name?event.home.name+" vs "+event.away.name:event.title;
+  try{new Notification("Mi TV · empieza en breve",{body:teams+" · "+(event.competition||sportLabel(event.sport)),tag:key});notified.add(key);}catch(error){console.warn("No se pudo mostrar el aviso:",error);}
+ }
+ state.alertedEventKeys=[...notified];saveAlerted(state.alertedEventKeys);
+}
+async function toggleAlerts(){
+ if(!("Notification" in window)){state.alertError="Este navegador no permite notificaciones web.";render();return;}
+ if(!state.alertsEnabled){
+  const permission=await Notification.requestPermission();
+  if(permission!=="granted"){state.alertError=permission==="denied"?"Has bloqueado las notificaciones en el navegador. Habilítalas en los ajustes del sitio.":"No se ha concedido permiso para notificaciones.";render();return;}
+  state.alertsEnabled=true;state.alertError=null;saveAlertSetting(true);
+  if(alertPoller)clearInterval(alertPoller);
+  alertPoller=setInterval(()=>{if(document.visibilityState==="visible")refreshSports();},60000);
+  await refreshSports();
+ }else{
+  state.alertsEnabled=false;saveAlertSetting(false);if(alertPoller)clearInterval(alertPoller);alertPoller=null;render();
+ }
+}
+function moreView(){
+ const permission=("Notification" in window)?Notification.permission:"unsupported";
+ const teams=state.favorites.filter(item=>item.type==="team");
+ const matched=(state.sportsResult?.events||[]).filter(eventMatchesFavorite);
+ return "<section class=\\"welcome-row\\"><div><p class=\\"eyebrow\\">PERSONALIZA TU EXPERIENCIA</p><h1>Más</h1></div></section>"+
+ "<section class=\\"section-block alert-settings-card\\"><div class=\\"section-heading\\"><div><p class=\\"eyebrow\\">AVISOS DEPORTIVOS</p><h2>Alertas de tus equipos</h2></div><span class=\\"section-note\\">"+(state.alertsEnabled?"ACTIVAS":"DESACTIVADAS")+"</span></div>"+
+ "<p class=\\"sports-hint\\">Recibirás un aviso cuando un equipo que sigues tenga un evento programado para comenzar en los próximos 10 minutos, siempre que la fuente facilite la hora y el evento aparezca en la agenda consultada.</p>"+
+ "<button class=\\"primary-button alert-toggle\\" id=\\"toggle-alerts\\" type=\\"button\\">"+(state.alertsEnabled?"Desactivar alertas":"Activar notificaciones")+"</button>"+
+ "<p class=\\"search-disclaimer\\">Permiso del navegador: "+(permission==="unsupported"?"no compatible":permission==="granted"?"concedido":permission==="denied"?"bloqueado":"pendiente")+".</p>"+
+ (state.alertError?"<p class=\\"sports-error\\">"+escapeHtml(state.alertError)+"</p>":"")+
+ "<p class=\\"search-disclaimer\\">Importante: el control periódico funciona mientras Mi TV está abierta y el navegador permite ejecutar la página. iOS puede suspenderla al salir; no garantiza avisos con la app cerrada.</p></section>"+
+ "<section class=\\"section-block\\"><div class=\\"section-heading\\"><h2>Equipos que sigues</h2><span class=\\"section-note\\">"+teams.length+" EQUIPOS</span></div>"+
+ (teams.map(item=>"<div class=\\"favorite-row\\"><strong>"+escapeHtml(item.name)+"</strong><small>Equipo</small></div>").join("")||"<p class=\\"sports-hint\\">Añade equipos desde Buscar para recibir avisos relacionados.</p>")+"</section>"+
+ "<section class=\\"section-block\\"><div class=\\"section-heading\\"><h2>Eventos relacionados</h2><span class=\\"section-note\\">"+matched.length+" EN ESTA CONSULTA</span></div>"+
+ (matched.map(event=>"<div class=\\"favorite-row\\"><strong>"+escapeHtml(event.title)+"</strong><small>"+escapeHtml(event.startTime?formatDate(event.startTime,{time:true}):"Hora no disponible")+"</small></div>").join("")||"<p class=\\"sports-hint\\">Todavía no hay eventos de tus equipos en los datos consultados.</p>")+
+ "<button class=\\"secondary-button\\" id=\\"refresh-alert-events\\" type=\\"button\\">Actualizar agenda ↻</button></section>"+
+ "<section class=\\"section-block\\"><div class=\\"section-heading\\"><h2>Privacidad</h2></div><p class=\\"sports-hint\\">Tus equipos favoritos y preferencias de alertas se guardan en este dispositivo. Mi TV no los envía a un servidor.</p></section>";
+}
+
 function placeholderView(id) {
   const content = {
-    search: ["Buscar deporte", "Aquí llegará la búsqueda por equipo, deportista, país y competición."],
     watch: ["Ver eventos", "Aquí aparecerán opciones de retransmisión autorizadas y fuentes identificadas."],
     more: ["Más de Mi TV", "Aquí estarán favoritos, alertas, ajustes, privacidad y Mi TV AI."]
   }[id] || ["Mi TV", "Estamos preparando esta sección."];
@@ -235,6 +291,7 @@ function render() {
   const content = state.active === "home" ? homeView()
     : state.active === "agenda" ? agendaView()
     : state.active === "search" ? searchView()
+    : state.active === "more" ? moreView()
     : placeholderView(state.active);
   app.innerHTML = `
     <div class="app-shell">
@@ -247,6 +304,8 @@ function render() {
         ${navigation.map(item => `<button class="nav-item ${state.active === item.id ? "active" : ""}" type="button" data-go="${item.id}" ${state.active === item.id ? 'aria-current="page"' : ""}><span class="nav-icon">${item.icon}</span><span>${item.label}</span></button>`).join("")}
       </nav>
     </div>`;
+  app.querySelector("#toggle-alerts")?.addEventListener("click",toggleAlerts);
+  app.querySelector("#refresh-alert-events")?.addEventListener("click",refreshSports);
   app.querySelectorAll("[data-go]").forEach(button => button.addEventListener("click", () => {
     state.active = button.dataset.go;
     render();
@@ -293,6 +352,7 @@ async function refreshSports() {
     });
     if (requestId !== agendaRequestId) return;
     state.sportsResult = result;
+    checkFavoriteAlerts();
   } catch (error) {
     if (requestId !== agendaRequestId) return;
     state.sportsError = "No se han podido consultar las fuentes. Comprueba la conexión e inténtalo de nuevo.";
