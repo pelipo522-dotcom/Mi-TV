@@ -347,7 +347,7 @@ function playbackView() {
       ${showRadio ? (state.radioUrl ? `<div class="player-media-block"><div class="player-media-label">RADIO DEPORTIVA</div><audio id="mi-tv-audio" controls preload="none" src="${escapeHtml(state.radioUrl)}"></audio></div>` : state.selectedRadioSource && state.showRadioPortal ? `<div class="official-radio-frame-wrap"><div class="player-media-label">PORTAL OFICIAL · ${escapeHtml(state.selectedRadioSource.provider)}</div><iframe class="official-radio-frame" src="${escapeHtml(state.selectedRadioSource.sportsProgramUrl || state.selectedRadioSource.url)}" title="Portal oficial de ${escapeHtml(state.selectedRadioSource.name)}" loading="lazy" sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox" allow="autoplay; fullscreen; picture-in-picture" referrerpolicy="strict-origin-when-cross-origin"></iframe><p class="search-disclaimer">Este visor muestra una web de terceros. Mi TV no puede confirmar si el audio ha empezado ni controlar el reproductor del medio. Si no carga o no se oye, abre la emisión fuera de Mi TV.</p></div>` : `<div class="player-placeholder radio-placeholder"><span>♫</span><strong>${state.selectedRadioSource?"Emisora seleccionada":"Radio pendiente"}</strong><small>${state.selectedRadioSource?"Pulsa «Abrir portal dentro de Mi TV» para intentar cargar su reproductor oficial.":"Selecciona una emisora del directorio o añade una dirección directa autorizada de audio."}</small></div>`) : ""}
     </section>
     <section class="player-match-overlay" aria-label="Marcador del encuentro">
-      <div class="player-match-overlay-heading"><strong>Marcador en pantalla</strong><span>Datos de la agenda</span></div>
+      <div class="player-match-overlay-heading"><strong>Marcador en pantalla</strong><span>Auto: 60 s · app visible</span></div>
       <label class="player-match-picker">Encuentro
         <select id="player-match-pick"><option value="">Sin encuentro seleccionado</option>${availablePlayerEvents.map(event=>`<option value="${escapeHtml(playerEventKey(event))}" ${playerEventKey(event)===state.playerEventKey?"selected":""}>${escapeHtml((event.home?.name&&event.away?.name?event.home.name+" – "+event.away.name:event.title)+" · "+(event.competition||sportLabel(event.sport)))}</option>`).join("")}</select>
       </label>
@@ -585,7 +585,8 @@ function render() {
     try{
       const result=await sportsServices.sports.getAgenda({from:state.selectedDate,sport:state.selectedSport});
       const latest=result.events.find(item=>playerEventKey(item)===state.playerEventKey);
-      state.playerMatchCheckedAt=result.providers.find(provider=>provider.id===state.playerEventKey.split(":")[0])?.checkedAt||result.checkedAt||null;
+      const providerStatus=result.providers.find(provider=>provider.id===state.playerEventKey.split(":")[0]);
+      if(providerStatus?.status==="ok")state.playerMatchCheckedAt=providerStatus.checkedAt||result.checkedAt||state.playerMatchCheckedAt;
       if(latest){
         state.sportsResult={...state.sportsResult,events:[...state.sportsResult.events.filter(item=>playerEventKey(item)!==state.playerEventKey),latest],providers:result.providers,checkedAt:result.checkedAt,warnings:result.warnings};
         updatePlayerMatchCard();
