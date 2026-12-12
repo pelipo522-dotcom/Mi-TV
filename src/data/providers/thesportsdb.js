@@ -107,4 +107,19 @@ export const theSportsDbProvider = {
       }
     };
   }
+  async searchEntities({type,query,sport="all",signal}={}) {
+    const q=String(query||"").trim();
+    if(q.length<2) throw new TypeError("La búsqueda necesita al menos dos caracteres.");
+    const endpoint={team:"searchteams.php",player:"searchplayers.php",league:"search_all_leagues.php",country:"all_countries.php"}[type];
+    if(!endpoint) throw new TypeError("Tipo de búsqueda no admitido.");
+    const url=new URL(`${BASE}/${endpoint}`);
+    if(type==="team") url.searchParams.set("t",q);
+    if(type==="player") url.searchParams.set("p",q);
+    if(type==="league"){url.searchParams.set("c",q);if(sport!=="all")url.searchParams.set("s",({football:"Soccer",basketball:"Basketball",tennis:"Tennis",formula1:"Motorsport",motogp:"Motorsport",cycling:"Cycling"})[sport]||"");}
+    const data=await fetchJsonCached(url,{signal},600000);
+    const key={team:"teams",player:"player",league:"countries",country:"countries"}[type];
+    const records=Array.isArray(data?.[key])?data[key]:[];
+    const items=type==="country"?records.filter(x=>String(x.name_en||x.name||"").toLowerCase().includes(q.toLowerCase())).map(x=>({strCountry:x.name_en||x.name})):records;
+    return {items,checkedAt:new Date().toISOString(),provider:"TheSportsDB",limitation:type==="team"||type==="player"?"La API gratuita devuelve como máximo un resultado para estas búsquedas.":type==="league"?"Las competiciones se consultan por país y deporte; el proveedor limita los resultados.":"Listado de países sujeto al límite del catálogo gratuito."};
+  }
 };
