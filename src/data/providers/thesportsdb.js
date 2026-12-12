@@ -34,16 +34,18 @@ function sportOf(event) {
 
 function eventDate(event) {
   const date = event.dateEvent || event.date;
-  if (!date) return null;
-  const time = event.strTime && /^\d{2}:\d{2}:\d{2}/.test(event.strTime)
-    ? event.strTime
-    : "12:00:00";
-  const utc = event.strTimestamp;
-  if (utc && !Number.isNaN(Date.parse(utc))) return new Date(utc).toISOString();
-  const parsed = new Date(`${date}T${time}Z`);
-  return Number.isNaN(parsed.getTime()) ? null : parsed.toISOString();
+  if (typeof date !== "string" || !/^\\d{4}-\\d{2}-\\d{2}$/.test(date)) return null;
+  const parsed = new Date(date + "T00:00:00Z");
+  return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === date ? date : null;
 }
 
+function eventStartTime(event, day) {
+  const utc = event.strTimestamp;
+  if (utc && !Number.isNaN(Date.parse(utc))) return new Date(utc).toISOString();
+  if (!day || typeof event.strTime !== "string" || !/^\\d{2}:\\d{2}:\\d{2}$/.test(event.strTime)) return null;
+  const parsed = new Date(`${day}T${event.strTime}Z`);
+  return Number.isNaN(parsed.getTime()) ? null : parsed.toISOString();
+}
 function eventStatus(event, startTime) {
   const raw = String(event.strStatus || "").toLowerCase();
   if (/finished|full.?time|ft|final/.test(raw)) return "finished";
@@ -58,7 +60,8 @@ function eventStatus(event, startTime) {
 
 function mapEvent(event) {
   const sport = sportOf(event);
-  const startTime = eventDate(event);
+  const eventDay = eventDate(event);
+  const startTime = eventStartTime(event, eventDay);
   const homeScore = event.intHomeScore;
   const awayScore = event.intAwayScore;
   const score = homeScore == null && awayScore == null
@@ -74,6 +77,7 @@ function mapEvent(event) {
     home: event.strHomeTeam ? { id: event.idHomeTeam, name: event.strHomeTeam } : null,
     away: event.strAwayTeam ? { id: event.idAwayTeam, name: event.strAwayTeam } : null,
     startTime,
+    eventDate: eventDay,
     status: eventStatus(event, startTime),
     score,
     statistics: event.statistics || null,
