@@ -1029,22 +1029,6 @@ app.querySelector('[data-playback-action="resync-radio"]')?.addEventListener("cl
       if(status)status.textContent="Este navegador no ofrece pantalla completa integrada. Usa el control del propio vídeo.";
     }catch{if(status)status.textContent="No se pudo activar la pantalla completa. Usa el control del propio vídeo.";}
   });
-  const mediaStatus=app.querySelector("#player-status");
-  const attachMediaStatus=media=>{
-    if(!media||!mediaStatus)return;
-    media.addEventListener("loadstart",()=>{mediaStatus.textContent="Conectando con la fuente…";});
-    media.addEventListener("waiting",()=>{mediaStatus.textContent="Cargando búfer…";});
-    media.addEventListener("playing",()=>{mediaStatus.textContent="Reproduciendo.";});
-    media.addEventListener("pause",()=>{if(!media.ended)mediaStatus.textContent="Reproducción pausada.";});
-    media.addEventListener("ended",()=>{mediaStatus.textContent="La emisión ha terminado.";});
-    media.addEventListener("error",()=>{
-      const code=media.error?.code;
-      const messages={2:"Error de red al recibir la emisión.",3:"El formato o la codificación no son compatibles.",4:"La fuente no se puede reproducir. Puede requerir acceso desde la web oficial o no admitir reproducción directa."};
-      mediaStatus.textContent=messages[code]||"No se pudo reproducir la fuente. Comprueba el enlace o utiliza el portal oficial.";
-    });
-  };
-  attachMediaStatus(app.querySelector("#mi-tv-video"));
-  attachMediaStatus(app.querySelector("#mi-tv-audio"));
   app.querySelector("#playback-source-form")?.addEventListener("submit",event=>{
     event.preventDefault();
     const video=app.querySelector("#player-video-url")?.value.trim()||"";
