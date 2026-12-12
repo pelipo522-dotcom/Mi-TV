@@ -114,6 +114,22 @@ function currentEvents() {
     return matchesDate && matchesSport;
   });
 }
+function eventAnalysisMarkup(event){
+ const statistics=Array.isArray(event.statistics)?event.statistics:[];
+ const stats=statistics.length
+  ?'<section class="player-match-statistics event-analysis-block"><h3>Estadísticas disponibles</h3><div class="player-stat-head"><span>'+escapeHtml(event.home?.shortName||event.home?.name||"Local")+'</span><span>Dato</span><span>'+escapeHtml(event.away?.shortName||event.away?.name||"Visitante")+'</span></div>'+statistics.map(item=>'<div class="player-stat-row"><strong>'+escapeHtml(item.home??"–")+(item.unit||"")+'</strong><span>'+escapeHtml(item.label||"Estadística")+'</span><strong>'+escapeHtml(item.away??"–")+(item.unit||"")+'</strong></div>').join("")+'</section>'
+  :'<section class="player-match-statistics player-match-statistics-empty event-analysis-block"><h3>Estadísticas</h3><p>La fuente no ha facilitado estadísticas para este encuentro.</p><small>No se estiman ni se generan valores.</small></section>';
+ const incidentLabels={"goal":"Gol","yellow-card":"Amarilla","red-card":"Roja","substitution":"Sustitución","period":"Periodo","var":"VAR","other":"Incidencia"};
+ const incidents=Array.isArray(event.incidents)?event.incidents:[];
+ const timeline=incidents.length
+  ?'<section class="player-match-timeline event-analysis-block"><h3>Incidencias</h3>'+incidents.map(item=>'<p><b>'+(item.minute!==null?escapeHtml(item.minute)+"′":"—")+'</b> · '+escapeHtml(incidentLabels[item.type]||"Incidencia")+' · '+escapeHtml(item.player||item.team||item.detail||"Detalle no disponible")+'</p>').join("")+'</section>'
+  :'';
+ const lineups=event.lineups;
+ const lineupsMarkup=lineups
+  ?'<section class="player-match-lineups event-analysis-block"><h3>Alineaciones disponibles</h3><div class="player-lineup-columns">'+["home","away"].map(side=>'<div><b>'+escapeHtml(event[side]?.name||side)+'</b><ul>'+(lineups[side]||[]).map(player=>'<li>'+escapeHtml(player.name)+(player.number!==null?' · #'+escapeHtml(player.number):"")+(player.position?' <small>('+escapeHtml(player.position)+')</small>':"")+'</li>').join("")+'</ul></div>').join("")+'</div></section>'
+  :'';
+ return '<div class="event-analysis">'+stats+timeline+lineupsMarkup+'</div>';
+}
 function eventMarkup(event) {
   const isExpanded = state.expandedEvent === event.providerId + ":" + event.id;
   const hasTeams = event.home?.name && event.away?.name;
@@ -130,8 +146,10 @@ function eventMarkup(event) {
       <div><span>País</span><strong>${escapeHtml(event.country || "No disponible")}</strong></div>
       <div><span>Lugar</span><strong>${escapeHtml(event.venue || "No disponible")}</strong></div>
       <div><span>Fuente</span><strong>${escapeHtml(event.providerId)}</strong></div>
+      <div><span>Última modificación del evento</span><strong>${event.updatedAt ? escapeHtml(formatDate(event.updatedAt,{time:true})) : "No indicada por la fuente"}</strong></div>
       ${event.sourceUrl ? `<a href="${escapeHtml(event.sourceUrl)}" target="_blank" rel="noopener noreferrer">Consultar fuente del evento ↗</a>` : ""}
-    </div>` : "";
+    </div>
+    ${eventAnalysisMarkup(event)}` : "";
   return `
     <article class="event-card">
       <button class="event-toggle" type="button" data-event="${escapeHtml(event.providerId + ":" + event.id)}" aria-expanded="${isExpanded}">
