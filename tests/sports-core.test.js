@@ -270,6 +270,10 @@ test("el directorio de radio contiene emisoras oficiales nacionales, andaluzas y
  assert.ok(searchRadioSources("Galicia").some(source=>source.id==="radio-galega"));
  assert.ok(searchRadioSources("País Vasco").some(source=>source.id==="radio-euskadi"));
  assert.ok(searchRadioSources("Aragón").some(source=>source.id==="aragon-radio"));
+ for(const source of searchRadioSources("")){
+  assert.equal(source.playbackType,"official-portal");
+  assert.equal(source.directStreamUrl,null);
+ }
  for(const source of radioSources){
   assert.match(source.url,/^https:\/\//);
   assert.ok(source.name&&source.provider&&source.scope&&source.description&&source.limitation);
