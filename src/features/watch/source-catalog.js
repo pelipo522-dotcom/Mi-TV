@@ -159,5 +159,10 @@ export function searchRadioSources(query = "") {
   const term = String(query).trim().toLocaleLowerCase("es");
   return radioSources.filter(source => !term ||
     [source.name,source.provider,source.scope,source.language,source.description]
-      .join(" ").toLocaleLowerCase("es").includes(term));
+      .join(" ").toLocaleLowerCase("es").includes(term))
+    .map(source => ({
+      ...source,
+      playbackType: "official-portal",
+      directStreamUrl: null
+    }));
 }
