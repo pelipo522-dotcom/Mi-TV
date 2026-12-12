@@ -631,7 +631,8 @@ function watchView() {
     <section class="welcome-row"><div><p class="eyebrow">RETRANSMISIONES Y FUENTES</p><h1>Ver</h1></div><span class="section-note">CATÁLOGO SEGURO</span></section>
     <div class="watch-mode-tabs" role="tablist" aria-label="Tipo de fuente">
       <button type="button" data-watch-tab="video" class="${videoMode?"selected":""}" aria-selected="${videoMode}">▶ Vídeo</button>
-      <button type="button" data-watch-tab="radio" class="${state.watchTab==="radio"?"selected":""}" aria-selected="${state.watchTab==="radio"}">♫ Radio española</button>\n      <button type="button" data-watch-tab="player" class="player-tab">▣ Reproductor</button>
+      <button type="button" data-watch-tab="radio" class="${state.watchTab==="radio"?"selected":""}" aria-selected="${state.watchTab==="radio"}">♫ Radio española</button>
+      <button type="button" data-watch-tab="player" class="player-tab">▣ Reproductor</button>
     </div>
     <section class="watch-intro"><div class="watch-intro-mark">${videoMode?"▶":"♫"}</div><div><h2>${videoMode?"Encuentra dónde verlo":"Escucha la narración deportiva"}</h2><p>${videoMode?"Directorio de portales oficiales y opciones deportivas. Mi TV te lleva al titular; no suplanta su reproductor ni promete que un partido esté disponible.":"Emisoras nacionales, autonómicas y locales. Abrimos la web oficial de cada medio; no simulamos una señal de audio propia."}</p></div></section>
     <form id="watch-search-form" class="watch-filters">
