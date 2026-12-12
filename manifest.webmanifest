@@ -1,0 +1,21 @@
+{
+  "id": "/",
+  "name": "Mi TV",
+  "short_name": "Mi TV",
+  "description": "Tu centro deportivo",
+  "lang": "es-ES",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#090d16",
+  "theme_color": "#090d16",
+  "icons": [
+    {
+      "src": "/icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
