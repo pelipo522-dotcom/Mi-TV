@@ -73,8 +73,10 @@ export const radioSources = [
     id: "rne-audio", name: "RNE Audio · Tablero Deportivo", provider: "RTVE",
     scope: "Nacional", language: "Español",
     url: "https://www.rtve.es/play/radio/",
-    description: "Radio Nacional y sus emisoras en directo; incluye Tablero Deportivo en su programación.",
-    limitation: "La narración deportiva depende de la parrilla y de los derechos de cada competición."
+    sportsProgramUrl: "https://www.rtve.es/play/audios/tablero-deportivo/",
+    sportsProgramLabel: "Abrir Tablero Deportivo",
+    description: "Radio Nacional y sus emisoras en directo; incluye Tablero Deportivo, con fútbol, baloncesto, tenis, motor y otros deportes.",
+    limitation: "La narración en directo depende de la parrilla; la página del programa también ofrece audios publicados a la carta."
   },
   {
     id: "canal-sur-radio", name: "Canal Sur Radio · La Gran Jugada", provider: "RTVA",
