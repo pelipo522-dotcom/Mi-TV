@@ -36,7 +36,7 @@ const state = {
   sportsError: null,
   selectedDate: today,
   selectedSport: "all",
-  expandedEvent:null,searchType:"team",searchQuery:"",searchSport:"all",searchLoading:false,searchError:null,searchResult:null,favorites:getFavorites(),alertsEnabled:getAlertSetting(),alertedEventKeys:getAlerted(),alertSnapshot:getAlertSnapshot(),alertError:null,watchQuery:"",watchSport:"all",watchTab:"video"
+  expandedEvent:null,searchType:"team",searchQuery:"",searchSport:"all",searchLoading:false,searchError:null,searchResult:null,favorites:getFavorites(),alertsEnabled:getAlertSetting(),alertedEventKeys:getAlerted(),alertSnapshot:getAlertSnapshot(),alertError:null,watchQuery:"",watchSport:"all",watchTab:"video",playbackMode:"video",videoUrl:"",radioUrl:"",playbackError:""
 };
 
 function localDate(date) {
@@ -273,7 +273,42 @@ function moreView(){
  "<section class=\"section-block\"><div class=\"section-heading\"><h2>Privacidad</h2></div><p class=\"sports-hint\">Tus equipos favoritos y preferencias de alertas se guardan en este dispositivo. Mi TV no los envía a un servidor.</p></section>";
 }
 
-function watchView() {
+
+function playbackView() {
+  const mode = state.playbackMode;
+  const showVideo = mode !== "radio";
+  const showRadio = mode === "video-radio" || mode === "radio";
+  const videoMuted = mode === "video-radio" || mode === "video-muted";
+  return `
+    <section class="welcome-row"><div><p class="eyebrow">REPRODUCTOR MULTIMEDIA</p><h1>Mi reproductor</h1></div><span class="section-note">FUENTES AUTORIZADAS</span></section>
+    <section class="watch-safety-note player-notice"><strong>Cómo funciona</strong><p>Introduce direcciones directas de vídeo o audio que tengas autorización para reproducir. Las páginas normales de emisoras o plataformas no son enlaces multimedia directos. Mi TV no extrae señales ni evita DRM, suscripciones o restricciones territoriales.</p></section>
+    <section class="player-mode-panel">
+      <h2>Modo de reproducción</h2>
+      <div class="player-mode-grid">
+        <button type="button" data-playback-mode="radio" class="${mode==="radio"?"selected":""}">♫ <span>Solo radio</span></button>
+        <button type="button" data-playback-mode="video-radio" class="${mode==="video-radio"?"selected":""}">▣♫ <span>Vídeo + radio</span></button>
+        <button type="button" data-playback-mode="video-original" class="${mode==="video-original"?"selected":""}">▣ <span>Vídeo y sonido original</span></button>
+        <button type="button" data-playback-mode="video-muted" class="${mode==="video-muted"?"selected":""}">▣̸ <span>Vídeo sin sonido</span></button>
+      </div>
+    </section>
+    <form id="playback-source-form" class="player-source-form">
+      <label>Enlace directo de vídeo (HTTPS)
+        <input id="player-video-url" type="url" inputmode="url" placeholder="https://…/directo.m3u8 o .mp4" value="${escapeHtml(state.videoUrl)}" autocomplete="off">
+      </label>
+      <label>Enlace directo de radio (HTTPS)
+        <input id="player-radio-url" type="url" inputmode="url" placeholder="https://…/radio.mp3 o .aac" value="${escapeHtml(state.radioUrl)}" autocomplete="off">
+      </label>
+      <button class="primary-button" type="submit">Cargar fuentes</button>
+    </form>
+    ${state.playbackError ? `<p class="player-error" role="alert">${escapeHtml(state.playbackError)}</p>` : ""}
+    <section class="player-stage">
+      ${showVideo ? (state.videoUrl ? `<div class="player-media-block"><div class="player-media-label">VÍDEO ${videoMuted?"· SILENCIADO":""}</div><video id="mi-tv-video" controls playsinline preload="none" ${videoMuted?"muted":""} src="${escapeHtml(state.videoUrl)}"></video></div>` : `<div class="player-placeholder"><span>▶</span><strong>Vídeo pendiente</strong><small>Añade una dirección directa autorizada para reproducirlo.</small></div>`) : ""}
+      ${showRadio ? (state.radioUrl ? `<div class="player-media-block"><div class="player-media-label">RADIO DEPORTIVA</div><audio id="mi-tv-audio" controls preload="none" src="${escapeHtml(state.radioUrl)}"></audio></div>` : `<div class="player-placeholder radio-placeholder"><span>♫</span><strong>Radio pendiente</strong><small>Añade una dirección directa autorizada de audio.</small></div>`) : ""}
+    </section>
+    <p class="player-footnote">La reproducción depende de que el proveedor permita el acceso directo desde Safari/iOS y de los formatos admitidos. HLS puede funcionar de forma nativa en Safari; otros formatos o emisiones protegidas pueden no ser compatibles. La sincronización automática aún no está implementada.</p>
+  `;
+}
+\nfunction watchView() {
   const videoMode = state.watchTab === "video";
   const sources = videoMode ? searchWatchSources({ query: state.watchQuery, sport: state.watchSport }) : searchRadioSources(state.watchQuery);
   const cards = videoMode ? sources.map(source => `
@@ -300,7 +335,7 @@ function watchView() {
     <section class="welcome-row"><div><p class="eyebrow">RETRANSMISIONES Y FUENTES</p><h1>Ver</h1></div><span class="section-note">CATÁLOGO SEGURO</span></section>
     <div class="watch-mode-tabs" role="tablist" aria-label="Tipo de fuente">
       <button type="button" data-watch-tab="video" class="${videoMode?"selected":""}" aria-selected="${videoMode}">▶ Vídeo</button>
-      <button type="button" data-watch-tab="radio" class="${!videoMode?"selected":""}" aria-selected="${!videoMode}">♫ Radio española</button>
+      <button type="button" data-watch-tab="radio" class="${state.watchTab==="radio"?"selected":""}" aria-selected="${state.watchTab==="radio"}">♫ Radio española</button>\n      <button type="button" data-watch-tab="player" class="player-tab">▣ Reproductor</button>
     </div>
     <section class="watch-intro"><div class="watch-intro-mark">${videoMode?"▶":"♫"}</div><div><h2>${videoMode?"Encuentra dónde verlo":"Escucha la narración deportiva"}</h2><p>${videoMode?"Directorio de portales oficiales y opciones deportivas. Mi TV te lleva al titular; no suplanta su reproductor ni promete que un partido esté disponible.":"Emisoras nacionales, autonómicas y locales. Abrimos la web oficial de cada medio; no simulamos una señal de audio propia."}</p></div></section>
     <form id="watch-search-form" class="watch-filters">
@@ -380,6 +415,15 @@ function render() {
   app.querySelector("#toggle-alerts")?.addEventListener("click",toggleAlerts);
   app.querySelectorAll("[data-watch-tab]").forEach(button=>button.addEventListener("click",()=>{state.watchTab=button.dataset.watchTab;state.watchQuery="";render();}));
   app.querySelector("#watch-search-form")?.addEventListener("submit",event=>{event.preventDefault();state.watchQuery=app.querySelector("#watch-query")?.value||"";state.watchSport=app.querySelector("#watch-sport")?.value||state.watchSport;render();});
+  app.querySelectorAll("[data-playback-mode]").forEach(button=>button.addEventListener("click",()=>{state.playbackMode=button.dataset.playbackMode;state.playbackError="";render();}));
+  app.querySelector("#playback-source-form")?.addEventListener("submit",event=>{
+    event.preventDefault();
+    const video=app.querySelector("#player-video-url")?.value.trim()||"";
+    const radio=app.querySelector("#player-radio-url")?.value.trim()||"";
+    const valid=url=>{if(!url)return true;try{return new URL(url).protocol==="https:";}catch{return false;}};
+    if(!valid(video)||!valid(radio)){state.playbackError="Por seguridad, utiliza enlaces HTTPS válidos. No se admiten direcciones locales ni protocolos ejecutables.";render();return;}
+    state.videoUrl=video;state.radioUrl=radio;state.playbackError="";render();
+  });
   app.querySelector("#refresh-alert-events")?.addEventListener("click",refreshSports);
   app.querySelectorAll("[data-go]").forEach(button => button.addEventListener("click", () => {
     state.active = button.dataset.go;
