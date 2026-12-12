@@ -308,16 +308,16 @@ function playerMatchOverlayMarkup(event){
     '<div class="player-match-top"><span class="player-match-state">'+(live?'<i></i> EN DIRECTO':escapeHtml(statusLabel(event.status)).toUpperCase())+'</span><span class="player-match-sport">'+escapeHtml(sportLabel(event.sport))+'</span></div>'+
     '<div class="player-match-competition">'+escapeHtml(event.competition||"Competición no disponible")+'</div>'+
     '<div class="player-match-contest">'+
-      '<div class="player-match-team">'+(event.home?.logo?'<img src="'+escapeHtml(event.home.logo)+'" alt="" loading="lazy">':"")+'<strong>'+escapeHtml(event.home?.name||event.title)+'</strong></div>'+
+      '<div class="player-match-team">'+(event.home?.logoUrl?'<img src="'+escapeHtml(event.home.logoUrl)+'" alt="" loading="lazy">':"")+'<strong>'+escapeHtml(event.home?.name||event.title)+'</strong></div>'+
       score+
-      '<div class="player-match-team">'+(event.away?.logo?'<img src="'+escapeHtml(event.away.logo)+'" alt="" loading="lazy">':"")+'<strong>'+escapeHtml(event.away?.name||"")+'</strong></div>'+
+      '<div class="player-match-team">'+(event.away?.logoUrl?'<img src="'+escapeHtml(event.away.logoUrl)+'" alt="" loading="lazy">':"")+'<strong>'+escapeHtml(event.away?.name||"")+'</strong></div>'+
     '</div>'+
     '<div class="player-match-foot"><span>'+escapeHtml(event.startTime?formatDate(event.startTime,{time:true}):"Hora no disponible")+'</span><span>'+escapeHtml(event.providerId||"Fuente no disponible")+'</span></div>'+
     (live?'<div class="player-match-clock-note">En directo · el proveedor no facilita cronómetro de partido.</div>':"")+
   '</div>';
 }
 function playbackView() {
-  const availablePlayerEvents=(state.sportsResult?.events||[]).filter(event=>event.status==="live"||event.status==="scheduled").slice(0,100);
+  const availablePlayerEvents=(state.sportsResult?.events||[]).filter(event=>["live","scheduled","finished"].includes(event.status)).slice(0,100);
   const selectedPlayerEvent=availablePlayerEvents.find(event=>playerEventKey(event)===state.playerEventKey)||null;
   const mode = state.playbackMode;
   const showVideo = mode !== "radio";
