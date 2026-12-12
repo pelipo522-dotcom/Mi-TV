@@ -239,11 +239,21 @@ test("el directorio Ver solo publica destinos oficiales identificados",()=>{
  for(const source of watchSources){
   assert.equal(source.status,"official");
   assert.match(source.url,/^https:\/\//);
-  assert.ok(source.name&&source.provider&&source.description&&source.limitation);
+  assert.ok(source.name&&source.provider&&source.description&&source.limitation&&source.access);
+  assert.ok(Array.isArray(source.sports)&&source.sports.length>0);
  }
 });
 test("el directorio Ver filtra por deporte y texto sin alterar el catálogo",()=>{
  assert.ok(searchWatchSources({sport:"football"}).length>0);
  assert.ok(searchWatchSources({query:"teledeporte"}).some(source=>source.id==="teledeporte"));
  assert.equal(searchWatchSources({query:"fuente inexistente"}).length,0);
+});
+
+test("el catálogo distingue UEFA.tv y el portal olímpico con límites explícitos",()=>{
+ const uefa=searchWatchSources({query:"UEFA.tv"})[0];
+ const olympics=searchWatchSources({query:"Olympics"})[0];
+ assert.equal(uefa.id,"uefa-tv");
+ assert.match(uefa.limitation,/restricciones territoriales|territoriales/i);
+ assert.equal(olympics.id,"olympics-channel");
+ assert.match(olympics.limitation,/no es un canal permanente/i);
 });
