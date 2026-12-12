@@ -209,3 +209,9 @@ h1 { font-size:clamp(29px,7vw,39px); line-height:1.08; letter-spacing:-1.6px; ma
 .radio-select-player{width:100%;margin-top:8px;cursor:pointer;font:inherit;text-align:left}
 .selected-radio-notice{margin:14px 0}
 .selected-radio-notice .watch-open-link{display:inline-flex;margin-top:8px}
+
+
+.radio-portal-toggle{margin:8px 0;justify-content:center}
+.official-radio-frame-wrap{min-width:0;padding:12px;border:1px solid var(--line);border-radius:14px;background:#05080e}
+.official-radio-frame{display:block;width:100%;height:min(68vh,720px);min-height:420px;border:0;border-radius:9px;background:#fff}
+@media(max-width:480px){.official-radio-frame{height:68vh;min-height:360px}}
