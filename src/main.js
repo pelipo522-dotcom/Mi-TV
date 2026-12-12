@@ -205,7 +205,7 @@ function eventMatchesFavorite(event){
  const followed=state.favorites.filter(item=>item.type==="team").map(item=>normalizedName(item.name));
  return [event.home?.name,event.away?.name].some(name=>name&&followed.includes(normalizedName(name)));
 }
-function checkFavoriteAlerts(){
+async function checkFavoriteAlerts(){
  if(!state.alertsEnabled||!("Notification" in window)||Notification.permission!=="granted")return;
  const now=Date.now(), notified=new Set(state.alertedEventKeys);
  for(const event of state.sportsResult?.events||[]){
@@ -213,7 +213,7 @@ function checkFavoriteAlerts(){
   const start=Date.parse(event.startTime), key=event.providerId+":"+event.id;
   if(!Number.isFinite(start)||start<now||start-now>10*60*1000||notified.has(key))continue;
   const teams=event.home?.name&&event.away?.name?event.home.name+" vs "+event.away.name:event.title;
-  try{new Notification("Mi TV · empieza en breve",{body:teams+" · "+(event.competition||sportLabel(event.sport)),tag:key});notified.add(key);}catch(error){console.warn("No se pudo mostrar el aviso:",error);}
+  try{const options={body:teams+" · "+(event.competition||sportLabel(event.sport)),tag:key};if("serviceWorker" in navigator){const registration=await navigator.serviceWorker.ready;await registration.showNotification("Mi TV · empieza en breve",options);}else{new Notification("Mi TV · empieza en breve",options);}notified.add(key);}catch(error){console.warn("No se pudo mostrar el aviso:",error);}
  }
  state.alertedEventKeys=[...notified];saveAlerted(state.alertedEventKeys);
 }
@@ -352,7 +352,7 @@ async function refreshSports() {
     });
     if (requestId !== agendaRequestId) return;
     state.sportsResult = result;
-    checkFavoriteAlerts();
+    await checkFavoriteAlerts();
   } catch (error) {
     if (requestId !== agendaRequestId) return;
     state.sportsError = "No se han podido consultar las fuentes. Comprueba la conexión e inténtalo de nuevo.";
@@ -366,6 +366,7 @@ async function refreshSports() {
 }
 render();
 refreshSports();
+if(state.alertsEnabled && "Notification" in window && Notification.permission==="granted"){alertPoller=setInterval(()=>{if(document.visibilityState==="visible")refreshSports();},60000);}
 if ("serviceWorker" in navigator && import.meta.env.PROD) {
   window.addEventListener("load", () => navigator.serviceWorker.register("/sw.js").catch(error => {
     console.warn("No se pudo registrar el modo offline:", error);
