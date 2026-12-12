@@ -371,3 +371,44 @@ h1 { font-size:clamp(29px,7vw,39px); line-height:1.08; letter-spacing:-1.6px; ma
  .app-shell:has(.player-stage.player-cinema-mode) .player-bottom-dock{bottom:calc(4px + env(safe-area-inset-bottom))}
 }
 @media(prefers-reduced-motion:reduce){.player-cinema-mode,.player-cinema-mode *{scroll-behavior:auto!important}}
+
+
+/* Compact match information overlay for the in-player cinema view */
+.player-match-overlay{display:grid;gap:8px;margin:12px 0;padding:12px;border:1px solid var(--line);border-radius:14px;background:var(--panel)}
+.player-match-overlay-heading{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.player-match-overlay-heading strong{font-size:12px}
+.player-match-overlay-heading>span,.player-match-picker{color:var(--muted);font-size:10px}
+.player-match-picker{display:grid;gap:5px}
+.player-match-picker select{width:100%;min-height:40px;padding:8px 10px;border:1px solid var(--line);border-radius:9px;background:#0b1320;color:var(--text);font:inherit}
+.player-match-card{display:grid;gap:7px;padding:11px 12px;border:1px solid rgba(255,255,255,.1);border-radius:12px;background:linear-gradient(115deg,#182334,#0d1420)}
+.player-match-top,.player-match-foot{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.player-match-state{display:inline-flex;align-items:center;gap:6px;color:#aab8ca;font-size:9px;font-weight:900;letter-spacing:.08em}
+.player-match-card.is-live .player-match-state{color:#ff7777}
+.player-match-state i{width:7px;height:7px;border-radius:50%;background:#ff5656;box-shadow:0 0 0 4px rgba(255,86,86,.12)}
+.player-match-sport,.player-match-foot{color:#91a0b5;font-size:9px}
+.player-match-competition{overflow:hidden;color:#aebbd0;font-size:10px;text-overflow:ellipsis;white-space:nowrap}
+.player-match-contest{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:9px}
+.player-match-team{display:grid;justify-items:center;gap:5px;min-width:0;text-align:center}
+.player-match-team img{width:26px;height:26px;object-fit:contain}
+.player-match-team strong{display:-webkit-box;overflow:hidden;-webkit-box-orient:vertical;-webkit-line-clamp:2;color:#f2f5fa;font-size:11px;line-height:1.25}
+.player-match-score{color:#fff;font-size:24px;font-weight:900;font-variant-numeric:tabular-nums;white-space:nowrap}
+.player-match-score span{color:#8e9bb0}
+.player-match-score-pending{font-size:11px;color:#aebbd0}
+.player-match-foot{padding-top:5px;border-top:1px solid rgba(255,255,255,.08)}
+.player-match-clock-note{color:#ffcf88;font-size:9px;line-height:1.35}
+.player-match-empty{padding:10px;border:1px dashed var(--line);border-radius:10px;color:var(--muted);font-size:10px;line-height:1.45}
+.app-shell:has(.player-stage.player-cinema-mode) .player-match-overlay{position:fixed;z-index:31;left:50%;bottom:calc(88px + env(safe-area-inset-bottom));transform:translateX(-50%);width:min(calc(100% - 24px),520px);max-height:24vh;overflow:auto;margin:0;padding:8px;border-color:rgba(255,255,255,.12);background:rgba(8,12,19,.78);backdrop-filter:blur(16px);border-radius:12px;gap:5px}
+.app-shell:has(.player-stage.player-cinema-mode) .player-match-overlay-heading{display:none}
+.app-shell:has(.player-stage.player-cinema-mode) .player-match-picker{font-size:9px}
+.app-shell:has(.player-stage.player-cinema-mode) .player-match-picker select{min-height:34px;background:rgba(15,22,34,.95);font-size:10px}
+.app-shell:has(.player-stage.player-cinema-mode) .player-match-card{padding:7px 9px;background:rgba(16,25,39,.88)}
+.app-shell:has(.player-stage.player-cinema-mode) .player-match-competition{font-size:9px}
+.app-shell:has(.player-stage.player-cinema-mode) .player-match-team img{width:20px;height:20px}
+.app-shell:has(.player-stage.player-cinema-mode) .player-match-team strong{font-size:10px}
+.app-shell:has(.player-stage.player-cinema-mode) .player-match-score{font-size:19px}
+.app-shell:has(.player-stage.player-cinema-mode) .player-match-foot{font-size:8px}
+.app-shell:has(.player-stage.player-cinema-mode) .player-match-clock-note,.app-shell:has(.player-stage.player-cinema-mode) .player-match-overlay>.search-disclaimer{display:none}
+.app-shell:has(.player-stage.player-cinema-mode):has(.player-bottom-dock.is-open) .player-match-overlay{opacity:0;pointer-events:none}
+@media(orientation:landscape) and (max-height:500px){
+ .app-shell:has(.player-stage.player-cinema-mode) .player-match-overlay{left:auto;right:10px;bottom:calc(12px + env(safe-area-inset-bottom));transform:none;width:min(34vw,340px);max-height:38vh}
+}
