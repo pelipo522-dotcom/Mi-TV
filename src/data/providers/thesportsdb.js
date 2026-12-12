@@ -112,7 +112,7 @@ export const theSportsDbProvider = {
   },
 
   async getEntityDetails({type,id,signal}={}) {
-    if (!["team","player"].includes(type) || !/^\\d+$/.test(String(id||""))) {
+    if (!["team","player"].includes(type) || !/^\d+$/.test(String(id||""))) {
       throw new TypeError("Perfil no válido.");
     }
     const endpoint=type==="team"?"lookupteam.php":"lookupplayer.php";
@@ -135,7 +135,7 @@ export const theSportsDbProvider = {
     return {profile,checkedAt:new Date().toISOString(),provider:"TheSportsDB"};
   },
   async getCompetitionDetails({id,season,signal}={}) {
-    if(!/^\\d+$/.test(String(id||""))) throw new TypeError("Identificador de competición no válido.");
+    if(!/^\d+$/.test(String(id||""))) throw new TypeError("Identificador de competición no válido.");
     const leagueUrl=new URL(`${BASE}/lookupleague.php`);
     leagueUrl.searchParams.set("id",String(id));
     const seasonsUrl=new URL(`${BASE}/search_all_seasons.php`);
