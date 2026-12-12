@@ -39,6 +39,8 @@ function rememberRadioSource(id){if(!id)return;writeLocalList(RADIO_RECENTS_KEY,
 function radioSourceIsFavorite(id){return readLocalList(RADIO_FAVORITES_KEY).includes(id)}
 
 let alertPoller=null;
+let playerMatchPoller=null;
+let playerMatchPolling=false;
 let radioStartTimer=null;
 function getFavorites(){try{return JSON.parse(localStorage.getItem(FAVORITES_KEY)||"[]")}catch{return[]}}
 function setFavorites(v){try{localStorage.setItem(FAVORITES_KEY,JSON.stringify(v))}catch{}}
@@ -57,7 +59,7 @@ const state = {
   sportsError: null,
   selectedDate: today,
   selectedSport: "all",
-  expandedEvent:null,searchType:"team",searchQuery:"",searchSport:"all",searchLoading:false,searchError:null,searchResult:null,favorites:getFavorites(),alertsEnabled:getAlertSetting(),alertedEventKeys:getAlerted(),alertSnapshot:getAlertSnapshot(),alertError:null,watchQuery:"",watchSport:"all",watchTab:"video",playbackMode:readPlaybackMode(),videoUrl:"",radioUrl:"",radioDelaySeconds:readRadioDelay(),selectedRadioSource:null,showRadioPortal:false,playbackError:""
+  expandedEvent:null,searchType:"team",searchQuery:"",searchSport:"all",searchLoading:false,searchError:null,searchResult:null,favorites:getFavorites(),alertsEnabled:getAlertSetting(),alertedEventKeys:getAlerted(),alertSnapshot:getAlertSnapshot(),alertError:null,watchQuery:"",watchSport:"all",watchTab:"video",playbackMode:readPlaybackMode(),videoUrl:"",radioUrl:"",radioDelaySeconds:readRadioDelay(),selectedRadioSource:null,showRadioPortal:false,playbackError:"",playerEventKey:"",playerMatchCheckedAt:null,playerMatchRefreshState:"idle"
 };
 const restoredRadioId=readLastRadioId();
 state.selectedRadioSource=restoredRadioId?searchRadioSources("").find(source=>source.id===restoredRadioId)||null:null;
@@ -298,6 +300,15 @@ function moreView(){
 
 
 function playerEventKey(event){return event?event.providerId+":"+event.id:"";}
+function playerMatchFreshnessMarkup(){
+  const checkedAt=state.playerMatchCheckedAt;
+  if(!checkedAt)return '<span class="player-match-freshness is-unknown">Sin actualización automática todavía</span>';
+  const age=Math.max(0,Date.now()-Date.parse(checkedAt));
+  const seconds=Math.floor(age/1000);
+  const freshness=age<=90000?"fresh":age<=180000?"delayed":"stale";
+  const label=freshness==="fresh"?"Actualizado hace "+seconds+" s":freshness==="delayed"?"Datos posiblemente retrasados · "+seconds+" s":"Datos antiguos · "+Math.floor(seconds/60)+" min";
+  return '<span class="player-match-freshness is-'+freshness+'">'+escapeHtml(label)+'</span>';
+}
 function playerMatchOverlayMarkup(event){
   if(!event)return '<div class="player-match-empty">Elige un encuentro de la agenda para mostrar su información.</div>';
   const live=event.status==="live";
@@ -314,6 +325,7 @@ function playerMatchOverlayMarkup(event){
     '</div>'+
     '<div class="player-match-foot"><span>'+escapeHtml(event.startTime?formatDate(event.startTime,{time:true}):"Hora no disponible")+'</span><span>'+escapeHtml(event.providerId||"Fuente no disponible")+'</span></div>'+
     (live?'<div class="player-match-clock-note">En directo · el proveedor no facilita cronómetro de partido.</div>':"")+
+    '<div class="player-match-update-row">'+playerMatchFreshnessMarkup()+'<button type="button" class="player-match-refresh" data-player-match-refresh>Actualizar</button></div>'+
   '</div>';
 }
 function playbackView() {
@@ -556,6 +568,37 @@ function render() {
     render();
   }));
   app.querySelector("[data-radio-portal-toggle]")?.addEventListener("click",()=>{state.showRadioPortal=!state.showRadioPortal;render();});
+  const updatePlayerMatchCard=()=>{
+    const event=(state.sportsResult?.events||[]).find(item=>playerEventKey(item)===state.playerEventKey)||null;
+    const card=app.querySelector("#player-match-card");
+    if(card)card.innerHTML=playerMatchOverlayMarkup(event);
+    const picker=app.querySelector("#player-match-pick");
+    if(picker)picker.value=state.playerEventKey;
+  };
+  const refreshPlayerMatch=async()=>{
+    if(playerMatchPolling||document.visibilityState!=="visible"||state.active!=="watch"||state.watchTab!=="player"||!state.playerEventKey)return;
+    const selected=(state.sportsResult?.events||[]).find(item=>playerEventKey(item)===state.playerEventKey);
+    if(!selected||!["live","scheduled"].includes(selected.status))return;
+    playerMatchPolling=true;
+    try{
+      const result=await sportsServices.sports.getAgenda({from:state.selectedDate,sport:state.selectedSport});
+      const latest=result.events.find(item=>playerEventKey(item)===state.playerEventKey);
+      state.playerMatchCheckedAt=result.checkedAt||new Date().toISOString();
+      if(latest){
+        state.sportsResult={...state.sportsResult,events:[...state.sportsResult.events.filter(item=>playerEventKey(item)!==state.playerEventKey),latest],providers:result.providers,checkedAt:result.checkedAt,warnings:result.warnings};
+        updatePlayerMatchCard();
+        await checkFavoriteAlerts();
+      }else{
+        const card=app.querySelector("#player-match-card");
+        if(card)card.insertAdjacentHTML("beforeend",'<p class="player-match-warning">La fuente no ha devuelto este encuentro en la última consulta. Conservamos el último dato conocido.</p>');
+      }
+    }catch(error){
+      const card=app.querySelector("#player-match-card");
+      if(card)card.insertAdjacentHTML("beforeend",'<p class="player-match-warning">No se pudo actualizar. Se conserva el último dato disponible.</p>');
+      console.warn("No se pudo actualizar el marcador:",error);
+    }finally{playerMatchPolling=false;}
+  };
+  app.querySelector("[data-player-match-refresh]")?.addEventListener("click",refreshPlayerMatch);
   const playerMatchPick=app.querySelector("#player-match-pick");
   playerMatchPick?.addEventListener("change",()=>{
     state.playerEventKey=playerMatchPick.value;
@@ -911,6 +954,8 @@ async function refreshSports() {
 }
 render();
 refreshSports();
+playerMatchPoller=setInterval(refreshPlayerMatch,60000);
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")refreshPlayerMatch();});
 if(state.alertsEnabled && "Notification" in window && Notification.permission==="granted"){alertPoller=setInterval(()=>{if(document.visibilityState==="visible")refreshSports();},60000);}
 if ("serviceWorker" in navigator && import.meta.env.PROD) {
   window.addEventListener("load", () => navigator.serviceWorker.register("/sw.js").catch(error => {
