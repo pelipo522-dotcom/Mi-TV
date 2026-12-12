@@ -20,7 +20,7 @@ export class SportsService {
       checkedAt: result.checkedAt,
       warnings: result.warnings,
       rejectedRecords: result.rejectedRecords,
-      hasLiveData: result.providers.some(provider => provider.status === "ok"),
+      hasConnectedProvider: result.providers.some(provider => provider.status === "ok"),
       isDemoData: false
     };
   }
