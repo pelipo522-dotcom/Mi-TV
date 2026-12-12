@@ -575,7 +575,6 @@ function render() {
     else{revealPlayerDock();clearDockHideTimer();}
   };
   cinemaButton?.addEventListener("click",()=>setCinemaMode(!playerStage?.classList.contains("player-cinema-mode")));
-  document.addEventListener("keydown",event=>{if(event.key==="Escape"&&playerStage?.classList.contains("player-cinema-mode"))setCinemaMode(false);});
   playerStage?.addEventListener("pointerdown",()=>{
     revealPlayerDock();
     const video=app.querySelector("#mi-tv-video");
