@@ -110,6 +110,30 @@ export const theSportsDbProvider = {
       }
     };
   },
+
+  async getEntityDetails({type,id,signal}={}) {
+    if (!["team","player"].includes(type) || !/^\\d+$/.test(String(id||""))) {
+      throw new TypeError("Perfil no válido.");
+    }
+    const endpoint=type==="team"?"lookupteam.php":"lookupplayer.php";
+    const url=new URL(`${BASE}/${endpoint}`);
+    url.searchParams.set("id",String(id));
+    const data=await fetchJsonCached(url,{signal},600000);
+    const record=Array.isArray(data?.[type==="team"?"teams":"players"])?data[type==="team"?"teams":"players"][0]:null;
+    if(!record)return {profile:null,checkedAt:new Date().toISOString(),provider:"TheSportsDB"};
+    const profile=type==="team"?{
+      id:String(record.idTeam||id),type,name:record.strTeam||null,sport:record.strSport||null,country:record.strCountry||null,
+      formed:record.intFormedYear||null,league:record.strLeague||null,stadium:record.strStadium||null,
+      description:record.strDescriptionEN||null,image:record.strTeamBadge||record.strTeamLogo||null,
+      website:record.strWebsite||null
+    }:{
+      id:String(record.idPlayer||id),type,name:record.strPlayer||null,sport:record.strSport||null,country:record.strNationality||null,
+      team:record.strTeam||null,position:record.strPosition||null,number:record.strNumber||null,
+      birthLocation:record.strBirthLocation||null,description:record.strDescriptionEN||null,
+      image:record.strThumb||record.strCutout||null,website:record.strWebsite||null
+    };
+    return {profile,checkedAt:new Date().toISOString(),provider:"TheSportsDB"};
+  },
   async searchEntities({type,query,sport="all",signal}={}) {
     const q=String(query||"").trim();
     if(q.length<2) throw new TypeError("La búsqueda necesita al menos dos caracteres.");
