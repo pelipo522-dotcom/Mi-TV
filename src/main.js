@@ -355,6 +355,10 @@ function playerMatchOverlayMarkup(event){
   const statisticsMarkup=statistics.length
     ? '<section class="player-match-statistics" aria-label="Estadísticas del encuentro"><h3>Estadísticas</h3><div class="player-stat-head"><span>'+escapeHtml(event.home?.shortName||event.home?.name||"Local")+'</span><span>Dato</span><span>'+escapeHtml(event.away?.shortName||event.away?.name||"Visitante")+'</span></div>'+statistics.map(item=>'<div class="player-stat-row"><strong>'+escapeHtml(item.home??"–")+(item.unit||"")+'</strong><span>'+escapeHtml(item.label||"Estadística")+'</span><strong>'+escapeHtml(item.away??"–")+(item.unit||"")+'</strong></div>').join("")+'</section>'
     : '<section class="player-match-statistics player-match-statistics-empty"><h3>Estadísticas</h3><p>Esta fuente todavía no facilita estadísticas detalladas para este encuentro.</p><small>No se muestran estimaciones ni datos inventados.</small></section>';
+  const incidents=Array.isArray(event.incidents)?event.incidents:[];
+  const incidentsMarkup=incidents.length?'<section class="player-match-timeline"><h3>Cronología</h3>'+incidents.map(item=>'<p><b>'+(item.minute!==null?escapeHtml(item.minute)+"′":"—")+'</b> · '+escapeHtml(item.type)+' · '+escapeHtml(item.player||item.team||item.detail||'Detalle no disponible')+'</p>').join('')+'</section>':'<section class="player-match-timeline player-match-statistics-empty"><h3>Cronología</h3><p>La fuente no facilita acontecimientos detallados.</p></section>';
+  const lineups=event.lineups;
+  const lineupsMarkup=lineups?'<section class="player-match-lineups"><h3>Alineaciones</h3>'+['home','away'].map(side=>'<p><b>'+escapeHtml(event[side]?.name||side)+'</b></p><ul>'+(lineups[side]||[]).map(player=>'<li>'+escapeHtml(player.name)+'</li>').join('')+'</ul>').join('')+'</section>':'<section class="player-match-lineups player-match-statistics-empty"><h3>Alineaciones y banquillo</h3><p>La fuente no facilita esta información.</p></section>';
   return '<div class="player-match-card '+(live?"is-live":"")+'">'+
     '<div class="player-match-top"><span class="player-match-state">'+(live?'<i></i> EN DIRECTO':escapeHtml(statusLabel(event.status)).toUpperCase())+'</span><span class="player-match-sport">'+escapeHtml(sportLabel(event.sport))+'</span></div>'+
     '<div class="player-match-competition">'+escapeHtml(event.competition||"Competición no disponible")+'</div>'+
@@ -366,6 +370,8 @@ function playerMatchOverlayMarkup(event){
     '<div class="player-match-foot"><span>'+escapeHtml(event.startTime?formatDate(event.startTime,{time:true}):"Hora no disponible")+'</span><span>'+escapeHtml(event.providerId||"Fuente no disponible")+'</span></div>'+
     (live?'<div class="player-match-clock-note">En directo · el proveedor no facilita cronómetro de partido.</div>':"")+
     statisticsMarkup+
+    incidentsMarkup+
+    lineupsMarkup+
     '<div class="player-match-update-row">'+playerMatchFreshnessMarkup()+'<button type="button" class="player-match-refresh" data-player-match-refresh>Actualizar</button></div>'+
   '</div>';
 }
