@@ -965,7 +965,8 @@ app.querySelector('[data-playback-action="resync-radio"]')?.addEventListener("cl
   app.querySelectorAll("[data-search-type]").forEach(b=>b.addEventListener("click",()=>{state.searchType=b.dataset.searchType;state.searchResult=null;state.searchError=null;render();}));
   app.querySelector("#sports-search-form")?.addEventListener("submit",e=>{e.preventDefault();state.searchQuery=app.querySelector("#sports-search-query")?.value||"";state.searchSport=app.querySelector("#search-sport")?.value||"all";doSearch();});
   app.querySelectorAll("[data-favorite]").forEach(b=>b.addEventListener("click",()=>favoriteClick(b.dataset.favorite)));
-  app.querySelectorAll("[data-profile-type]").forEach(b=>b.addEventListener("click",()=>openProfile(b.dataset.profileType,b.dataset.profileId)));\n  app.querySelector("[data-profile-close]")?.addEventListener("click",()=>{state.profileResult=null;state.profileError=null;render();});
+  app.querySelectorAll("[data-profile-type]").forEach(b=>b.addEventListener("click",()=>openProfile(b.dataset.profileType,b.dataset.profileId)));
+  app.querySelector("[data-profile-close]")?.addEventListener("click",()=>{state.profileResult=null;state.profileError=null;render();});
   app.querySelectorAll("[data-event]").forEach(button => button.addEventListener("click", () => {
     state.expandedEvent = state.expandedEvent === button.dataset.event ? null : button.dataset.event;
     render();
