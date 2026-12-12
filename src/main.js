@@ -297,7 +297,28 @@ function moreView(){
 }
 
 
+function playerEventKey(event){return event?event.providerId+":"+event.id:"";}
+function playerMatchOverlayMarkup(event){
+  if(!event)return '<div class="player-match-empty">Elige un encuentro de la agenda para mostrar su información.</div>';
+  const live=event.status==="live";
+  const score=event.score&&(event.score.home!==null&&event.score.home!==undefined||event.score.away!==null&&event.score.away!==undefined)
+    ? '<div class="player-match-score">'+escapeHtml(event.score.home??"–")+' <span>–</span> '+escapeHtml(event.score.away??"–")+'</div>'
+    : '<div class="player-match-score player-match-score-pending">Marcador no disponible</div>';
+  return '<div class="player-match-card '+(live?"is-live":"")+'">'+
+    '<div class="player-match-top"><span class="player-match-state">'+(live?'<i></i> EN DIRECTO':escapeHtml(statusLabel(event.status)).toUpperCase())+'</span><span class="player-match-sport">'+escapeHtml(sportLabel(event.sport))+'</span></div>'+
+    '<div class="player-match-competition">'+escapeHtml(event.competition||"Competición no disponible")+'</div>'+
+    '<div class="player-match-contest">'+
+      '<div class="player-match-team">'+(event.home?.logo?'<img src="'+escapeHtml(event.home.logo)+'" alt="" loading="lazy">':"")+'<strong>'+escapeHtml(event.home?.name||event.title)+'</strong></div>'+
+      score+
+      '<div class="player-match-team">'+(event.away?.logo?'<img src="'+escapeHtml(event.away.logo)+'" alt="" loading="lazy">':"")+'<strong>'+escapeHtml(event.away?.name||"")+'</strong></div>'+
+    '</div>'+
+    '<div class="player-match-foot"><span>'+escapeHtml(event.startTime?formatDate(event.startTime,{time:true}):"Hora no disponible")+'</span><span>'+escapeHtml(event.providerId||"Fuente no disponible")+'</span></div>'+
+    (live?'<div class="player-match-clock-note">En directo · el proveedor no facilita cronómetro de partido.</div>':"")+
+  '</div>';
+}
 function playbackView() {
+  const availablePlayerEvents=(state.sportsResult?.events||[]).filter(event=>event.status==="live"||event.status==="scheduled").slice(0,100);
+  const selectedPlayerEvent=availablePlayerEvents.find(event=>playerEventKey(event)===state.playerEventKey)||null;
   const mode = state.playbackMode;
   const showVideo = mode !== "radio";
   const showRadio = mode === "video-radio" || mode === "radio";
@@ -310,6 +331,14 @@ function playbackView() {
     <section class="player-stage">
       ${showVideo ? (state.videoUrl ? `<div class="player-media-block"><div class="player-media-label"><span>VÍDEO ${videoMuted?"· SILENCIADO":""}</span><button type="button" class="player-fullscreen-button" data-player-cinema aria-pressed="false" aria-label="Activar modo cine">▣ Modo cine</button><button type="button" class="player-fullscreen-button" data-player-fullscreen aria-label="Ver vídeo a pantalla completa">⛶ Pantalla completa</button></div><video id="mi-tv-video" controls playsinline webkit-playsinline preload="none" ${videoMuted?"muted":""} src="${escapeHtml(state.videoUrl)}"></video></div>` : `<div class="player-placeholder"><span>▶</span><strong>Vídeo pendiente</strong><small>Añade una dirección directa autorizada para reproducirlo.</small></div>`) : ""}
       ${showRadio ? (state.radioUrl ? `<div class="player-media-block"><div class="player-media-label">RADIO DEPORTIVA</div><audio id="mi-tv-audio" controls preload="none" src="${escapeHtml(state.radioUrl)}"></audio></div>` : state.selectedRadioSource && state.showRadioPortal ? `<div class="official-radio-frame-wrap"><div class="player-media-label">PORTAL OFICIAL · ${escapeHtml(state.selectedRadioSource.provider)}</div><iframe class="official-radio-frame" src="${escapeHtml(state.selectedRadioSource.sportsProgramUrl || state.selectedRadioSource.url)}" title="Portal oficial de ${escapeHtml(state.selectedRadioSource.name)}" loading="lazy" sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox" allow="autoplay; fullscreen; picture-in-picture" referrerpolicy="strict-origin-when-cross-origin"></iframe><p class="search-disclaimer">Este visor muestra una web de terceros. Mi TV no puede confirmar si el audio ha empezado ni controlar el reproductor del medio. Si no carga o no se oye, abre la emisión fuera de Mi TV.</p></div>` : `<div class="player-placeholder radio-placeholder"><span>♫</span><strong>${state.selectedRadioSource?"Emisora seleccionada":"Radio pendiente"}</strong><small>${state.selectedRadioSource?"Pulsa «Abrir portal dentro de Mi TV» para intentar cargar su reproductor oficial.":"Selecciona una emisora del directorio o añade una dirección directa autorizada de audio."}</small></div>`) : ""}
+    </section>
+    <section class="player-match-overlay" aria-label="Marcador del encuentro">
+      <div class="player-match-overlay-heading"><strong>Marcador en pantalla</strong><span>Datos de la agenda</span></div>
+      <label class="player-match-picker">Encuentro
+        <select id="player-match-pick"><option value="">Sin encuentro seleccionado</option>${availablePlayerEvents.map(event=>`<option value="${escapeHtml(playerEventKey(event))}" ${playerEventKey(event)===state.playerEventKey?"selected":""}>${escapeHtml((event.home?.name&&event.away?.name?event.home.name+" – "+event.away.name:event.title)+" · "+(event.competition||sportLabel(event.sport)))}</option>`).join("")}</select>
+      </label>
+      <div id="player-match-card" aria-live="polite">${playerMatchOverlayMarkup(selectedPlayerEvent)}</div>
+      <p class="search-disclaimer">El marcador y el estado proceden de la fuente deportiva disponible. No se inventa el cronómetro: si el proveedor no lo facilita, se indica expresamente.</p>
     </section>
     <section class="player-quick-switch" aria-label="Cambio rápido de fuentes">
       <div class="player-quick-switch-heading"><div><p class="eyebrow">ACCESO RÁPIDO</p><h2>Cambiar fuente</h2></div><button type="button" class="secondary-button" data-player-browse-radio>Directorio de radio</button></div>
@@ -527,6 +556,13 @@ function render() {
     render();
   }));
   app.querySelector("[data-radio-portal-toggle]")?.addEventListener("click",()=>{state.showRadioPortal=!state.showRadioPortal;render();});
+  const playerMatchPick=app.querySelector("#player-match-pick");
+  playerMatchPick?.addEventListener("change",()=>{
+    state.playerEventKey=playerMatchPick.value;
+    const event=(state.sportsResult?.events||[]).find(item=>playerEventKey(item)===state.playerEventKey)||null;
+    const card=app.querySelector("#player-match-card");
+    if(card)card.innerHTML=playerMatchOverlayMarkup(event);
+  });
   const playerDock=app.querySelector("#player-bottom-dock");
   const dockToggle=app.querySelector("#player-dock-toggle");
   const dockPanel=app.querySelector("#player-dock-expanded");
