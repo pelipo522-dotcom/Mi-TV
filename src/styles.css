@@ -330,3 +330,11 @@ h1 { font-size:clamp(29px,7vw,39px); line-height:1.08; letter-spacing:-1.6px; ma
 .player-diagnostic li+li{margin-top:5px}
 
 .player-sync-hint{flex:1 1 100%;margin:2px 0 0;color:var(--muted);font-size:11px;line-height:1.5}.player-sync-hint strong{color:var(--text);font-variant-numeric:tabular-nums}.player-sync-actions [data-playback-action="resync-radio"]{border-color:var(--accent);color:var(--accent)}
+
+
+.player-dock-transport-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.player-dock-transport-grid button{min-height:44px;padding:9px 10px;justify-content:center;font-size:12px}
+.player-dock-transport-grid [data-dock-media="play-both"]{grid-column:1/-1}
+.player-dock-transport-grid [data-dock-media="pause-both"],.player-dock-transport-grid [data-dock-media="resync-radio"]{grid-column:span 1}
+.player-dock-transport .search-disclaimer{margin:0}
+@media(max-width:380px){.player-dock-transport-grid{gap:6px}.player-dock-transport-grid button{font-size:11px;padding:8px 6px}}
