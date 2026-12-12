@@ -175,3 +175,77 @@ function finiteNumber(value) {
     ? Number(value)
     : null;
 }
+
+
+/**
+ * Builds cumulative team snapshots from completed season fixtures only.
+ * It deliberately avoids calculating official league positions: tie-break rules
+ * vary by competition and may not be present in the free provider feed.
+ */
+export function buildStandingsEvolution(events, now = Date.now()) {
+  const valid = (Array.isArray(events) ? events : []).filter(event => {
+    const home = event?.home?.name;
+    const away = event?.away?.name;
+    const start = event?.startTime ? Date.parse(event.startTime) : NaN;
+    const homeScore = event?.score?.home;
+    const awayScore = event?.score?.away;
+    if (!home || !away || !Number.isFinite(start) || !Number.isFinite(Number(homeScore)) || !Number.isFinite(Number(awayScore))) return false;
+    if (event.status === "finished") return true;
+    return event.status === "unknown" && start < now;
+  }).sort((a, b) => Date.parse(a.startTime) - Date.parse(b.startTime));
+
+  const groups = new Map();
+  for (const event of valid) {
+    const date = event.startTime.slice(0, 10);
+    const round = text(event.round);
+    const key = round ? "round:" + round : "date:" + date;
+    if (!groups.has(key)) groups.set(key, { key, round, date, events: [], firstTime: event.startTime });
+    const group = groups.get(key);
+    group.events.push(event);
+    if (event.startTime < group.firstTime) group.firstTime = event.startTime;
+  }
+  const ordered = [...groups.values()].sort((a, b) => a.firstTime.localeCompare(b.firstTime));
+  const table = new Map();
+  const snapshots = new Map();
+  const getTeam = (team) => {
+    const id = text(team?.id);
+    const name = text(team?.name);
+    const key = id ? "id:" + id : "name:" + name.toLocaleLowerCase();
+    if (!table.has(key)) {
+      table.set(key, { teamId: id || null, team: name, played: 0, won: 0, drawn: 0, lost: 0, goalsFor: 0, goalsAgainst: 0, points: 0 });
+      snapshots.set(key, []);
+    }
+    return { key, row: table.get(key) };
+  };
+
+  for (const group of ordered) {
+    for (const event of group.events) {
+      const home = getTeam(event.home).row;
+      const away = getTeam(event.away).row;
+      const hg = Number(event.score.home);
+      const ag = Number(event.score.away);
+      home.played++; away.played++;
+      home.goalsFor += hg; home.goalsAgainst += ag;
+      away.goalsFor += ag; away.goalsAgainst += hg;
+      if (hg > ag) { home.won++; home.points += 3; away.lost++; }
+      else if (hg < ag) { away.won++; away.points += 3; home.lost++; }
+      else { home.drawn++; away.drawn++; home.points++; away.points++; }
+    }
+    const label = group.round ? (/^\\d+$/.test(group.round) ? "Jornada " + group.round : group.round) : new Date(group.date + "T12:00:00Z").toLocaleDateString("es-ES", { day: "2-digit", month: "2-digit" });
+    for (const [key, row] of table) {
+      snapshots.get(key).push({
+        label, played: row.played, points: row.points,
+        goalsFor: row.goalsFor, goalsAgainst: row.goalsAgainst,
+        goalDifference: row.goalsFor - row.goalsAgainst
+      });
+    }
+  }
+
+  return {
+    rounds: ordered.length,
+    matches: valid.length,
+    teams: [...table.entries()].map(([key, row]) => ({
+      teamId: row.teamId, team: row.team, snapshots: snapshots.get(key)
+    })).sort((a, b) => a.team.localeCompare(b.team, "es"))
+  };
+}
