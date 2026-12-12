@@ -460,6 +460,7 @@ function render() {
     const source=searchRadioSources("").find(item=>item.id===button.dataset.radioSource);
     if(!source)return;
     state.selectedRadioSource=source;
+    rememberRadioSource(source.id);
     state.showRadioPortal=false;
     state.watchTab="player";
     state.playbackMode="radio";
