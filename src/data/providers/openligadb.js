@@ -1,4 +1,5 @@
 import { normalizeEvent } from "../../domain/sports.js";
+import { fetchJsonCached } from "./http-cache.js";
 
 const API = "https://api.openligadb.de";
 
@@ -41,12 +42,8 @@ export const openLigaDbProvider = {
       checkedAt: new Date().toISOString(),
       attribution: { name: "OpenLigaDB", url: "https://www.openligadb.de/" }
     };
-    const response = await fetch(`${API}/getmatchdata/${encodeURIComponent(league)}/${encodeURIComponent(season)}`, {
-      signal,
-      headers: { Accept: "application/json" }
-    });
-    if (!response.ok) throw new Error(`OpenLigaDB respondió HTTP ${response.status}.`);
-    const data = await response.json();
+    const url = `${API}/getmatchdata/${encodeURIComponent(league)}/${encodeURIComponent(season)}`;
+    const data = await fetchJsonCached(url, { signal }, 60_000);
     return {
       events: Array.isArray(data) ? data.map(parseMatch) : [],
       checkedAt: new Date().toISOString(),
