@@ -195,3 +195,7 @@ h1 { font-size:clamp(29px,7vw,39px); line-height:1.08; letter-spacing:-1.6px; ma
 
 .player-status{margin:12px 2px 0;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--muted);font-size:11px;line-height:1.45}
 .player-status[aria-live="polite"]{min-height:38px}
+
+
+.player-sync-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.player-sync-actions button{flex:1;min-width:130px;justify-content:center}
