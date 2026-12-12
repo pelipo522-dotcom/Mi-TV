@@ -76,3 +76,32 @@ test("un proveedor fallido no oculta los demás", async () => {
   assert.equal(result.providers.find(item => item.id === "down").status, "error");
   assert.equal(result.providers.find(item => item.id === "up").status, "ok");
 });
+
+import { fetchJsonCached, clearProviderCache } from "../src/data/providers/http-cache.js";
+
+test("la caché evita llamadas repetidas dentro de la ventana TTL", async () => {
+  clearProviderCache();
+  let calls = 0;
+  const fakeFetch = async () => {
+    calls += 1;
+    return { ok: true, json: async () => ({ value: "datos" }) };
+  };
+
+  const first = await fetchJsonCached("https://example.test/data", { fetchImpl: fakeFetch });
+  const second = await fetchJsonCached("https://example.test/data", { fetchImpl: fakeFetch });
+  assert.deepEqual(first, { value: "datos" });
+  assert.deepEqual(second, { value: "datos" });
+  assert.equal(calls, 1);
+});
+
+test("la caché no almacena respuestas HTTP fallidas", async () => {
+  clearProviderCache();
+  let calls = 0;
+  const fakeFetch = async () => {
+    calls += 1;
+    return { ok: false, status: 503, json: async () => ({}) };
+  };
+  await assert.rejects(fetchJsonCached("https://example.test/failure", { fetchImpl: fakeFetch }), /HTTP 503/);
+  await assert.rejects(fetchJsonCached("https://example.test/failure", { fetchImpl: fakeFetch }), /HTTP 503/);
+  assert.equal(calls, 2);
+});
