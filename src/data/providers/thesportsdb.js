@@ -106,7 +106,7 @@ export const theSportsDbProvider = {
         license: "Free API tier; artwork may be fan-created and requires separate rights review."
       }
     };
-  }
+  },
   async searchEntities({type,query,sport="all",signal}={}) {
     const q=String(query||"").trim();
     if(q.length<2) throw new TypeError("La búsqueda necesita al menos dos caracteres.");
