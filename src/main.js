@@ -2,6 +2,7 @@ import "./styles.css";
 import { createSportsServices } from "./data/providers/index.js";
 import { SportsSearchService } from "./features/search/search-service.js";
 import { theSportsDbProvider } from "./data/providers/thesportsdb.js";
+import { detectFavoriteEventUpdates, mergeEventSnapshot } from "./features/alerts/alert-service.js";
 
 const navigation = [
   { id: "home", label: "Inicio", icon: "⌂" },
@@ -15,6 +16,7 @@ const searchService = new SportsSearchService(theSportsDbProvider);
 const FAVORITES_KEY="mi-tv:favorites:v1";
 const ALERTS_KEY="mi-tv:alerts:v1";
 const ALERTED_KEY="mi-tv:alerted:v1";
+const ALERT_SNAPSHOT_KEY="mi-tv:alert-snapshot:v1";
 let alertPoller=null;
 function getFavorites(){try{return JSON.parse(localStorage.getItem(FAVORITES_KEY)||"[]")}catch{return[]}}
 function setFavorites(v){try{localStorage.setItem(FAVORITES_KEY,JSON.stringify(v))}catch{}}
@@ -22,6 +24,8 @@ function getAlertSetting(){try{return localStorage.getItem(ALERTS_KEY)==="true"}
 function saveAlertSetting(v){try{localStorage.setItem(ALERTS_KEY,String(v))}catch{}}
 function getAlerted(){try{return JSON.parse(localStorage.getItem(ALERTED_KEY)||"[]")}catch{return[]}}
 function saveAlerted(v){try{localStorage.setItem(ALERTED_KEY,JSON.stringify(v.slice(-250)))}catch{}}
+function getAlertSnapshot(){try{return JSON.parse(localStorage.getItem(ALERT_SNAPSHOT_KEY)||"[]")}catch{return[]}}
+function saveAlertSnapshot(v){try{localStorage.setItem(ALERT_SNAPSHOT_KEY,JSON.stringify(v))}catch{}}
 const today = localDate(new Date());
 let agendaRequestId = 0;
 const state = {
@@ -31,7 +35,7 @@ const state = {
   sportsError: null,
   selectedDate: today,
   selectedSport: "all",
-  expandedEvent:null,searchType:"team",searchQuery:"",searchSport:"all",searchLoading:false,searchError:null,searchResult:null,favorites:getFavorites(),alertsEnabled:getAlertSetting(),alertedEventKeys:getAlerted(),alertError:null
+  expandedEvent:null,searchType:"team",searchQuery:"",searchSport:"all",searchLoading:false,searchError:null,searchResult:null,favorites:getFavorites(),alertsEnabled:getAlertSetting(),alertedEventKeys:getAlerted(),alertSnapshot:getAlertSnapshot(),alertError:null
 };
 
 function localDate(date) {
@@ -205,17 +209,36 @@ function eventMatchesFavorite(event){
  const followed=state.favorites.filter(item=>item.type==="team").map(item=>normalizedName(item.name));
  return [event.home?.name,event.away?.name].some(name=>name&&followed.includes(normalizedName(name)));
 }
+async function deliverAlert(title,body,tag){
+ if(!("Notification" in window)||Notification.permission!=="granted")return false;
+ try{const options={body,tag};if("serviceWorker" in navigator){const registration=await navigator.serviceWorker.ready;await registration.showNotification(title,options);}else{new Notification(title,options);}return true;}catch(error){console.warn("No se pudo mostrar el aviso:",error);return false;}
+}
 async function checkFavoriteAlerts(){
- if(!state.alertsEnabled||!("Notification" in window)||Notification.permission!=="granted")return;
- const now=Date.now(), notified=new Set(state.alertedEventKeys);
- for(const event of state.sportsResult?.events||[]){
-  if(!event.startTime||event.status!=="scheduled"||!eventMatchesFavorite(event))continue;
-  const start=Date.parse(event.startTime), key=event.providerId+":"+event.id;
-  if(!Number.isFinite(start)||start<now||start-now>10*60*1000||notified.has(key))continue;
-  const teams=event.home?.name&&event.away?.name?event.home.name+" vs "+event.away.name:event.title;
-  try{const options={body:teams+" · "+(event.competition||sportLabel(event.sport)),tag:key};if("serviceWorker" in navigator){const registration=await navigator.serviceWorker.ready;await registration.showNotification("Mi TV · empieza en breve",options);}else{new Notification("Mi TV · empieza en breve",options);}notified.add(key);}catch(error){console.warn("No se pudo mostrar el aviso:",error);}
+ const current=state.sportsResult?.events||[];
+ const updates=detectFavoriteEventUpdates(state.alertSnapshot,current,state.favorites);
+ if(state.alertsEnabled){
+  const notified=new Set(state.alertedEventKeys);
+  for(const update of updates){
+   if(notified.has(update.dedupeKey))continue;
+   const teams=update.home&&update.away?update.home+" vs "+update.away:update.title;
+   const score=update.score&&update.score.home!==null&&update.score.away!==null?" · "+update.score.home+"-"+update.score.away:"";
+   const title=update.type==="started"?"Mi TV · empieza el partido":update.type==="finished"?"Mi TV · resultado final":"Mi TV · cambia el marcador";
+   const body=teams+score+(update.competition?" · "+update.competition:"");
+   if(await deliverAlert(title,body,update.dedupeKey))notified.add(update.dedupeKey);
+  }
+  state.alertedEventKeys=[...notified];saveAlerted(state.alertedEventKeys);
+  const now=Date.now();
+  for(const event of current){
+   if(!event.startTime||event.status!=="scheduled"||!eventMatchesFavorite(event))continue;
+   const key=event.providerId+":"+event.id+":starting",start=Date.parse(event.startTime);
+   if(!Number.isFinite(start)||start<now||start-now>10*60*1000||notified.has(key))continue;
+   const teams=event.home?.name&&event.away?.name?event.home.name+" vs "+event.away.name:event.title;
+   if(await deliverAlert("Mi TV · empieza en breve",teams+" · "+(event.competition||sportLabel(event.sport)),key))notified.add(key);
+  }
+  state.alertedEventKeys=[...notified];saveAlerted(state.alertedEventKeys);
  }
- state.alertedEventKeys=[...notified];saveAlerted(state.alertedEventKeys);
+ state.alertSnapshot=mergeEventSnapshot(state.alertSnapshot,current);
+ saveAlertSnapshot(state.alertSnapshot);
 }
 async function toggleAlerts(){
  if(!("Notification" in window)){state.alertError="Este navegador no permite notificaciones web.";render();return;}
@@ -236,7 +259,7 @@ function moreView(){
  const matched=(state.sportsResult?.events||[]).filter(eventMatchesFavorite);
  return "<section class=\"welcome-row\"><div><p class=\"eyebrow\">PERSONALIZA TU EXPERIENCIA</p><h1>Más</h1></div></section>"+
  "<section class=\"section-block alert-settings-card\"><div class=\"section-heading\"><div><p class=\"eyebrow\">AVISOS DEPORTIVOS</p><h2>Alertas de tus equipos</h2></div><span class=\"section-note\">"+(state.alertsEnabled?"ACTIVAS":"DESACTIVADAS")+"</span></div>"+
- "<p class=\"sports-hint\">Recibirás un aviso cuando un equipo que sigues tenga un evento programado para comenzar en los próximos 10 minutos, siempre que la fuente facilite la hora y el evento aparezca en la agenda consultada.</p>"+
+ "<p class=\"sports-hint\">Puedes recibir avisos de inicio, cambios de marcador y resultado final de los equipos que sigues, si el proveedor entrega esos cambios. También se avisa hasta 10 minutos antes del inicio cuando hay hora confirmada.</p>"+
  "<button class=\"primary-button alert-toggle\" id=\"toggle-alerts\" type=\"button\">"+(state.alertsEnabled?"Desactivar alertas":"Activar notificaciones")+"</button>"+
  "<p class=\"search-disclaimer\">Permiso del navegador: "+(permission==="unsupported"?"no compatible":permission==="granted"?"concedido":permission==="denied"?"bloqueado":"pendiente")+".</p>"+
  (state.alertError?"<p class=\"sports-error\">"+escapeHtml(state.alertError)+"</p>":"")+
