@@ -269,7 +269,9 @@ function searchView(){
  const r=state.searchResult;
  const cards=(r?.results||[]).map(x=>{
   const key=x.type+":"+x.id,saved=state.favorites.some(f=>f.key===key);
-  const action=["team","player"].includes(x.type)&&/^\d+$/.test(String(x.id))?'<button class="profile-open-button" data-profile-type="'+escapeHtml(x.type)+'" data-profile-id="'+escapeHtml(x.id)+'">Ver ficha completa →</button>':x.type==="league"&&/^\d+$/.test(String(x.id))?'<button class="profile-open-button" data-competition-id="'+escapeHtml(x.id)+'">Abrir centro de competición →</button>':"";
+  const compareSelected=state.comparisonSelection.some(team=>team.id===String(x.id));
+  const compareAction=x.type==="team"&&/^\\d+$/.test(String(x.id))?'<button class="profile-open-button" data-compare-team="'+escapeHtml(x.id)+'" data-compare-name="'+escapeHtml(x.name)+'" '+(state.comparisonSelection.length>=2&&!compareSelected?"disabled":"")+'>'+(compareSelected?"Seleccionado para comparar":"Seleccionar para comparar")+'</button>':"";
+  const action=["team","player"].includes(x.type)&&/^\\d+$/.test(String(x.id))?'<button class="profile-open-button" data-profile-type="'+escapeHtml(x.type)+'" data-profile-id="'+escapeHtml(x.id)+'">Ver ficha completa →</button>'+compareAction:x.type==="league"&&/^\\d+$/.test(String(x.id))?'<button class="profile-open-button" data-competition-id="'+escapeHtml(x.id)+'">Abrir centro de competición →</button>':"";
   return '<article class="search-result-card"><div class="search-result-mark">'+(x.type==="team"?"⚽":x.type==="player"?"★":x.type==="league"?"🏆":"◎")+'</div><div class="search-result-info"><strong>'+escapeHtml(x.name)+'</strong><small>'+escapeHtml([x.sport,x.country].filter(Boolean).join(" · ")||x.type)+'</small>'+(x.description?'<p>'+escapeHtml(x.description)+'</p>':"")+'<span>Fuente: TheSportsDB</span>'+action+'</div><button class="favorite-toggle" data-favorite="'+escapeHtml(key)+'">'+(saved?"★":"☆")+'</button></article>';
  }).join("");
  const placeholder=state.searchType==="team"?"Ej. Real Madrid":state.searchType==="player"?"Ej. Carlos Alcaraz":state.searchType==="league"?"País, ej. Spain":"País, ej. Spain";
