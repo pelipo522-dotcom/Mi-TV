@@ -352,6 +352,7 @@ function playbackView() {
     </form>
     ${state.playbackError ? `<p class="player-error" role="alert">${escapeHtml(state.playbackError)}</p>` : ""}
     <p id="player-status" class="player-status" role="status" aria-live="polite">Listo para cargar una fuente multimedia.</p>
+    ${(state.videoUrl||state.radioUrl)?`<div class="player-retry-actions" aria-label="Reintentar fuentes">${state.videoUrl?`<button type="button" class="secondary-button" data-player-retry="video">↻ Reintentar vídeo</button>`:""}${state.radioUrl?`<button type="button" class="secondary-button" data-player-retry="radio">↻ Reintentar radio</button>`:""}</div>`:""}
     ${mode==="video-radio" && state.videoUrl && state.radioUrl ? `<div class="player-sync-actions"><label class="radio-delay-control">Retrasar la radio respecto al vídeo<select id="radio-delay"><option value="0" ${state.radioDelaySeconds===0?"selected":""}>Sin retraso</option><option value="3" ${state.radioDelaySeconds===3?"selected":""}>3 segundos</option><option value="5" ${state.radioDelaySeconds===5?"selected":""}>5 segundos</option><option value="10" ${state.radioDelaySeconds===10?"selected":""}>10 segundos</option><option value="15" ${state.radioDelaySeconds===15?"selected":""}>15 segundos</option><option value="20" ${state.radioDelaySeconds===20?"selected":""}>20 segundos</option><option value="30" ${state.radioDelaySeconds===30?"selected":""}>30 segundos</option></select></label><button type="button" class="primary-button" data-playback-action="play-both">▶ Iniciar vídeo + radio</button><button type="button" class="secondary-button" data-playback-action="pause-both">Ⅱ Pausar ambos</button></div>` : ""}
 
     <section class="player-bottom-dock" id="player-bottom-dock" aria-label="Controles rápidos del reproductor">
@@ -582,6 +583,21 @@ function render() {
     media.addEventListener("ended",()=>setPlayerStatus(label+": reproducción finalizada.","ended"));
     media.addEventListener("error",()=>setPlayerStatus(mediaErrorMessage(media),"error"));
   };
+  app.querySelectorAll("[data-player-retry]").forEach(button=>button.addEventListener("click",async()=>{
+    const kind=button.dataset.playerRetry;
+    const media=app.querySelector(kind==="video"?"#mi-tv-video":"#mi-tv-audio");
+    if(!media)return;
+    setPlayerStatus((kind==="video"?"Vídeo":"Radio")+": reintentando conexión…","loading");
+    try{
+      media.pause();
+      media.load();
+      await media.play();
+      setPlayerStatus((kind==="video"?"Vídeo":"Radio")+": reproduciendo.","playing");
+    }catch(error){
+      if(error?.name==="NotAllowedError")setPlayerStatus("El navegador ha bloqueado el inicio automático. Pulsa reproducir en los controles multimedia.","ready");
+      else setPlayerStatus("No se ha podido iniciar la fuente. Comprueba la conexión y vuelve a intentarlo.","error");
+    }
+  }));
   const playerVideo=app.querySelector("#mi-tv-video");
   if(playerVideo)playerVideo.volume=readStoredVolume(VIDEO_VOLUME_KEY);
   const playerAudio=app.querySelector("#mi-tv-audio");
