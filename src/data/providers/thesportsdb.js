@@ -199,11 +199,12 @@ export const theSportsDbProvider = {
       const key=event.providerId+":"+event.id;
       if(!event.id||seen.has(key))return false;
       seen.add(key);
-      const isA=(event.home?.id&&String(event.home.id)===String(teamA.id))||(event.away?.id&&String(event.away.id)===String(teamA.id))||same(event.home?.name,teamA.name)||same(event.away?.name,teamA.name);
-      const isB=(event.home?.id&&String(event.home.id)===String(teamB.id))||(event.away?.id&&String(event.away.id)===String(teamB.id))||same(event.home?.name,teamB.name)||same(event.away?.name,teamB.name);
-      return isA&&isB&&event.score&&event.score.home!==null&&event.score.away!==null&&event.status!=="live"&&event.status!=="scheduled";
+      const matchesSide=(side,team)=>side?.id?String(side.id)===String(team.id):same(side?.name,team.name);
+      const isA=matchesSide(event.home,teamA)||matchesSide(event.away,teamA);
+      const isB=matchesSide(event.home,teamB)||matchesSide(event.away,teamB);
+      return isA&&isB&&event.score&&event.score.home!==null&&event.score.away!==null&&!["live","scheduled","postponed","cancelled"].includes(event.status);
     }).map(event=>{
-      const aIsHome=(event.home?.id&&String(event.home.id)===String(teamA.id))||same(event.home?.name,teamA.name);
+      const aIsHome=event.home?.id?String(event.home.id)===String(teamA.id):same(event.home?.name,teamA.name);
       const goalsA=Number(aIsHome?event.score.home:event.score.away);
       const goalsB=Number(aIsHome?event.score.away:event.score.home);
       if(!Number.isFinite(goalsA)||!Number.isFinite(goalsB))return null;
