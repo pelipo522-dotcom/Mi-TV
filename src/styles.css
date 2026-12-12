@@ -338,3 +338,36 @@ h1 { font-size:clamp(29px,7vw,39px); line-height:1.08; letter-spacing:-1.6px; ma
 .player-dock-transport-grid [data-dock-media="pause-both"],.player-dock-transport-grid [data-dock-media="resync-radio"]{grid-column:span 1}
 .player-dock-transport .search-disclaimer{margin:0}
 @media(max-width:380px){.player-dock-transport-grid{gap:6px}.player-dock-transport-grid button{font-size:11px;padding:8px 6px}}
+
+
+/* Immersive cinema presentation: keeps playback in-page and the quick dock reachable */
+.player-cinema-mode{position:fixed!important;inset:0!important;z-index:30!important;width:100vw;height:100vh;height:100dvh;margin:0!important;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)!important;display:flex!important;flex-direction:column;justify-content:center;gap:0!important;overflow:hidden;background:#000!important}
+.player-cinema-mode .player-media-block{width:100%;padding:0;border:0;border-radius:0;background:#000;box-shadow:none}
+.player-cinema-mode .player-media-label{padding:8px 12px;margin:0;background:#080b10}
+.player-cinema-mode .player-media-block video{width:100%;height:auto;max-height:calc(100dvh - 104px);aspect-ratio:16/9;object-fit:contain;border-radius:0}
+.player-cinema-mode .player-media-block:has(audio){position:absolute!important;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.player-cinema-mode .player-placeholder{width:100%;border:0;border-radius:0;background:#080b10}
+.player-cinema-mode .player-fullscreen-button{min-height:40px;padding:8px 12px;font-size:11px}
+.app-shell:has(.player-stage.player-cinema-mode) .topbar,
+.app-shell:has(.player-stage.player-cinema-mode) .bottom-nav,
+.app-shell:has(.player-stage.player-cinema-mode) .main-content>.watch-mode-tabs,
+.app-shell:has(.player-stage.player-cinema-mode) .main-content>.welcome-row,
+.app-shell:has(.player-stage.player-cinema-mode) .main-content>.selected-radio-notice,
+.app-shell:has(.player-stage.player-cinema-mode) .main-content>.player-notice,
+.app-shell:has(.player-stage.player-cinema-mode) .main-content>.player-quick-switch,
+.app-shell:has(.player-stage.player-cinema-mode) .main-content>.player-mode-panel,
+.app-shell:has(.player-stage.player-cinema-mode) .main-content>#playback-source-form,
+.app-shell:has(.player-stage.player-cinema-mode) .main-content>#player-status,
+.app-shell:has(.player-stage.player-cinema-mode) .main-content>.player-retry-actions,
+.app-shell:has(.player-stage.player-cinema-mode) .main-content>#player-diagnostic,
+.app-shell:has(.player-stage.player-cinema-mode) .main-content>.player-sync-actions,
+.app-shell:has(.player-stage.player-cinema-mode) .main-content>.player-footnote{display:none!important}
+.app-shell:has(.player-stage.player-cinema-mode) .main-content{padding:0!important;overflow:visible}
+.app-shell:has(.player-stage.player-cinema-mode) .player-bottom-dock{z-index:32;bottom:calc(10px + env(safe-area-inset-bottom));width:min(calc(100% - 20px),680px)}
+.app-shell:has(.player-stage.player-cinema-mode) .player-dock-toggle{background:rgba(12,16,23,.88);backdrop-filter:blur(20px)}
+@media(orientation:landscape) and (max-height:500px){
+ .player-cinema-mode .player-media-block video{max-height:calc(100dvh - 58px);width:100%;height:100%;aspect-ratio:auto}
+ .player-cinema-mode .player-media-label{padding:4px 10px}
+ .app-shell:has(.player-stage.player-cinema-mode) .player-bottom-dock{bottom:calc(4px + env(safe-area-inset-bottom))}
+}
+@media(prefers-reduced-motion:reduce){.player-cinema-mode,.player-cinema-mode *{scroll-behavior:auto!important}}
