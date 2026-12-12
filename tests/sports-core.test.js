@@ -231,3 +231,19 @@ test("la instantánea conserva y actualiza eventos por proveedor e identificador
  const a={providerId:"a",id:"1",status:"scheduled"},b={providerId:"b",id:"1",status:"live"};
  assert.deepEqual(mergeEventSnapshot([a],[{...a,status:"live"},b]),[{...a,status:"live"},b]);
 });
+
+
+import { searchWatchSources, watchSources } from "../src/features/watch/source-catalog.js";
+test("el directorio Ver solo publica destinos oficiales identificados",()=>{
+ assert.ok(watchSources.length>=1);
+ for(const source of watchSources){
+  assert.equal(source.status,"official");
+  assert.match(source.url,/^https:\/\//);
+  assert.ok(source.name&&source.provider&&source.description&&source.limitation);
+ }
+});
+test("el directorio Ver filtra por deporte y texto sin alterar el catálogo",()=>{
+ assert.ok(searchWatchSources({sport:"football"}).length>0);
+ assert.ok(searchWatchSources({query:"teledeporte"}).some(source=>source.id==="teledeporte"));
+ assert.equal(searchWatchSources({query:"fuente inexistente"}).length,0);
+});
