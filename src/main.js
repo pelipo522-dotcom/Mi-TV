@@ -342,6 +342,39 @@ function playbackView() {
     <p id="player-status" class="player-status" role="status" aria-live="polite">Listo para cargar una fuente multimedia.</p>
     ${mode==="video-radio" && state.videoUrl && state.radioUrl ? `<div class="player-sync-actions"><label class="radio-delay-control">Retrasar la radio respecto al vídeo<select id="radio-delay"><option value="0" ${state.radioDelaySeconds===0?"selected":""}>Sin retraso</option><option value="3" ${state.radioDelaySeconds===3?"selected":""}>3 segundos</option><option value="5" ${state.radioDelaySeconds===5?"selected":""}>5 segundos</option><option value="10" ${state.radioDelaySeconds===10?"selected":""}>10 segundos</option><option value="15" ${state.radioDelaySeconds===15?"selected":""}>15 segundos</option><option value="20" ${state.radioDelaySeconds===20?"selected":""}>20 segundos</option><option value="30" ${state.radioDelaySeconds===30?"selected":""}>30 segundos</option></select></label><button type="button" class="primary-button" data-playback-action="play-both">▶ Iniciar vídeo + radio</button><button type="button" class="secondary-button" data-playback-action="pause-both">Ⅱ Pausar ambos</button></div>` : ""}
 
+    <section class="player-bottom-dock" id="player-bottom-dock" aria-label="Controles rápidos del reproductor">
+      <div class="player-dock-expanded" id="player-dock-expanded" hidden>
+        <div class="player-dock-section">
+          <h3>Modo de reproducción</h3>
+          <div class="player-dock-modes">
+            <button type="button" data-playback-mode="radio" class="${mode==="radio"?"selected":""}">♫ Radio</button>
+            <button type="button" data-playback-mode="video-radio" class="${mode==="video-radio"?"selected":""}">▣ + ♫</button>
+            <button type="button" data-playback-mode="video-original" class="${mode==="video-original"?"selected":""}">▣ Sonido</button>
+            <button type="button" data-playback-mode="video-muted" class="${mode==="video-muted"?"selected":""}">▣ Mudo</button>
+          </div>
+        </div>
+        <div class="player-dock-section">
+          <h3>Emisoras favoritas</h3>
+          <select id="player-dock-favorite" aria-label="Elegir emisora favorita">
+            <option value="">${readLocalList(RADIO_FAVORITES_KEY).length?"Seleccionar favorita…":"Aún no tienes favoritas"}</option>
+            ${searchRadioSources("").filter(source=>readLocalList(RADIO_FAVORITES_KEY).includes(source.id)).map(source=>`<option value="${escapeHtml(source.id)}" ${state.selectedRadioSource?.id===source.id?"selected":""}>${escapeHtml(source.name)}</option>`).join("")}
+          </select>
+        </div>
+        <div class="player-dock-volumes">
+          <label>Vídeo <input id="player-video-volume" type="range" min="0" max="1" step="0.05" value="1"></label>
+          <label>Radio <input id="player-radio-volume" type="range" min="0" max="1" step="0.05" value="1"></label>
+        </div>
+        <div class="player-dock-actions">
+          <button type="button" class="secondary-button" data-player-dock-directory>Buscar emisoras</button>
+          <button type="button" class="secondary-button" data-player-dock-close>Cerrar panel</button>
+        </div>
+        <p class="search-disclaimer">Los controles de volumen afectan únicamente a las señales directas reproducidas por Mi TV. No controlan el sonido dentro de portales externos.</p>
+      </div>
+      <button type="button" class="player-dock-toggle" id="player-dock-toggle" aria-expanded="false" aria-controls="player-dock-expanded">
+        <span><strong>Controles del partido</strong><small>${mode==="radio"?"Solo radio":mode==="video-radio"?"Vídeo + radio":mode==="video-muted"?"Vídeo sin sonido":"Vídeo original"}</small></span>
+        <span class="player-dock-chevron" aria-hidden="true">⌃</span>
+      </button>
+    </section>
     <p class="player-footnote">La reproducción depende de que el proveedor permita el acceso directo desde Safari/iOS y de los formatos admitidos. HLS puede funcionar de forma nativa en Safari; otros formatos o emisiones protegidas pueden no ser compatibles. La sincronización automática aún no está implementada.</p>
   `;
 }
@@ -468,6 +501,32 @@ function render() {
     render();
   }));
   app.querySelector("[data-radio-portal-toggle]")?.addEventListener("click",()=>{state.showRadioPortal=!state.showRadioPortal;render();});
+  const playerDock=app.querySelector("#player-bottom-dock");
+  const dockToggle=app.querySelector("#player-dock-toggle");
+  const dockPanel=app.querySelector("#player-dock-expanded");
+  const setDockOpen=open=>{
+    if(!playerDock||!dockToggle||!dockPanel)return;
+    playerDock.classList.toggle("is-open",open);
+    dockPanel.hidden=!open;
+    dockToggle.setAttribute("aria-expanded",String(open));
+  };
+  dockToggle?.addEventListener("click",()=>setDockOpen(dockToggle.getAttribute("aria-expanded")!=="true"));
+  app.querySelector("[data-player-dock-close]")?.addEventListener("click",()=>setDockOpen(false));
+  app.querySelector("[data-player-dock-directory]")?.addEventListener("click",()=>{
+    state.watchTab="radio";state.watchQuery="";render();
+  });
+  app.querySelector("#player-dock-favorite")?.addEventListener("change",event=>{
+    const source=searchRadioSources("").find(item=>item.id===event.target.value);
+    if(!source)return;
+    state.selectedRadioSource=source;rememberRadioSource(source.id);state.showRadioPortal=false;state.playbackMode="radio";render();
+  });
+  app.querySelector("#player-video-volume")?.addEventListener("input",event=>{
+    const media=app.querySelector("#mi-tv-video");if(media)media.volume=Number(event.target.value);
+  });
+  app.querySelector("#player-radio-volume")?.addEventListener("input",event=>{
+    const media=app.querySelector("#mi-tv-audio");if(media)media.volume=Number(event.target.value);
+  });
+
   app.querySelector("#player-radio-pick")?.addEventListener("change",event=>{
     const source=searchRadioSources("").find(item=>item.id===event.target.value);
     if(!source)return;
