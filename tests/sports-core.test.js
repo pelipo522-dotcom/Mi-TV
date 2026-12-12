@@ -1,0 +1,78 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { normalizeEvent } from "../src/domain/sports.js";
+import { ProviderRegistry } from "../src/core/provider-registry.js";
+import { SportsRepository } from "../src/data/repositories/sports-repository.js";
+import { SportsService } from "../src/features/sports/sports-service.js";
+
+test("normaliza un evento sin inventar datos ausentes", () => {
+  const event = normalizeEvent({
+    id: "fixture-1",
+    sport: "football",
+    competition: "Liga de prueba",
+    home: { name: "Equipo A" },
+    away: { name: "Equipo B" },
+    status: "scheduled"
+  }, "test-provider");
+
+  assert.equal(event.title, "Equipo A vs Equipo B");
+  assert.equal(event.startTime, null);
+  assert.equal(event.score, null);
+  assert.equal(event.providerId, "test-provider");
+});
+
+test("rechaza deportes no admitidos y URL no seguras", () => {
+  assert.throws(() => normalizeEvent({ sport: "unknown" }), /Deporte no admitido/);
+  const event = normalizeEvent({ sport: "tennis", sourceUrl: "javascript:alert(1)" });
+  assert.equal(event.sourceUrl, null);
+});
+
+test("registry informa cuando no hay proveedores", async () => {
+  const registry = new ProviderRegistry();
+  const result = await registry.getEvents();
+  assert.deepEqual(result.events, []);
+  assert.equal(result.providers.length, 0);
+  assert.ok(result.warnings.length > 0);
+});
+
+test("agenda ordena eventos y conserva el origen", async () => {
+  const registry = new ProviderRegistry();
+  registry.register({
+    id: "fixture-test",
+    capabilities: ["fixtures"],
+    async getEvents() {
+      return {
+        checkedAt: "2026-12-12T10:00:00.000Z",
+        attribution: { name: "Proveedor de prueba" },
+        events: [
+          { id: "later", sport: "basketball", title: "Partido tarde", startTime: "2026-12-13T20:00:00Z", status: "scheduled" },
+          { id: "earlier", sport: "football", title: "Partido temprano", startTime: "2026-12-13T12:00:00Z", status: "scheduled" }
+        ]
+      };
+    }
+  });
+
+  const service = new SportsService(new SportsRepository(registry));
+  const result = await service.getAgenda();
+
+  assert.deepEqual(result.events.map(event => event.id), ["earlier", "later"]);
+  assert.equal(result.events[0].providerId, "fixture-test");
+  assert.equal(result.isDemoData, false);
+  assert.equal(result.providers[0].status, "ok");
+});
+
+test("un proveedor fallido no oculta los demás", async () => {
+  const registry = new ProviderRegistry();
+  registry.register({ id: "down", async getEvents() { throw new Error("offline"); } });
+  registry.register({
+    id: "up",
+    async getEvents() {
+      return { events: [{ id: "ok", sport: "cycling", title: "Etapa", status: "scheduled" }] };
+    }
+  });
+
+  const result = await new SportsService(new SportsRepository(registry)).getAgenda();
+  assert.equal(result.events.length, 1);
+  assert.equal(result.providers.find(item => item.id === "down").status, "error");
+  assert.equal(result.providers.find(item => item.id === "up").status, "ok");
+});
