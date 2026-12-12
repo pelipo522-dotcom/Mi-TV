@@ -385,3 +385,59 @@ test("TheSportsDB no inventa clasificación ni calendario cuando no hay datos",a
   assert.equal(result.availability.fixtures,false);
  }finally{globalThis.fetch=originalFetch;clearProviderCache();}
 });
+
+test("TheSportsDB enlaza filas de clasificación con identificadores de equipo",async()=>{
+ clearProviderCache();
+ const originalFetch=globalThis.fetch;
+ globalThis.fetch=async url=>{
+  const value=String(url);
+  if(value.includes("lookupleague.php"))return{ok:true,json:async()=>({leagues:[{idLeague:"4328",strLeague:"LaLiga",strSport:"Soccer"}]})};
+  if(value.includes("search_all_seasons.php"))return{ok:true,json:async()=>({seasons:[{strSeason:"2026"}]})};
+  if(value.includes("lookuptable.php"))return{ok:true,json:async()=>({table:[{idTeam:"133604",strTeam:"Equipo A",intRank:"1"}]})};
+  if(value.includes("eventsseason.php"))return{ok:true,json:async()=>({events:[]})};
+  throw Error("Endpoint inesperado "+value);
+ };
+ try{
+  const result=await theSportsDbProvider.getCompetitionDetails({id:"4328"});
+  assert.equal(result.standings[0].teamId,"133604");
+ }finally{globalThis.fetch=originalFetch;clearProviderCache();}
+});
+
+test("TheSportsDB carga ficha de equipo y sus últimos y próximos encuentros",async()=>{
+ clearProviderCache();
+ const originalFetch=globalThis.fetch;
+ const urls=[];
+ globalThis.fetch=async url=>{
+  const value=String(url);urls.push(value);
+  if(value.includes("lookupteam.php"))return{ok:true,json:async()=>({teams:[{idTeam:"133604",strTeam:"Equipo A",strSport:"Soccer",strCountry:"Spain"}]})};
+  if(value.includes("eventsnext.php"))return{ok:true,json:async()=>({events:[{idEvent:"next1",strSport:"Soccer",strEvent:"Equipo A vs Equipo B",strHomeTeam:"Equipo A",strAwayTeam:"Equipo B",dateEvent:"2027-01-03"}]})};
+  if(value.includes("eventslast.php"))return{ok:true,json:async()=>({results:[{idEvent:"last1",strSport:"Soccer",strEvent:"Equipo C vs Equipo A",strHomeTeam:"Equipo C",strAwayTeam:"Equipo A",dateEvent:"2026-12-01",intHomeScore:"1",intAwayScore:"2"}]})};
+  throw Error("Endpoint inesperado "+value);
+ };
+ try{
+  const result=await theSportsDbProvider.getEntityDetails({type:"team",id:"133604"});
+  assert.equal(result.profile.name,"Equipo A");
+  assert.equal(result.upcomingEvents[0].id,"next1");
+  assert.equal(result.recentEvents[0].id,"last1");
+  assert.equal(result.scheduleAvailability.upcoming,true);
+  assert.ok(urls.some(url=>url.includes("eventsnext.php?id=133604")));
+  assert.ok(urls.some(url=>url.includes("eventslast.php?id=133604")));
+ }finally{globalThis.fetch=originalFetch;clearProviderCache();}
+});
+
+test("TheSportsDB conserva ficha de equipo si sus calendarios no están disponibles",async()=>{
+ clearProviderCache();
+ const originalFetch=globalThis.fetch;
+ globalThis.fetch=async url=>{
+  const value=String(url);
+  if(value.includes("lookupteam.php"))return{ok:true,json:async()=>({teams:[{idTeam:"133604",strTeam:"Equipo A"}]})};
+  throw Error("Schedule unavailable");
+ };
+ try{
+  const result=await theSportsDbProvider.getEntityDetails({type:"team",id:"133604"});
+  assert.equal(result.profile.name,"Equipo A");
+  assert.deepEqual(result.upcomingEvents,[]);
+  assert.deepEqual(result.recentEvents,[]);
+  assert.equal(result.scheduleAvailability.upcoming,false);
+ }finally{globalThis.fetch=originalFetch;clearProviderCache();}
+});
