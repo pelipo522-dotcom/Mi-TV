@@ -79,6 +79,8 @@ export function normalizeEvent(raw, providerId = "unknown") {
     status,
     score: normalizeScore(raw.score),
     statistics: normalizeStatistics(raw.statistics),
+    lineups: normalizeLineups(raw.lineups),
+    incidents: normalizeIncidents(raw.incidents),
     venue: text(raw.venue) || null,
     round: text(raw.round) || null,
     sourceUrl: safeHttpUrl(raw.sourceUrl),
@@ -105,7 +107,43 @@ const STAT_LABELS = Object.freeze({
   passAccuracy: ["Precisión de pase", "%"]
 });
 
-function normalizeStatistics(value) {
+
+function normalizeLineups(value) {
+  if (!value || typeof value !== "object") return null;
+  const normalizeSide = side => {
+    if (!Array.isArray(side)) return [];
+    return side.map(item => {
+      if (typeof item === "string") return { name: text(item), number: null, position: null, starter: null };
+      if (!item || typeof item !== "object" || !text(item.name)) return null;
+      return {
+        name: text(item.name),
+        number: finiteNumber(item.number),
+        position: text(item.position) || null,
+        starter: typeof item.starter === "boolean" ? item.starter : null
+      };
+    }).filter(Boolean).slice(0, 30);
+  };
+  const home = normalizeSide(value.home);
+  const away = normalizeSide(value.away);
+  return home.length || away.length ? { home, away } : null;
+}
+
+function normalizeIncidents(value) {
+  if (!Array.isArray(value)) return [];
+  const allowed = new Set(["goal", "yellow-card", "red-card", "substitution", "period", "var", "other"]);
+  return value.map(item => {
+    if (!item || typeof item !== "object" || !allowed.has(item.type)) return null;
+    const minute = finiteNumber(item.minute);
+    return {
+      type: item.type,
+      minute: minute !== null && minute >= 0 && minute <= 200 ? minute : null,
+      team: text(item.team) || null,
+      player: text(item.player) || null,
+      detail: text(item.detail) || null
+    };
+  }).filter(Boolean).slice(0, 100);
+}
+\nfunction normalizeStatistics(value) {
   if (!value || typeof value !== "object") return [];
   const entries = Array.isArray(value)
     ? value.map(item => [item?.key, item])
