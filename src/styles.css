@@ -533,3 +533,17 @@ h1 { font-size:clamp(29px,7vw,39px); line-height:1.08; letter-spacing:-1.6px; ma
 .team-fixture span,.team-fixture small{color:var(--muted);font-size:10px}
 .team-fixture strong{font-size:11px;overflow-wrap:anywhere}
 @media(max-width:480px){.team-fixture{grid-template-columns:1fr auto}.team-fixture span{grid-column:1/-1}.team-fixture strong{font-size:10px}}
+
+
+/* Recent team performance summary */
+.team-performance{display:grid;gap:12px;margin:16px 0;padding:14px;border:1px solid var(--line);border-radius:14px;background:rgba(255,255,255,.035)}
+.team-performance-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.team-performance-head h3{margin:2px 0 0;font-size:15px}
+.team-performance-sample{color:var(--muted);font-size:10px;text-align:right}
+.team-performance-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.team-performance-grid>div{display:grid;gap:3px;padding:10px 8px;border-radius:10px;background:rgba(255,255,255,.045);text-align:center}
+.team-performance-grid strong{font-size:20px;font-variant-numeric:tabular-nums}
+.team-performance-grid small{color:var(--muted);font-size:10px}
+.team-form-row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding-top:8px;border-top:1px solid var(--line);font-size:11px}
+.team-form-row span{color:var(--muted)}
+.team-form-row strong{letter-spacing:.04em}
