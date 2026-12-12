@@ -1,0 +1,5 @@
+function map(item,type){const name=item.strTeam||item.strPlayer||item.strLeague||item.strCountry;if(!name)return null;return{id:String(item.idTeam||item.idPlayer||item.idLeague||name),type,name,sport:item.strSport||null,country:item.strCountry||null,description:item.strDescriptionEN||item.strPosition||null,provider:"TheSportsDB"};}
+export class SportsSearchService{
+ constructor(provider){if(!provider?.searchEntities)throw new TypeError("Proveedor de búsqueda no válido.");this.provider=provider;}
+ async search({type,query,sport="all",signal}={}){const q=String(query||"").trim();if(q.length<2)throw new TypeError("Escribe al menos dos caracteres para buscar.");const r=await this.provider.searchEntities({type,query:q,sport,signal});return{query:q,type,results:(r.items||[]).map(x=>map(x,type)).filter(Boolean),checkedAt:r.checkedAt,provider:r.provider,limitation:r.limitation||null};}
+}
