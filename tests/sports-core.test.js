@@ -322,3 +322,16 @@ test("no inventa alineaciones ni cronología si no hay datos",()=>{
  assert.equal(event.lineups,null);
  assert.deepEqual(event.incidents,[]);
 });
+
+
+test("SportsSearchService obtiene fichas de equipo y deportista sin alterar la fuente",async()=>{
+ const calls=[];
+ const service=new SportsSearchService({searchEntities:async()=>({items:[]}),getEntityDetails:async args=>{calls.push(args);return{profile:{id:args.id,type:args.type,name:"Perfil de prueba"},provider:"TheSportsDB"};}});
+ const result=await service.details({type:"team",id:"133604"});
+ assert.equal(result.profile.name,"Perfil de prueba");
+ assert.deepEqual(calls,[{type:"team",id:"133604",signal:undefined}]);
+});
+test("SportsSearchService rechaza perfiles de tipos no admitidos",async()=>{
+ const service=new SportsSearchService({searchEntities:async()=>({items:[]})});
+ await assert.rejects(()=>service.details({type:"league",id:"1"}),/Solo hay perfiles/);
+});
