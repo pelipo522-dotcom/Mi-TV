@@ -529,3 +529,24 @@ test("SportsSearchService delega comparaciones en el proveedor",async()=>{
  const result=await service.compare({teamA:{id:"1",name:"A"},teamB:{id:"2",name:"B"}});
  assert.equal(result.summary.played,1);
 });
+
+test("TheSportsDB calcula métricas de temporada desde la clasificación sin inventar datos",async()=>{
+ clearProviderCache();const originalFetch=globalThis.fetch;
+ globalThis.fetch=async url=>{
+  const value=String(url);
+  if(value.includes("lookupleague.php"))return{ok:true,json:async()=>({leagues:[{idLeague:"4328",strLeague:"Liga",strSport:"Soccer"}]})};
+  if(value.includes("search_all_seasons.php"))return{ok:true,json:async()=>({seasons:[{strSeason:"2026"}]})};
+  if(value.includes("lookuptable.php"))return{ok:true,json:async()=>({table:[
+   {idTeam:"1",strTeam:"Equipo A",intPlayed:"10",intWin:"6",intDraw:"2",intLoss:"2",intGoalsFor:"18",intGoalsAgainst:"9",intGoalDifference:"9",intPoints:"20"},
+   {idTeam:"2",strTeam:"Equipo B",intPlayed:"0",intWin:"0",intDraw:"0",intLoss:"0",intGoalsFor:"0",intGoalsAgainst:"0",intGoalDifference:"0",intPoints:"0"}
+  ]})};
+  if(value.includes("eventsseason.php"))return{ok:true,json:async()=>({events:[]})};
+  throw Error("Endpoint inesperado "+value);
+ };
+ try{
+  const result=await theSportsDbProvider.getCompetitionDetails({id:"4328"});
+  assert.deepEqual(result.standings[0].seasonMetrics,{pointsPerGame:2,winRate:60,drawRate:20,lossRate:20,goalsForPerGame:1.8,goalsAgainstPerGame:0.9,goalDifferencePerGame:0.9,points:20,played:10});
+  assert.equal(result.standings[1].seasonMetrics.pointsPerGame,null);
+  assert.equal(result.standings[1].seasonMetrics.winRate,null);
+ }finally{globalThis.fetch=originalFetch;clearProviderCache();}
+});
