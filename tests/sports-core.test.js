@@ -263,6 +263,13 @@ test("el directorio de radio contiene emisoras oficiales nacionales, andaluzas y
  assert.ok(searchRadioSources("Andalucía").some(source=>source.id==="canal-sur-radio"));
  assert.ok(searchRadioSources("Marbella").some(source=>source.id==="onda-cero-marbella"));
  assert.ok(searchRadioSources("Tablero Deportivo").some(source=>source.id==="rne-audio"));
+ assert.ok(searchRadioSources("Radio MARCA").some(source=>source.id==="radio-marca"));
+ assert.ok(searchRadioSources("Tiempo de Juego").some(source=>source.id==="cope-tiempo-juego"));
+ assert.ok(searchRadioSources("RAC1").some(source=>source.id==="rac1"));
+ assert.ok(searchRadioSources("Catalunya Ràdio").some(source=>source.id==="catalunya-radio"));
+ assert.ok(searchRadioSources("Galicia").some(source=>source.id==="radio-galega"));
+ assert.ok(searchRadioSources("País Vasco").some(source=>source.id==="radio-euskadi"));
+ assert.ok(searchRadioSources("Aragón").some(source=>source.id==="aragon-radio"));
  for(const source of radioSources){
   assert.match(source.url,/^https:\/\//);
   assert.ok(source.name&&source.provider&&source.scope&&source.description&&source.limitation);
