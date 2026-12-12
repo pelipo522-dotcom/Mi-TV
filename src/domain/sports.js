@@ -143,7 +143,8 @@ function normalizeIncidents(value) {
     };
   }).filter(Boolean).slice(0, 100);
 }
-\nfunction normalizeStatistics(value) {
+
+function normalizeStatistics(value) {
   if (!value || typeof value !== "object") return [];
   const entries = Array.isArray(value)
     ? value.map(item => [item?.key, item])
