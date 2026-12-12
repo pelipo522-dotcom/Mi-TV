@@ -465,3 +465,13 @@ h1 { font-size:clamp(29px,7vw,39px); line-height:1.08; letter-spacing:-1.6px; ma
 .player-match-statistics-empty p{margin:0 0 5px;color:var(--text,#e8edf5);font-size:11px;line-height:1.45}
 .player-match-statistics-empty small{color:var(--muted,#9aa9bb);font-size:10px}
 @media(max-width:360px){.player-stat-head,.player-stat-row{grid-template-columns:minmax(0,1fr) minmax(76px,1.1fr) minmax(0,1fr);gap:5px}.player-stat-row strong{font-size:11px}}
+
+/* Match timeline and lineup panels */
+.player-match-timeline,.player-match-lineups{margin-top:12px;padding:12px;border:1px solid rgba(255,255,255,.09);border-radius:12px;background:rgba(255,255,255,.025)}
+.player-match-timeline h3,.player-match-lineups h3{margin:0 0 9px;font-size:12px;font-weight:800}
+.player-match-timeline p{display:flex;gap:8px;align-items:baseline;margin:7px 0;color:var(--text,#e8edf5);font-size:11px;line-height:1.4}
+.player-match-timeline p b{min-width:28px;color:var(--accent,#8de0b2);font-variant-numeric:tabular-nums}
+.player-lineup-columns{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.player-match-lineups ul{margin:7px 0 0;padding-left:17px;color:var(--text,#e8edf5);font-size:11px;line-height:1.7}
+.player-match-lineups li small{color:var(--muted,#9aa9bb)}
+@media(max-width:360px){.player-lineup-columns{gap:7px}.player-match-lineups ul{font-size:10px}}
