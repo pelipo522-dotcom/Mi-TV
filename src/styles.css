@@ -587,3 +587,17 @@ h1 { font-size:clamp(29px,7vw,39px); line-height:1.08; letter-spacing:-1.6px; ma
 .competition-rate-track{height:7px;margin-top:5px;border-radius:10px;background:rgba(255,255,255,.08);overflow:hidden}
 .competition-rate-track span{display:block;height:100%;border-radius:inherit;background:var(--accent)}
 @media(max-width:420px){.competition-analytics{padding:11px}.competition-analytics-head{align-items:stretch;flex-direction:column}.competition-analytics-head label{min-width:100%}.competition-analytics-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* Verified cumulative season evolution */
+.competition-evolution{display:grid;gap:12px;margin:16px 0;padding:14px;border:1px solid var(--line);border-radius:14px;background:rgba(255,255,255,.025)}
+.competition-evolution-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.competition-evolution-head h3{margin:2px 0 0;font-size:15px}
+.evolution-trend{font-size:12px;color:var(--accent);text-align:right}
+.evolution-list{display:grid;gap:10px}
+.evolution-row{display:grid;grid-template-columns:76px minmax(30px,1fr) 42px 38px;align-items:center;gap:8px;font-size:11px}
+.evolution-row>span,.evolution-row small{color:var(--muted)}
+.evolution-row strong{text-align:right;font-variant-numeric:tabular-nums}
+.evolution-row small{text-align:right}
+.evolution-track{height:8px;border-radius:20px;background:rgba(255,255,255,.08);overflow:hidden}
+.evolution-track i{display:block;height:100%;border-radius:inherit;background:var(--accent)}
+@media(max-width:420px){.competition-evolution{padding:11px}.evolution-row{grid-template-columns:65px minmax(24px,1fr) 38px 32px;gap:6px;font-size:10px}}
