@@ -23,8 +23,8 @@ npm run preview
 
 ## Current status
 
-Current development includes the responsive five-section PWA shell, sports agenda adapters, team/player/competition search, local favorites, browser-based alerts while the app is active, and an initial curated directory of official streaming destinations. The player, Spanish radio integration, AI assistant, and VPN are not implemented. Live provider responses and cross-origin behavior still require browser/device verification.
+Current development includes the responsive five-section PWA shell, sports agenda adapters, team/player/competition search, local favorites, browser-based alerts while the app is active, and a curated Ver directory with official video portals plus official Spanish sports-radio destinations at national, autonomous and local levels. The radio tab links to the broadcasters' own listening pages; it does not yet mix radio audio with video playback. The integrated player, synchronized audio modes, AI assistant, and VPN are not implemented. Live provider responses and cross-origin behavior still require browser/device verification.
 
 ## Architecture direction
 
-Keep sports data, stream discovery, playback, radio, AI, and security behind independent adapters. Each integration must expose provenance, last-checked time where measured, availability, and limitations. The initial Ver directory links to official portals only; a portal being official does not confirm that a specific event is live or available. Do not bypass DRM, paywalls, geoblocks, private groups, or other access controls.
+Keep sports data, stream discovery, playback, radio, AI, and security behind independent adapters. Each integration must expose provenance, last-checked time where measured, availability, and limitations. The Ver directory links only to identified official video portals and broadcaster pages. Official status does not confirm that a specific event is live or available, and radio links do not confirm a specific match commentary. Do not bypass DRM, paywalls, geoblocks, private groups, or other access controls.
