@@ -23,8 +23,8 @@ npm run preview
 
 ## Current status
 
-Initial project shell only: responsive home screen, five-section bottom navigation, PWA manifest, app icon, and basic offline shell. Sports data, stream discovery, player, Spanish radio, AI, notifications, and VPN are not implemented yet.
+Current development includes the responsive five-section PWA shell, sports agenda adapters, team/player/competition search, local favorites, browser-based alerts while the app is active, and an initial curated directory of official streaming destinations. The player, Spanish radio integration, AI assistant, and VPN are not implemented. Live provider responses and cross-origin behavior still require browser/device verification.
 
 ## Architecture direction
 
-Keep sports data, stream discovery, playback, radio, AI, and security behind independent adapters. Each integration must expose provenance, last-checked time, availability, and limitations. Do not bypass DRM, paywalls, geoblocks, private groups, or other access controls.
+Keep sports data, stream discovery, playback, radio, AI, and security behind independent adapters. Each integration must expose provenance, last-checked time where measured, availability, and limitations. The initial Ver directory links to official portals only; a portal being official does not confirm that a specific event is live or available. Do not bypass DRM, paywalls, geoblocks, private groups, or other access controls.
