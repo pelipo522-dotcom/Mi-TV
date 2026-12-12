@@ -302,6 +302,7 @@ function playbackView() {
       <button class="primary-button" type="submit">Cargar fuentes</button>
     </form>
     ${state.playbackError ? `<p class="player-error" role="alert">${escapeHtml(state.playbackError)}</p>` : ""}
+    <p id="player-status" class="player-status" role="status" aria-live="polite">Listo para cargar una fuente multimedia.</p>
     <section class="player-stage">
       ${showVideo ? (state.videoUrl ? `<div class="player-media-block"><div class="player-media-label">VÍDEO ${videoMuted?"· SILENCIADO":""}</div><video id="mi-tv-video" controls playsinline preload="none" ${videoMuted?"muted":""} src="${escapeHtml(state.videoUrl)}"></video></div>` : `<div class="player-placeholder"><span>▶</span><strong>Vídeo pendiente</strong><small>Añade una dirección directa autorizada para reproducirlo.</small></div>`) : ""}
       ${showRadio ? (state.radioUrl ? `<div class="player-media-block"><div class="player-media-label">RADIO DEPORTIVA</div><audio id="mi-tv-audio" controls preload="none" src="${escapeHtml(state.radioUrl)}"></audio></div>` : `<div class="player-placeholder radio-placeholder"><span>♫</span><strong>Radio pendiente</strong><small>Añade una dirección directa autorizada de audio.</small></div>`) : ""}
@@ -418,6 +419,22 @@ function render() {
   app.querySelectorAll("[data-watch-tab]").forEach(button=>button.addEventListener("click",()=>{state.watchTab=button.dataset.watchTab;state.watchQuery="";render();}));
   app.querySelector("#watch-search-form")?.addEventListener("submit",event=>{event.preventDefault();state.watchQuery=app.querySelector("#watch-query")?.value||"";state.watchSport=app.querySelector("#watch-sport")?.value||state.watchSport;render();});
   app.querySelectorAll("[data-playback-mode]").forEach(button=>button.addEventListener("click",()=>{state.playbackMode=button.dataset.playbackMode;state.playbackError="";render();}));
+  const mediaStatus=app.querySelector("#player-status");
+  const attachMediaStatus=media=>{
+    if(!media||!mediaStatus)return;
+    media.addEventListener("loadstart",()=>{mediaStatus.textContent="Conectando con la fuente…";});
+    media.addEventListener("waiting",()=>{mediaStatus.textContent="Cargando búfer…";});
+    media.addEventListener("playing",()=>{mediaStatus.textContent="Reproduciendo.";});
+    media.addEventListener("pause",()=>{if(!media.ended)mediaStatus.textContent="Reproducción pausada.";});
+    media.addEventListener("ended",()=>{mediaStatus.textContent="La emisión ha terminado.";});
+    media.addEventListener("error",()=>{
+      const code=media.error?.code;
+      const messages={2:"Error de red al recibir la emisión.",3:"El formato o la codificación no son compatibles.",4:"La fuente no se puede reproducir. Puede requerir acceso desde la web oficial o no admitir reproducción directa."};
+      mediaStatus.textContent=messages[code]||"No se pudo reproducir la fuente. Comprueba el enlace o utiliza el portal oficial.";
+    });
+  };
+  attachMediaStatus(app.querySelector("#mi-tv-video"));
+  attachMediaStatus(app.querySelector("#mi-tv-audio"));
   app.querySelector("#playback-source-form")?.addEventListener("submit",event=>{
     event.preventDefault();
     const video=app.querySelector("#player-video-url")?.value.trim()||"";
