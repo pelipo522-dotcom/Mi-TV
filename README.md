@@ -28,3 +28,6 @@ Current development includes the responsive five-section PWA shell, sports agend
 ## Architecture direction
 
 Keep sports data, stream discovery, playback, radio, AI, and security behind independent adapters. Each integration must expose provenance, last-checked time where measured, availability, and limitations. The Ver directory links only to identified official video portals and broadcaster pages. Official status does not confirm that a specific event is live or available, and radio links do not confirm a specific match commentary. Do not bypass DRM, paywalls, geoblocks, private groups, or other access controls.
+
+
+Player update: the dual video/radio mode now supports a configurable manual radio delay (0–30 seconds), combined start/pause controls, and playback status/error messages. This is a manual adjustment, not automatic synchronization. Official radio pages are not treated as direct stream URLs.
