@@ -1119,7 +1119,7 @@ refreshSports();
 
 if(state.alertsEnabled && "Notification" in window && Notification.permission==="granted"){alertPoller=setInterval(()=>{if(document.visibilityState==="visible")refreshSports();},60000);}
 if ("serviceWorker" in navigator && import.meta.env.PROD) {
-  window.addEventListener("load", () => navigator.serviceWorker.register("/sw.js").catch(error => {
+  window.addEventListener("load", () => navigator.serviceWorker.register(new URL("./sw.js", document.baseURI)).catch(error => {
     console.warn("No se pudo registrar el modo offline:", error);
   }));
 }
