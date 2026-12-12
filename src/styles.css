@@ -491,3 +491,34 @@ h1 { font-size:clamp(29px,7vw,39px); line-height:1.08; letter-spacing:-1.6px; ma
 .profile-description p{font-size:12px;line-height:1.55;white-space:pre-line;max-height:240px;overflow:auto}
 .profile-open-button{display:block;margin-top:8px;padding:7px 10px;border:1px solid var(--border,rgba(255,255,255,.14));border-radius:9px;background:transparent;color:var(--accent,#8de0b2);font-weight:700;font-size:11px}
 @media(max-width:360px){.profile-panel{padding:12px}.profile-fields{gap:7px}.profile-fields>div{padding:8px}}
+
+
+/* Competition centre */
+.competition-panel{margin:16px 0;padding:16px;border:1px solid var(--line);border-radius:16px;background:var(--panel);display:grid;gap:15px;min-width:0}
+.competition-head{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.competition-head>div{flex:1;min-width:140px}
+.competition-head h2{margin:3px 0;font-size:19px}
+.competition-head p:last-child{margin:4px 0 0;color:var(--muted);font-size:11px}
+.competition-logo{width:58px;height:58px;object-fit:contain;border-radius:10px;background:rgba(255,255,255,.05)}
+.competition-season-row{display:flex;align-items:end;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:11px;border:1px solid var(--line);border-radius:11px}
+.competition-season-row label{display:grid;gap:6px;color:var(--muted);font-size:11px;font-weight:700}
+.competition-season-row select{min-width:150px;min-height:40px;padding:8px 10px;border:1px solid var(--line);border-radius:9px;background:var(--surface,#101827);color:var(--text);font:inherit}
+.competition-season-row>span{color:var(--muted);font-size:10px}
+.competition-section{display:grid;gap:9px;min-width:0}
+.competition-section h3{margin:0;font-size:14px}
+.competition-table-wrap{width:100%;overflow-x:auto;border:1px solid var(--line);border-radius:10px}
+.competition-table{width:100%;min-width:610px;border-collapse:collapse;font-size:10px;font-variant-numeric:tabular-nums}
+.competition-table th,.competition-table td{padding:9px 7px;text-align:center;border-bottom:1px solid var(--line);white-space:nowrap}
+.competition-table th{color:var(--muted);font-weight:800;background:rgba(255,255,255,.035)}
+.competition-table td:nth-child(2),.competition-table th:nth-child(2){text-align:left;min-width:120px}
+.competition-table tbody tr:last-child td{border-bottom:0}
+.competition-table tbody tr:first-child td:first-child{color:var(--accent);font-weight:900}
+.competition-empty{margin:0;padding:12px;border:1px dashed var(--line);border-radius:10px;color:var(--muted);font-size:11px;line-height:1.5}
+.competition-fixtures{display:grid;gap:7px}
+.competition-fixture{display:grid;grid-template-columns:104px minmax(0,1fr) auto;align-items:center;gap:9px;padding:10px;border:1px solid var(--line);border-radius:10px;background:rgba(255,255,255,.025)}
+.competition-fixture span,.competition-fixture small{color:var(--muted);font-size:10px}
+.competition-fixture strong{font-size:11px;overflow-wrap:anywhere}
+.competition-description{padding-top:10px;border-top:1px solid var(--line);font-size:11px}
+.competition-description summary{font-weight:800;cursor:pointer}
+.competition-description p{color:var(--muted);line-height:1.55;white-space:pre-line}
+@media(max-width:480px){.competition-panel{padding:12px}.competition-fixture{grid-template-columns:1fr auto}.competition-fixture span{grid-column:1/-1}.competition-fixture strong{font-size:10px}.competition-fixture small{font-size:9px}}
