@@ -282,7 +282,11 @@ export const theSportsDbProvider = {
       points:Number(row.intPoints??row.points)||0,
       badge:row.strBadge||null,
       teamId:row.idTeam?String(row.idTeam):null
-    })).filter(row=>row.team);
+    })).filter(row=>row.team).map(row=>{
+      const played=Math.max(0,row.played);
+      const rate=value=>played?Math.round((value/played)*1000)/10:null;
+      return {...row,seasonMetrics:{pointsPerGame:played?Math.round((row.points/played)*100)/100:null,winRate:rate(row.won),drawRate:rate(row.drawn),lossRate:rate(row.lost),goalsForPerGame:played?Math.round((row.goalsFor/played)*100)/100:null,goalsAgainstPerGame:played?Math.round((row.goalsAgainst/played)*100)/100:null,goalDifferencePerGame:played?Math.round((row.goalDifference/played)*100)/100:null,points:row.points,played}};
+    });
     const rawEvents=scheduleResult.status==="fulfilled"&&Array.isArray(scheduleResult.value?.events)?scheduleResult.value.events:[];
     const events=rawEvents.map(mapEvent).filter(Boolean).sort((a,b)=>(a.startTime||"").localeCompare(b.startTime||""));
     return {
