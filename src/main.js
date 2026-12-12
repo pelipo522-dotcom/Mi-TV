@@ -10,6 +10,7 @@ const navigation = [
 ];
 const sportsServices = createSportsServices();
 const today = localDate(new Date());
+let agendaRequestId = 0;
 const state = {
   active: "home",
   loadingSports: false,
@@ -260,21 +261,26 @@ function render() {
   });
 }
 async function refreshSports() {
-  if (state.loadingSports) return;
+  const requestId = ++agendaRequestId;
   state.loadingSports = true;
   state.sportsError = null;
   render();
   try {
-    state.sportsResult = await sportsServices.sports.getAgenda({
+    const result = await sportsServices.sports.getAgenda({
       from: state.selectedDate,
       sport: state.selectedSport
     });
+    if (requestId !== agendaRequestId) return;
+    state.sportsResult = result;
   } catch (error) {
+    if (requestId !== agendaRequestId) return;
     state.sportsError = "No se han podido consultar las fuentes. Comprueba la conexión e inténtalo de nuevo.";
     console.warn("Sports providers unavailable:", error);
   } finally {
-    state.loadingSports = false;
-    render();
+    if (requestId === agendaRequestId) {
+      state.loadingSports = false;
+      render();
+    }
   }
 }
 render();
