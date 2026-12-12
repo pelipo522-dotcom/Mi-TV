@@ -31,7 +31,8 @@ ProviderRegistry
 - Stable provider and event identifiers
 - Sport, competition and country
 - Title and optional home/away teams
-- Start time in ISO 8601 (or null if unknown)
+- Event date in YYYY-MM-DD when the provider supplies a date, even if the exact time is unknown
+- Start time in ISO 8601 (or null if unknown); the interface must not invent a default kickoff time
 - Status: scheduled, live, finished, postponed, cancelled or unknown
 - Optional score, venue, round and source URL
 - Optional upstream update timestamp
