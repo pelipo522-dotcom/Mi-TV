@@ -76,6 +76,7 @@ function mapEvent(event) {
     startTime,
     status: eventStatus(event, startTime),
     score,
+    statistics: event.statistics || null,
     venue: event.strVenue || null,
     round: event.intRound || null,
     sourceUrl: event.strVideo || null,
