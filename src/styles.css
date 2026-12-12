@@ -522,3 +522,14 @@ h1 { font-size:clamp(29px,7vw,39px); line-height:1.08; letter-spacing:-1.6px; ma
 .competition-description summary{font-weight:800;cursor:pointer}
 .competition-description p{color:var(--muted);line-height:1.55;white-space:pre-line}
 @media(max-width:480px){.competition-panel{padding:12px}.competition-fixture{grid-template-columns:1fr auto}.competition-fixture span{grid-column:1/-1}.competition-fixture strong{font-size:10px}.competition-fixture small{font-size:9px}}
+
+
+/* Team navigation from competition tables and team form */
+.competition-team-link{border:0;background:transparent;color:var(--accent);font:inherit;font-weight:800;text-align:left;text-decoration:underline;text-decoration-color:transparent;text-underline-offset:3px;padding:2px 0;cursor:pointer}
+.competition-team-link:hover,.competition-team-link:focus-visible{text-decoration-color:currentColor}
+.team-schedule{display:grid;gap:14px;margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}
+.team-fixture-list{display:grid;gap:7px}
+.team-fixture{display:grid;grid-template-columns:104px minmax(0,1fr) auto;align-items:center;gap:9px;padding:10px;border:1px solid var(--line);border-radius:10px;background:rgba(255,255,255,.025)}
+.team-fixture span,.team-fixture small{color:var(--muted);font-size:10px}
+.team-fixture strong{font-size:11px;overflow-wrap:anywhere}
+@media(max-width:480px){.team-fixture{grid-template-columns:1fr auto}.team-fixture span{grid-column:1/-1}.team-fixture strong{font-size:10px}}
