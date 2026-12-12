@@ -504,13 +504,51 @@ function render() {
   const playerDock=app.querySelector("#player-bottom-dock");
   const dockToggle=app.querySelector("#player-dock-toggle");
   const dockPanel=app.querySelector("#player-dock-expanded");
+  let dockHideTimer=null;
+  const clearDockHideTimer=()=>{
+    if(dockHideTimer){clearTimeout(dockHideTimer);dockHideTimer=null;}
+  };
+  const revealPlayerDock=()=>{
+    if(!playerDock)return;
+    clearDockHideTimer();
+    playerDock.classList.remove("is-auto-hidden");
+    playerDock.setAttribute("aria-hidden","false");
+    playerDock.removeAttribute("inert");
+  };
+  const schedulePlayerDockHide=()=>{
+    clearDockHideTimer();
+    if(!playerDock||!dockToggle||!dockPanel)return;
+    const video=app.querySelector("#mi-tv-video");
+    if(!video||video.paused||video.ended||dockToggle.getAttribute("aria-expanded")==="true")return;
+    if(playerDock.contains(document.activeElement))return;
+    dockHideTimer=setTimeout(()=>{
+      if(video.paused||video.ended||dockToggle.getAttribute("aria-expanded")==="true"||playerDock.contains(document.activeElement))return;
+      playerDock.classList.add("is-auto-hidden");
+      playerDock.setAttribute("aria-hidden","true");
+      playerDock.setAttribute("inert","");
+    },3500);
+  };
   const setDockOpen=open=>{
     if(!playerDock||!dockToggle||!dockPanel)return;
     playerDock.classList.toggle("is-open",open);
     dockPanel.hidden=!open;
     dockToggle.setAttribute("aria-expanded",String(open));
+    if(open)revealPlayerDock();
+    else schedulePlayerDockHide();
   };
   dockToggle?.addEventListener("click",()=>setDockOpen(dockToggle.getAttribute("aria-expanded")!=="true"));
+  const playerStage=app.querySelector(".player-stage");
+  playerStage?.addEventListener("pointerdown",()=>{
+    const video=app.querySelector("#mi-tv-video");
+    if(!video||video.paused||video.ended)return;
+    revealPlayerDock();
+    schedulePlayerDockHide();
+  });
+  const playerVideo=app.querySelector("#mi-tv-video");
+  playerVideo?.addEventListener("playing",schedulePlayerDockHide);
+  playerVideo?.addEventListener("pause",revealPlayerDock);
+  playerVideo?.addEventListener("ended",revealPlayerDock);
+  playerVideo?.addEventListener("error",revealPlayerDock);
   app.querySelector("[data-player-dock-close]")?.addEventListener("click",()=>setDockOpen(false));
   app.querySelector("[data-player-dock-directory]")?.addEventListener("click",()=>{
     state.watchTab="radio";state.watchQuery="";render();
