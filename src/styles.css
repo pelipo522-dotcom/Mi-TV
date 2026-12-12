@@ -215,3 +215,32 @@ h1 { font-size:clamp(29px,7vw,39px); line-height:1.08; letter-spacing:-1.6px; ma
 .official-radio-frame-wrap{min-width:0;padding:12px;border:1px solid var(--line);border-radius:14px;background:#05080e}
 .official-radio-frame{display:block;width:100%;height:min(68vh,720px);min-height:420px;border:0;border-radius:9px;background:#fff}
 @media(max-width:480px){.official-radio-frame{height:68vh;min-height:360px}}
+
+
+/* iPhone-first playback hierarchy */
+.app-shell:has(.player-stage) .main-content{padding-top:16px}
+.app-shell:has(.player-stage) .watch-mode-tabs{margin-top:8px}
+.player-stage{margin-top:12px;gap:10px}
+.player-media-block{padding:9px;border-radius:16px;box-shadow:0 12px 30px rgba(0,0,0,.2)}
+.player-media-block video{width:100%;max-height:52vh;aspect-ratio:16/9;object-fit:contain;touch-action:manipulation}
+.player-media-block audio{width:100%;min-height:48px}
+.player-media-label{display:flex;align-items:center;justify-content:space-between;min-height:22px}
+.player-mode-panel,.player-source-form{margin-top:12px}
+.player-mode-grid button{min-height:64px;touch-action:manipulation}
+.player-status{position:relative;margin-top:10px}
+.player-sync-actions{padding:12px;border:1px solid var(--line);border-radius:14px;background:var(--panel)}
+.player-sync-actions button,.player-source-form button,.radio-portal-toggle{min-height:44px}
+@media(max-width:480px){
+  .app-shell:has(.player-stage) .main-content{padding-left:12px;padding-right:12px;padding-bottom:calc(92px + env(safe-area-inset-bottom))}
+  .app-shell:has(.player-stage) .welcome-row h1{font-size:27px}
+  .player-media-block video{max-height:42vh}
+  .player-mode-panel,.player-source-form{padding:13px}
+  .player-mode-grid{gap:7px}
+  .player-mode-grid button{min-height:62px;padding:10px}
+  .bottom-nav{padding-top:8px;padding-bottom:calc(8px + env(safe-area-inset-bottom))}
+}
+@media(orientation:landscape) and (max-height:500px){
+  .app-shell:has(.player-stage) .topbar{height:48px}
+  .app-shell:has(.player-stage) .main-content{padding-top:8px}
+  .player-media-block video{max-height:68vh}
+}
