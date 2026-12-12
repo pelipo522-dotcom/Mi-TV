@@ -319,3 +319,6 @@ h1 { font-size:clamp(29px,7vw,39px); line-height:1.08; letter-spacing:-1.6px; ma
 .player-status[data-state="playing"]{border-color:#367c59;color:#8fe0b0}
 .player-status[data-state="paused"],.player-status[data-state="ended"]{color:var(--muted)}
 .player-status[data-state="error"]{border-color:#9b4545;color:#ffaaaa;background:#24171b}
+
+.player-retry-actions{display:flex;flex-wrap:wrap;gap:8px;margin:9px 2px 0}
+.player-retry-actions button{min-height:40px;flex:1 1 140px;justify-content:center}
