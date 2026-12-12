@@ -351,6 +351,10 @@ function playerMatchOverlayMarkup(event){
   const score=event.score&&(event.score.home!==null&&event.score.home!==undefined||event.score.away!==null&&event.score.away!==undefined)
     ? '<div class="player-match-score">'+escapeHtml(event.score.home??"–")+' <span>–</span> '+escapeHtml(event.score.away??"–")+'</div>'
     : '<div class="player-match-score player-match-score-pending">Marcador no disponible</div>';
+  const statistics=Array.isArray(event.statistics)?event.statistics:[];
+  const statisticsMarkup=statistics.length
+    ? '<section class="player-match-statistics" aria-label="Estadísticas del encuentro"><h3>Estadísticas</h3><div class="player-stat-head"><span>'+escapeHtml(event.home?.shortName||event.home?.name||"Local")+'</span><span>Dato</span><span>'+escapeHtml(event.away?.shortName||event.away?.name||"Visitante")+'</span></div>'+statistics.map(item=>'<div class="player-stat-row"><strong>'+escapeHtml(item.home??"–")+(item.unit||"")+'</strong><span>'+escapeHtml(item.label||"Estadística")+'</span><strong>'+escapeHtml(item.away??"–")+(item.unit||"")+'</strong></div>').join("")+'</section>'
+    : '<section class="player-match-statistics player-match-statistics-empty"><h3>Estadísticas</h3><p>Esta fuente todavía no facilita estadísticas detalladas para este encuentro.</p><small>No se muestran estimaciones ni datos inventados.</small></section>';
   return '<div class="player-match-card '+(live?"is-live":"")+'">'+
     '<div class="player-match-top"><span class="player-match-state">'+(live?'<i></i> EN DIRECTO':escapeHtml(statusLabel(event.status)).toUpperCase())+'</span><span class="player-match-sport">'+escapeHtml(sportLabel(event.sport))+'</span></div>'+
     '<div class="player-match-competition">'+escapeHtml(event.competition||"Competición no disponible")+'</div>'+
@@ -361,6 +365,7 @@ function playerMatchOverlayMarkup(event){
     '</div>'+
     '<div class="player-match-foot"><span>'+escapeHtml(event.startTime?formatDate(event.startTime,{time:true}):"Hora no disponible")+'</span><span>'+escapeHtml(event.providerId||"Fuente no disponible")+'</span></div>'+
     (live?'<div class="player-match-clock-note">En directo · el proveedor no facilita cronómetro de partido.</div>':"")+
+    statisticsMarkup+
     '<div class="player-match-update-row">'+playerMatchFreshnessMarkup()+'<button type="button" class="player-match-refresh" data-player-match-refresh>Actualizar</button></div>'+
   '</div>';
 }
