@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { normalizeEvent } from "../src/domain/sports.js";
+import { normalizeEvent, buildStandingsEvolution } from "../src/domain/sports.js";
 import { ProviderRegistry } from "../src/core/provider-registry.js";
 import { SportsRepository } from "../src/data/repositories/sports-repository.js";
 import { SportsService } from "../src/features/sports/sports-service.js";
@@ -549,4 +549,23 @@ test("TheSportsDB calcula métricas de temporada desde la clasificación sin inv
   assert.equal(result.standings[1].seasonMetrics.pointsPerGame,null);
   assert.equal(result.standings[1].seasonMetrics.winRate,null);
  }finally{globalThis.fetch=originalFetch;clearProviderCache();}
+});
+
+
+test("la evolución por jornadas acumula solo resultados completos y no inventa posiciones",()=>{
+ const now=Date.parse("2026-12-12T12:00:00Z");
+ const events=[
+  {id:"1",round:"1",startTime:"2026-11-01T18:00:00Z",status:"finished",home:{id:"a",name:"Equipo A"},away:{id:"b",name:"Equipo B"},score:{home:2,away:0}},
+  {id:"2",round:"1",startTime:"2026-11-02T18:00:00Z",status:"finished",home:{id:"c",name:"Equipo C"},away:{id:"a",name:"Equipo A"},score:{home:1,away:1}},
+  {id:"3",round:"2",startTime:"2026-11-08T18:00:00Z",status:"unknown",home:{id:"b",name:"Equipo B"},away:{id:"a",name:"Equipo A"},score:{home:0,away:3}},
+  {id:"future",round:"3",startTime:"2026-12-20T18:00:00Z",status:"scheduled",home:{id:"a",name:"Equipo A"},away:{id:"c",name:"Equipo C"},score:{home:null,away:null}},
+  {id:"incomplete",round:"3",startTime:"2026-11-15T18:00:00Z",status:"finished",home:{id:"a",name:"Equipo A"},away:{id:"c",name:"Equipo C"},score:{home:1,away:null}}
+ ];
+ const result=buildStandingsEvolution(events,now);
+ assert.equal(result.rounds,2);
+ assert.equal(result.matches,3);
+ const team=result.teams.find(item=>item.teamId==="a");
+ assert.deepEqual(team.snapshots.map(item=>item.points),[4,7]);
+ assert.deepEqual(team.snapshots.map(item=>item.played),[2,3]);
+ assert.deepEqual(team.snapshots.map(item=>item.goalDifference),[2,5]);
 });
