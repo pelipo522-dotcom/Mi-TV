@@ -105,3 +105,66 @@ test("la caché no almacena respuestas HTTP fallidas", async () => {
   await assert.rejects(fetchJsonCached("https://example.test/failure", { fetchImpl: fakeFetch }), /HTTP 503/);
   assert.equal(calls, 2);
 });
+
+
+import { theSportsDbProvider } from "../src/data/providers/thesportsdb.js";
+
+test("TheSportsDB normaliza eventos del calendario diario sin inventar marcadores", async () => {
+  clearProviderCache();
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async url => {
+    assert.match(String(url), /eventsday\.php\?d=2026-12-13/);
+    return {
+      ok: true,
+      json: async () => ({
+        events: [{
+          idEvent: "evt-1",
+          strSport: "Soccer",
+          strLeague: "Liga de prueba",
+          strEvent: "Equipo A vs Equipo B",
+          strHomeTeam: "Equipo A",
+          strAwayTeam: "Equipo B",
+          dateEvent: "2026-12-13",
+          strTimestamp: "2026-12-13T19:00:00Z",
+          intHomeScore: null,
+          intAwayScore: null
+        }]
+      })
+    };
+  };
+
+  try {
+    const result = await theSportsDbProvider.getEvents({ from: "2026-12-13", sport: "all" });
+    assert.equal(result.events.length, 1);
+    assert.equal(result.events[0].sport, "football");
+    assert.equal(result.events[0].startTime, "2026-12-13T19:00:00.000Z");
+    assert.equal(result.events[0].score, null);
+    assert.equal(result.events[0].providerId, "thesportsdb");
+  } finally {
+    globalThis.fetch = originalFetch;
+    clearProviderCache();
+  }
+});
+
+test("TheSportsDB filtra por deporte cuando se solicita uno concreto", async () => {
+  clearProviderCache();
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () => ({
+    ok: true,
+    json: async () => ({
+      events: [
+        { idEvent: "football-1", strSport: "Soccer", strEvent: "Fútbol", dateEvent: "2026-12-13" },
+        { idEvent: "basket-1", strSport: "Basketball", strEvent: "Baloncesto", dateEvent: "2026-12-13" }
+      ]
+    })
+  });
+
+  try {
+    const result = await theSportsDbProvider.getEvents({ from: "2026-12-13", sport: "basketball" });
+    assert.equal(result.events.length, 1);
+    assert.equal(result.events[0].sport, "basketball");
+  } finally {
+    globalThis.fetch = originalFetch;
+    clearProviderCache();
+  }
+});
