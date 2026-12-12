@@ -23,7 +23,7 @@ npm run preview
 
 ## Current status
 
-Current development includes the responsive five-section PWA shell, sports agenda adapters, team/player/competition search, local favorites, browser-based alerts while the app is active, and a curated Ver directory with official video portals plus official Spanish sports-radio destinations at national, autonomous and local levels. The radio tab links to the broadcasters' own listening pages; it does not yet mix radio audio with video playback. The integrated player, synchronized audio modes, AI assistant, and VPN are not implemented. Live provider responses and cross-origin behavior still require browser/device verification.
+Current development includes the responsive five-section PWA shell, sports agenda adapters, team/player/competition search, local favorites, browser-based alerts while the app is active, and a curated Ver directory with official video portals plus official Spanish sports-radio destinations at national, autonomous and local levels, including Radio MARCA, COPE Tiempo de Juego, RAC1, Catalunya Ràdio, Radio Galega, Radio Euskadi and Aragón Radio. The radio tab links to the broadcasters' own listening pages; it does not yet mix radio audio with video playback. The integrated player, synchronized audio modes, AI assistant, and VPN are not implemented. Live provider responses and cross-origin behavior still require browser/device verification.
 
 ## Architecture direction
 
