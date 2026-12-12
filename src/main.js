@@ -308,7 +308,8 @@ function playbackView() {
     <p class="player-footnote">La reproducción depende de que el proveedor permita el acceso directo desde Safari/iOS y de los formatos admitidos. HLS puede funcionar de forma nativa en Safari; otros formatos o emisiones protegidas pueden no ser compatibles. La sincronización automática aún no está implementada.</p>
   `;
 }
-\nfunction watchView() {
+
+function watchView() {
   const videoMode = state.watchTab === "video";
   const sources = videoMode ? searchWatchSources({ query: state.watchQuery, sport: state.watchSport }) : searchRadioSources(state.watchQuery);
   const cards = videoMode ? sources.map(source => `
