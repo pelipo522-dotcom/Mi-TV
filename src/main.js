@@ -289,6 +289,20 @@ function playbackView() {
       ${showVideo ? (state.videoUrl ? `<div class="player-media-block"><div class="player-media-label"><span>VÍDEO ${videoMuted?"· SILENCIADO":""}</span><button type="button" class="player-fullscreen-button" data-player-fullscreen aria-label="Ver vídeo a pantalla completa">⛶ Pantalla completa</button></div><video id="mi-tv-video" controls playsinline webkit-playsinline preload="none" ${videoMuted?"muted":""} src="${escapeHtml(state.videoUrl)}"></video></div>` : `<div class="player-placeholder"><span>▶</span><strong>Vídeo pendiente</strong><small>Añade una dirección directa autorizada para reproducirlo.</small></div>`) : ""}
       ${showRadio ? (state.radioUrl ? `<div class="player-media-block"><div class="player-media-label">RADIO DEPORTIVA</div><audio id="mi-tv-audio" controls preload="none" src="${escapeHtml(state.radioUrl)}"></audio></div>` : state.selectedRadioSource && state.showRadioPortal ? `<div class="official-radio-frame-wrap"><div class="player-media-label">PORTAL OFICIAL · ${escapeHtml(state.selectedRadioSource.provider)}</div><iframe class="official-radio-frame" src="${escapeHtml(state.selectedRadioSource.sportsProgramUrl || state.selectedRadioSource.url)}" title="Portal oficial de ${escapeHtml(state.selectedRadioSource.name)}" loading="lazy" sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox" allow="autoplay; fullscreen; picture-in-picture" referrerpolicy="strict-origin-when-cross-origin"></iframe><p class="search-disclaimer">Este visor muestra una web de terceros. Mi TV no puede confirmar si el audio ha empezado ni controlar el reproductor del medio. Si no carga o no se oye, abre la emisión fuera de Mi TV.</p></div>` : `<div class="player-placeholder radio-placeholder"><span>♫</span><strong>${state.selectedRadioSource?"Emisora seleccionada":"Radio pendiente"}</strong><small>${state.selectedRadioSource?"Pulsa «Abrir portal dentro de Mi TV» para intentar cargar su reproductor oficial.":"Selecciona una emisora del directorio o añade una dirección directa autorizada de audio."}</small></div>`) : ""}
     </section>
+    <section class="player-quick-switch" aria-label="Cambio rápido de fuentes">
+      <div class="player-quick-switch-heading"><div><p class="eyebrow">ACCESO RÁPIDO</p><h2>Cambiar fuente</h2></div><button type="button" class="secondary-button" data-player-browse-radio>Directorio de radio</button></div>
+      <label for="player-radio-pick">Emisora de radio
+        <select id="player-radio-pick">
+          <option value="">${state.selectedRadioSource?"Elegir otra emisora…":"Seleccionar emisora…"}</option>
+          ${searchRadioSources("").map(source=>`<option value="${escapeHtml(source.id)}" ${state.selectedRadioSource?.id===source.id?"selected":""}>${escapeHtml(source.name)} · ${escapeHtml(source.scope)}</option>`).join("")}
+        </select>
+      </label>
+      <div class="player-quick-actions">
+        <button type="button" class="secondary-button" data-player-clear-radio ${state.selectedRadioSource?"":"disabled"}>Quitar emisora</button>
+        <button type="button" class="secondary-button" data-player-browse-video>Explorar vídeo</button>
+      </div>
+      <p class="search-disclaimer">Cambiar de emisora selecciona su portal oficial; no crea una señal directa de audio ni garantiza que el medio permita reproducirlo integrado.</p>
+    </section>
     <section class="player-mode-panel">
       <h2>Modo de reproducción</h2>
       <div class="player-mode-grid">
@@ -436,6 +450,25 @@ function render() {
     render();
   }));
   app.querySelector("[data-radio-portal-toggle]")?.addEventListener("click",()=>{state.showRadioPortal=!state.showRadioPortal;render();});
+  app.querySelector("#player-radio-pick")?.addEventListener("change",event=>{
+    const source=searchRadioSources("").find(item=>item.id===event.target.value);
+    if(!source)return;
+    state.selectedRadioSource=source;
+    state.showRadioPortal=false;
+    state.playbackMode="radio";
+    state.playbackError="";
+    render();
+  });
+  app.querySelector("[data-player-clear-radio]")?.addEventListener("click",()=>{
+    state.selectedRadioSource=null;state.showRadioPortal=false;render();
+  });
+  app.querySelector("[data-player-browse-radio]")?.addEventListener("click",()=>{
+    state.watchTab="radio";state.watchQuery="";render();
+  });
+  app.querySelector("[data-player-browse-video]")?.addEventListener("click",()=>{
+    state.watchTab="video";state.watchQuery="";render();
+  });
+
   app.querySelectorAll("[data-playback-mode]").forEach(button=>button.addEventListener("click",()=>{state.playbackMode=button.dataset.playbackMode;state.playbackError="";render();}));
   app.querySelector("#radio-delay")?.addEventListener("change",event=>{state.radioDelaySeconds=Number(event.target.value)||0;});
   app.querySelector('[data-playback-action="play-both"]')?.addEventListener("click",()=>{
