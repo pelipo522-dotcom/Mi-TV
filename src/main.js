@@ -18,6 +18,13 @@ const FAVORITES_KEY="mi-tv:favorites:v1";
 const ALERTS_KEY="mi-tv:alerts:v1";
 const ALERTED_KEY="mi-tv:alerted:v1";
 const ALERT_SNAPSHOT_KEY="mi-tv:alert-snapshot:v1";
+const RADIO_FAVORITES_KEY="mi-tv:radio-favorites:v1";
+const RADIO_RECENTS_KEY="mi-tv:radio-recents:v1";
+function readLocalList(key){try{const value=JSON.parse(localStorage.getItem(key)||"[]");return Array.isArray(value)?value:[]}catch{return[]}}
+function writeLocalList(key,value){try{localStorage.setItem(key,JSON.stringify(value))}catch{}}
+function rememberRadioSource(id){if(!id)return;writeLocalList(RADIO_RECENTS_KEY,[id,...readLocalList(RADIO_RECENTS_KEY).filter(item=>item!==id)].slice(0,5))}
+function radioSourceIsFavorite(id){return readLocalList(RADIO_FAVORITES_KEY).includes(id)}
+
 let alertPoller=null;
 let radioStartTimer=null;
 function getFavorites(){try{return JSON.parse(localStorage.getItem(FAVORITES_KEY)||"[]")}catch{return[]}}
@@ -294,9 +301,19 @@ function playbackView() {
       <label for="player-radio-pick">Emisora de radio
         <select id="player-radio-pick">
           <option value="">${state.selectedRadioSource?"Elegir otra emisora…":"Seleccionar emisora…"}</option>
-          ${searchRadioSources("").map(source=>`<option value="${escapeHtml(source.id)}" ${state.selectedRadioSource?.id===source.id?"selected":""}>${escapeHtml(source.name)} · ${escapeHtml(source.scope)}</option>`).join("")}
+          ${(()=>{
+            const all=searchRadioSources("");
+            const favorites=readLocalList(RADIO_FAVORITES_KEY);
+            const recents=readLocalList(RADIO_RECENTS_KEY);
+            const renderOptions=ids=>all.filter(source=>ids.includes(source.id)).map(source=>`<option value="${escapeHtml(source.id)}" ${state.selectedRadioSource?.id===source.id?"selected":""}>${escapeHtml(source.name)} · ${escapeHtml(source.scope)}</option>`).join("");
+            return (favorites.length?`<optgroup label="★ Favoritas">${renderOptions(favorites)}</optgroup>`:"")+(recents.length?`<optgroup label="Últimas utilizadas">${renderOptions(recents)}</optgroup>`:"")+ `<optgroup label="Todas las emisoras">${all.map(source=>`<option value="${escapeHtml(source.id)}" ${state.selectedRadioSource?.id===source.id?"selected":""}>${escapeHtml(source.name)} · ${escapeHtml(source.scope)}</option>`).join("")}</optgroup>`;
+          })()}
         </select>
       </label>
+      <div class="player-radio-favorite-row">
+        <span class="player-radio-current">${state.selectedRadioSource?escapeHtml(state.selectedRadioSource.name):"Ninguna emisora seleccionada"}</span>
+        <button type="button" class="secondary-button player-radio-favorite" data-player-radio-favorite ${state.selectedRadioSource?"":"disabled"} aria-pressed="${state.selectedRadioSource&&radioSourceIsFavorite(state.selectedRadioSource.id)?"true":"false"}">${state.selectedRadioSource&&radioSourceIsFavorite(state.selectedRadioSource.id)?"★ En favoritas":"☆ Añadir a favoritas"}</button>
+      </div>
       <div class="player-quick-actions">
         <button type="button" class="secondary-button" data-player-clear-radio ${state.selectedRadioSource?"":"disabled"}>Quitar emisora</button>
         <button type="button" class="secondary-button" data-player-browse-video>Explorar vídeo</button>
@@ -457,6 +474,13 @@ function render() {
     state.showRadioPortal=false;
     state.playbackMode="radio";
     state.playbackError="";
+    render();
+  });
+  app.querySelector("[data-player-radio-favorite]")?.addEventListener("click",()=>{
+    const source=state.selectedRadioSource;
+    if(!source)return;
+    const favorites=readLocalList(RADIO_FAVORITES_KEY);
+    writeLocalList(RADIO_FAVORITES_KEY,favorites.includes(source.id)?favorites.filter(id=>id!==source.id):[...favorites,source.id]);
     render();
   });
   app.querySelector("[data-player-clear-radio]")?.addEventListener("click",()=>{
