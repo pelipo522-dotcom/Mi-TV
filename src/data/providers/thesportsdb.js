@@ -53,7 +53,7 @@ function eventStatus(event, startTime) {
   if (/postpon/.test(raw)) return "postponed";
   if (/cancel|abandon/.test(raw)) return "cancelled";
   if (event.intHomeScore != null || event.intAwayScore != null) {
-    return startTime && Date.parse(startTime) < Date.now() ? "unknown" : "scheduled";
+    return !startTime || Date.parse(startTime) < Date.now() ? "unknown" : "scheduled";
   }
   return startTime && Date.parse(startTime) < Date.now() ? "unknown" : "scheduled";
 }
@@ -149,11 +149,11 @@ export const theSportsDbProvider = {
         fetchJsonCached(lastUrl,{signal},600000)
       ]);
       if(nextResult.status==="fulfilled"){
-        upcomingEvents=(Array.isArray(nextResult.value?.events)?nextResult.value.events:[]).map(mapEvent).filter(Boolean).sort((a,b)=>(a.startTime||"").localeCompare(b.startTime||""));
+        upcomingEvents=(Array.isArray(nextResult.value?.events)?nextResult.value.events:[]).map(mapEvent).filter(Boolean).sort((a,b)=>(a.startTime||a.eventDate||"").localeCompare(b.startTime||b.eventDate||""));
         scheduleAvailability.upcoming=upcomingEvents.length>0;
       }
       if(lastResult.status==="fulfilled"){
-        recentEvents=(Array.isArray(lastResult.value?.results)?lastResult.value.results:Array.isArray(lastResult.value?.events)?lastResult.value.events:[]).map(mapEvent).filter(Boolean).sort((a,b)=>(b.startTime||"").localeCompare(a.startTime||""));
+        recentEvents=(Array.isArray(lastResult.value?.results)?lastResult.value.results:Array.isArray(lastResult.value?.events)?lastResult.value.events:[]).map(mapEvent).filter(Boolean).sort((a,b)=>(b.startTime||b.eventDate||"").localeCompare(a.startTime||a.eventDate||""));
         scheduleAvailability.recent=recentEvents.length>0;
       }
     }
@@ -213,7 +213,7 @@ export const theSportsDbProvider = {
       const goalsB=Number(aIsHome?event.score.away:event.score.home);
       if(!Number.isFinite(goalsA)||!Number.isFinite(goalsB))return null;
       return {...event,goalsA,goalsB,result:goalsA>goalsB?"W":goalsA<goalsB?"L":"D"};
-    }).filter(Boolean).sort((a,b)=>(b.startTime||"").localeCompare(a.startTime||""));
+    }).filter(Boolean).sort((a,b)=>(b.startTime||b.eventDate||"").localeCompare(a.startTime||a.eventDate||""));
     return {
       teams:{a:{id:String(teamA.id),name:String(teamA.name)},b:{id:String(teamB.id),name:String(teamB.name)}},
       matches,
