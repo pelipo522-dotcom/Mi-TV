@@ -19,6 +19,7 @@ const ALERTS_KEY="mi-tv:alerts:v1";
 const ALERTED_KEY="mi-tv:alerted:v1";
 const ALERT_SNAPSHOT_KEY="mi-tv:alert-snapshot:v1";
 let alertPoller=null;
+let radioStartTimer=null;
 function getFavorites(){try{return JSON.parse(localStorage.getItem(FAVORITES_KEY)||"[]")}catch{return[]}}
 function setFavorites(v){try{localStorage.setItem(FAVORITES_KEY,JSON.stringify(v))}catch{}}
 function getAlertSetting(){try{return localStorage.getItem(ALERTS_KEY)==="true"}catch{return false}}
@@ -36,7 +37,7 @@ const state = {
   sportsError: null,
   selectedDate: today,
   selectedSport: "all",
-  expandedEvent:null,searchType:"team",searchQuery:"",searchSport:"all",searchLoading:false,searchError:null,searchResult:null,favorites:getFavorites(),alertsEnabled:getAlertSetting(),alertedEventKeys:getAlerted(),alertSnapshot:getAlertSnapshot(),alertError:null,watchQuery:"",watchSport:"all",watchTab:"video",playbackMode:"video",videoUrl:"",radioUrl:"",playbackError:""
+  expandedEvent:null,searchType:"team",searchQuery:"",searchSport:"all",searchLoading:false,searchError:null,searchResult:null,favorites:getFavorites(),alertsEnabled:getAlertSetting(),alertedEventKeys:getAlerted(),alertSnapshot:getAlertSnapshot(),alertError:null,watchQuery:"",watchSport:"all",watchTab:"video",playbackMode:"video",videoUrl:"",radioUrl:"",radioDelaySeconds:0,playbackError:""
 };
 
 function localDate(date) {
@@ -303,7 +304,7 @@ function playbackView() {
     </form>
     ${state.playbackError ? `<p class="player-error" role="alert">${escapeHtml(state.playbackError)}</p>` : ""}
     <p id="player-status" class="player-status" role="status" aria-live="polite">Listo para cargar una fuente multimedia.</p>
-    ${mode==="video-radio" && state.videoUrl && state.radioUrl ? `<div class="player-sync-actions"><button type="button" class="primary-button" data-playback-action="play-both">▶ Iniciar vídeo + radio</button><button type="button" class="secondary-button" data-playback-action="pause-both">Ⅱ Pausar ambos</button></div>` : ""}
+    ${mode==="video-radio" && state.videoUrl && state.radioUrl ? `<div class="player-sync-actions"><label class="radio-delay-control">Retrasar la radio respecto al vídeo<select id="radio-delay"><option value="0" ${state.radioDelaySeconds===0?"selected":""}>Sin retraso</option><option value="3" ${state.radioDelaySeconds===3?"selected":""}>3 segundos</option><option value="5" ${state.radioDelaySeconds===5?"selected":""}>5 segundos</option><option value="10" ${state.radioDelaySeconds===10?"selected":""}>10 segundos</option><option value="15" ${state.radioDelaySeconds===15?"selected":""}>15 segundos</option><option value="20" ${state.radioDelaySeconds===20?"selected":""}>20 segundos</option><option value="30" ${state.radioDelaySeconds===30?"selected":""}>30 segundos</option></select></label><button type="button" class="primary-button" data-playback-action="play-both">▶ Iniciar vídeo + radio</button><button type="button" class="secondary-button" data-playback-action="pause-both">Ⅱ Pausar ambos</button></div>` : ""}
     <section class="player-stage">
       ${showVideo ? (state.videoUrl ? `<div class="player-media-block"><div class="player-media-label">VÍDEO ${videoMuted?"· SILENCIADO":""}</div><video id="mi-tv-video" controls playsinline preload="none" ${videoMuted?"muted":""} src="${escapeHtml(state.videoUrl)}"></video></div>` : `<div class="player-placeholder"><span>▶</span><strong>Vídeo pendiente</strong><small>Añade una dirección directa autorizada para reproducirlo.</small></div>`) : ""}
       ${showRadio ? (state.radioUrl ? `<div class="player-media-block"><div class="player-media-label">RADIO DEPORTIVA</div><audio id="mi-tv-audio" controls preload="none" src="${escapeHtml(state.radioUrl)}"></audio></div>` : `<div class="player-placeholder radio-placeholder"><span>♫</span><strong>Radio pendiente</strong><small>Añade una dirección directa autorizada de audio.</small></div>`) : ""}
@@ -420,14 +421,26 @@ function render() {
   app.querySelectorAll("[data-watch-tab]").forEach(button=>button.addEventListener("click",()=>{state.watchTab=button.dataset.watchTab;state.watchQuery="";render();}));
   app.querySelector("#watch-search-form")?.addEventListener("submit",event=>{event.preventDefault();state.watchQuery=app.querySelector("#watch-query")?.value||"";state.watchSport=app.querySelector("#watch-sport")?.value||state.watchSport;render();});
   app.querySelectorAll("[data-playback-mode]").forEach(button=>button.addEventListener("click",()=>{state.playbackMode=button.dataset.playbackMode;state.playbackError="";render();}));
+  app.querySelector("#radio-delay")?.addEventListener("change",event=>{state.radioDelaySeconds=Number(event.target.value)||0;});
   app.querySelector('[data-playback-action="play-both"]')?.addEventListener("click",()=>{
+    if(radioStartTimer)clearTimeout(radioStartTimer);
     const video=app.querySelector("#mi-tv-video");
     const audio=app.querySelector("#mi-tv-audio");
+    const status=app.querySelector("#player-status");
     const videoPlay=video?.play();
-    const audioPlay=audio?.play();
-    Promise.all([videoPlay,audioPlay].filter(Boolean)).then(()=>{const status=app.querySelector("#player-status");if(status)status.textContent="Vídeo y radio reproduciéndose. El ajuste de sincronía es manual.";}).catch(()=>{const status=app.querySelector("#player-status");if(status)status.textContent="Safari ha bloqueado una de las reproducciones o la fuente no está disponible. Prueba los controles de cada señal.";});
+    if(state.radioDelaySeconds>0){
+      if(status)status.textContent="Vídeo iniciado. La radio comenzará dentro de "+state.radioDelaySeconds+" segundos.";
+      radioStartTimer=setTimeout(()=>{
+        audio?.play().then(()=>{if(status)status.textContent="Vídeo y radio reproduciéndose. Ajusta el retraso si necesitas sincronizarlos mejor.";}).catch(()=>{if(status)status.textContent="No se pudo iniciar la radio. Comprueba la fuente o utiliza su portal oficial.";});
+      },state.radioDelaySeconds*1000);
+      Promise.resolve(videoPlay).catch(()=>{if(status)status.textContent="No se pudo iniciar el vídeo. Comprueba el enlace.";});
+    }else{
+      const audioPlay=audio?.play();
+      Promise.all([videoPlay,audioPlay].filter(Boolean)).then(()=>{if(status)status.textContent="Vídeo y radio reproduciéndose sin retraso añadido.";}).catch(()=>{if(status)status.textContent="Safari ha bloqueado una de las reproducciones o la fuente no está disponible. Prueba los controles de cada señal.";});
+    }
   });
-  app.querySelector('[data-playback-action="pause-both"]')?.addEventListener("click",()=>{
+app.querySelector('[data-playback-action="pause-both"]')?.addEventListener("click",()=>{
+    if(radioStartTimer){clearTimeout(radioStartTimer);radioStartTimer=null;}
     app.querySelector("#mi-tv-video")?.pause();
     app.querySelector("#mi-tv-audio")?.pause();
     const status=app.querySelector("#player-status");if(status)status.textContent="Vídeo y radio pausados.";
