@@ -181,6 +181,50 @@ export const theSportsDbProvider = {
     }
     return {profile,recentEvents,upcomingEvents,scheduleAvailability,recentPerformance,checkedAt:new Date().toISOString(),provider:"TheSportsDB"};
   },
+  async getHeadToHead({teamA,teamB,signal}={}) {
+    const validTeam=team=>team&&/^\\d+$/.test(String(team.id||""))&&String(team.name||"").trim();
+    if(!validTeam(teamA)||!validTeam(teamB)||String(teamA.id)===String(teamB.id)) {
+      throw new TypeError("Selecciona dos equipos distintos y válidos.");
+    }
+    const same=(a,b)=>String(a||"").normalize("NFD").replace(/[\\u0300-\\u036f]/g,"").trim().toLocaleLowerCase()===String(b||"").normalize("NFD").replace(/[\\u0300-\\u036f]/g,"").trim().toLocaleLowerCase();
+    const [aResult,bResult]=await Promise.allSettled([teamA,teamB].map(team=>{
+      const url=new URL(`${BASE}/eventslast.php`);
+      url.searchParams.set("id",String(team.id));
+      return fetchJsonCached(url,{signal},600000);
+    }));
+    const eventsFrom=result=>result.status==="fulfilled"?(Array.isArray(result.value?.results)?result.value.results:Array.isArray(result.value?.events)?result.value.events:[]):[];
+    const raw=[...eventsFrom(aResult),...eventsFrom(bResult)];
+    const seen=new Set();
+    const matches=raw.map(mapEvent).filter(event=>{
+      const key=event.providerId+":"+event.id;
+      if(!event.id||seen.has(key))return false;
+      seen.add(key);
+      const isA=(event.home?.id&&String(event.home.id)===String(teamA.id))||(event.away?.id&&String(event.away.id)===String(teamA.id))||same(event.home?.name,teamA.name)||same(event.away?.name,teamA.name);
+      const isB=(event.home?.id&&String(event.home.id)===String(teamB.id))||(event.away?.id&&String(event.away.id)===String(teamB.id))||same(event.home?.name,teamB.name)||same(event.away?.name,teamB.name);
+      return isA&&isB&&event.score&&event.score.home!==null&&event.score.away!==null&&event.status!=="live"&&event.status!=="scheduled";
+    }).map(event=>{
+      const aIsHome=(event.home?.id&&String(event.home.id)===String(teamA.id))||same(event.home?.name,teamA.name);
+      const goalsA=Number(aIsHome?event.score.home:event.score.away);
+      const goalsB=Number(aIsHome?event.score.away:event.score.home);
+      if(!Number.isFinite(goalsA)||!Number.isFinite(goalsB))return null;
+      return {...event,goalsA,goalsB,result:goalsA>goalsB?"W":goalsA<goalsB?"L":"D"};
+    }).filter(Boolean).sort((a,b)=>(b.startTime||"").localeCompare(a.startTime||""));
+    return {
+      teams:{a:{id:String(teamA.id),name:String(teamA.name)},b:{id:String(teamB.id),name:String(teamB.name)}},
+      matches,
+      summary:{
+        played:matches.length,
+        winsA:matches.filter(match=>match.result==="W").length,
+        draws:matches.filter(match=>match.result==="D").length,
+        winsB:matches.filter(match=>match.result==="L").length,
+        goalsA:matches.reduce((sum,match)=>sum+match.goalsA,0),
+        goalsB:matches.reduce((sum,match)=>sum+match.goalsB,0)
+      },
+      coverage:{teamA:aResult.status==="fulfilled",teamB:bResult.status==="fulfilled"},
+      checkedAt:new Date().toISOString(),
+      provider:"TheSportsDB"
+    };
+  },
   async getCompetitionDetails({id,season,signal}={}) {
     if(!/^\d+$/.test(String(id||""))) throw new TypeError("Identificador de competición no válido.");
     const leagueUrl=new URL(`${BASE}/lookupleague.php`);
