@@ -335,3 +335,53 @@ test("SportsSearchService rechaza perfiles de tipos no admitidos",async()=>{
  const service=new SportsSearchService({searchEntities:async()=>({items:[]})});
  await assert.rejects(()=>service.details({type:"league",id:"1"}),/Solo hay perfiles/);
 });
+
+test("TheSportsDB busca competiciones por país y normaliza la colección leagues",async()=>{
+ clearProviderCache();
+ const originalFetch=globalThis.fetch;
+ globalThis.fetch=async url=>{
+  assert.match(String(url),/search_all_leagues\\.php\\?c=Spain&s=Soccer/);
+  return {ok:true,json:async()=>({leagues:[{idLeague:"4328",strLeague:"LaLiga",strSport:"Soccer",strCountry:"Spain"}]})};
+ };
+ try{
+  const result=await theSportsDbProvider.searchEntities({type:"league",query:"Spain",sport:"football"});
+  assert.equal(result.items.length,1);
+  assert.equal(result.items[0].idLeague,"4328");
+ }finally{globalThis.fetch=originalFetch;clearProviderCache();}
+});
+
+test("TheSportsDB construye el centro de competición con clasificación y calendario reales",async()=>{
+ clearProviderCache();
+ const originalFetch=globalThis.fetch;
+ const urls=[];
+ globalThis.fetch=async url=>{
+  const value=String(url);urls.push(value);
+  if(value.includes("lookupleague.php"))return{ok:true,json:async()=>({leagues:[{idLeague:"4328",strLeague:"LaLiga",strSport:"Soccer",strCountry:"Spain",strCurrentSeason:"2026-2027"}]})};
+  if(value.includes("search_all_seasons.php"))return{ok:true,json:async()=>({seasons:[{strSeason:"2026-2027"},{strSeason:"2025-2026"}]})};
+  if(value.includes("lookuptable.php"))return{ok:true,json:async()=>({table:[{intRank:"1",strTeam:"Equipo A",intPlayed:"10",intWin:"8",intDraw:"1",intLoss:"1",intGoalsFor:"20",intGoalsAgainst:"5",intGoalDifference:"15",intPoints:"25"}]})};
+  if(value.includes("eventsseason.php"))return{ok:true,json:async()=>({events:[{idEvent:"m1",strSport:"Soccer",strLeague:"LaLiga",strEvent:"Equipo A vs Equipo B",strHomeTeam:"Equipo A",strAwayTeam:"Equipo B",dateEvent:"2026-12-20",strTimestamp:"2026-12-20T18:00:00Z"}]})};
+  throw Error("Endpoint inesperado "+value);
+ };
+ try{
+  const result=await theSportsDbProvider.getCompetitionDetails({id:"4328"});
+  assert.equal(result.competition.name,"LaLiga");
+  assert.equal(result.selectedSeason,"2026-2027");
+  assert.equal(result.standings[0].points,25);
+  assert.equal(result.events[0].id,"m1");
+  assert.equal(result.availability.standings,true);
+  assert.ok(urls.some(url=>url.includes("eventsseason.php?id=4328&s=2026-2027")));
+ }finally{globalThis.fetch=originalFetch;clearProviderCache();}
+});
+
+test("TheSportsDB no inventa clasificación ni calendario cuando no hay datos",async()=>{
+ clearProviderCache();
+ const originalFetch=globalThis.fetch;
+ globalThis.fetch=async url=>({ok:true,json:async()=>String(url).includes("lookupleague.php")?{leagues:[{idLeague:"99",strLeague:"Liga sin datos",strSport:"Basketball"}]}:{seasons:[]}});
+ try{
+  const result=await theSportsDbProvider.getCompetitionDetails({id:"99"});
+  assert.deepEqual(result.standings,[]);
+  assert.deepEqual(result.events,[]);
+  assert.equal(result.availability.standings,false);
+  assert.equal(result.availability.fixtures,false);
+ }finally{globalThis.fetch=originalFetch;clearProviderCache();}
+});
