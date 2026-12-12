@@ -36,7 +36,7 @@ function parseMatch(match) {
 export const openLigaDbProvider = {
   id: "openligadb",
   capabilities: ["football", "fixtures", "results", "selected-league-tables"],
-  async getEvents({ sport = "football", league = "bl1", season = new Date().getFullYear(), signal } = {}) {
+  async getEvents({ sport = "football", league = "bl1", season = new Date().getFullYear(), from, signal } = {}) {
     if (sport !== "football" && sport !== "all") return {
       events: [],
       checkedAt: new Date().toISOString(),
@@ -45,7 +45,11 @@ export const openLigaDbProvider = {
     const url = `${API}/getmatchdata/${encodeURIComponent(league)}/${encodeURIComponent(season)}`;
     const data = await fetchJsonCached(url, { signal }, 60_000);
     return {
-      events: Array.isArray(data) ? data.map(parseMatch) : [],
+      events: (Array.isArray(data) ? data.map(parseMatch) : []).filter(event => {
+        if (!event.startTime) return false;
+        const requestedDay = from ? new Date(from).toISOString().slice(0, 10) : new Date().toISOString().slice(0, 10);
+        return event.startTime.slice(0, 10) === requestedDay;
+      }),
       checkedAt: new Date().toISOString(),
       attribution: { name: "OpenLigaDB (ODbL 1.0)", url: "https://www.openligadb.de/en/license" }
     };
