@@ -37,7 +37,7 @@ const state = {
   sportsError: null,
   selectedDate: today,
   selectedSport: "all",
-  expandedEvent:null,searchType:"team",searchQuery:"",searchSport:"all",searchLoading:false,searchError:null,searchResult:null,favorites:getFavorites(),alertsEnabled:getAlertSetting(),alertedEventKeys:getAlerted(),alertSnapshot:getAlertSnapshot(),alertError:null,watchQuery:"",watchSport:"all",watchTab:"video",playbackMode:"video",videoUrl:"",radioUrl:"",radioDelaySeconds:0,playbackError:""
+  expandedEvent:null,searchType:"team",searchQuery:"",searchSport:"all",searchLoading:false,searchError:null,searchResult:null,favorites:getFavorites(),alertsEnabled:getAlertSetting(),alertedEventKeys:getAlerted(),alertSnapshot:getAlertSnapshot(),alertError:null,watchQuery:"",watchSport:"all",watchTab:"video",playbackMode:"video",videoUrl:"",radioUrl:"",radioDelaySeconds:0,selectedRadioSource:null,playbackError:""
 };
 
 function localDate(date) {
@@ -283,6 +283,7 @@ function playbackView() {
   return `
     <div class="watch-mode-tabs" role="tablist" aria-label="Tipo de fuente"><button type="button" data-watch-tab="video">▶ Vídeo</button><button type="button" data-watch-tab="radio">♫ Radio española</button><button type="button" data-watch-tab="player" class="selected" aria-selected="true">▣ Reproductor</button></div>
     <section class="welcome-row"><div><p class="eyebrow">REPRODUCTOR MULTIMEDIA</p><h1>Mi reproductor</h1></div><span class="section-note">FUENTES AUTORIZADAS</span></section>
+    ${state.selectedRadioSource ? `<section class="watch-safety-note selected-radio-notice"><strong>Emisora seleccionada: ${escapeHtml(state.selectedRadioSource.name)}</strong><p>Mi TV ha guardado el acceso oficial. El portal se abrirá fuera del reproductor porque el proveedor no publica aquí una señal directa autorizada y verificada.</p><a class="watch-open-link" href="${escapeHtml(state.selectedRadioSource.url)}" target="_blank" rel="noopener noreferrer">Abrir ${escapeHtml(state.selectedRadioSource.provider)} <span>↗</span></a></section>` : ""}
     <section class="watch-safety-note player-notice"><strong>Cómo funciona</strong><p>Introduce direcciones directas de vídeo o audio que tengas autorización para reproducir. Las páginas normales de emisoras o plataformas no son enlaces multimedia directos. Mi TV no extrae señales ni evita DRM, suscripciones o restricciones territoriales.</p></section>
     <section class="player-mode-panel">
       <h2>Modo de reproducción</h2>
@@ -314,6 +315,7 @@ function playbackView() {
 }
 
 function watchView() {
+  if (state.watchTab === "player") return playbackView();
   const videoMode = state.watchTab === "video";
   const sources = videoMode ? searchWatchSources({ query: state.watchQuery, sport: state.watchSport }) : searchRadioSources(state.watchQuery);
   const cards = videoMode ? sources.map(source => `
@@ -333,8 +335,9 @@ function watchView() {
       <p class="watch-source-meta">${escapeHtml(source.provider)} · ${escapeHtml(source.scope)} · ${escapeHtml(source.language)}</p>
       <p class="watch-source-description">${escapeHtml(source.description)}</p>
       <p class="watch-source-limit"><strong>Disponibilidad:</strong> ${escapeHtml(source.limitation)}</p>
-      <a class="watch-open-link" href="${escapeHtml(source.url)}" target="_blank" rel="noopener noreferrer">Escuchar en la web oficial <span>↗</span></a>
-      <small class="watch-source-foot">Enlace al medio oficial · narración concreta no confirmada</small>
+      <button class="watch-open-link radio-select-player" type="button" data-radio-source="${escapeHtml(source.id)}">Preparar en Mi reproductor <span>▣</span></button>
+      <a class="watch-open-link" href="${escapeHtml(source.url)}" target="_blank" rel="noopener noreferrer">Abrir emisión oficial <span>↗</span></a>
+      <small class="watch-source-foot">Portal oficial identificado · no hay una URL directa de audio autorizada y verificada para insertar en Mi TV.</small>
     </article>`).join("");
   return `
     <section class="welcome-row"><div><p class="eyebrow">RETRANSMISIONES Y FUENTES</p><h1>Ver</h1></div><span class="section-note">CATÁLOGO SEGURO</span></section>
@@ -420,6 +423,15 @@ function render() {
   app.querySelector("#toggle-alerts")?.addEventListener("click",toggleAlerts);
   app.querySelectorAll("[data-watch-tab]").forEach(button=>button.addEventListener("click",()=>{state.watchTab=button.dataset.watchTab;state.watchQuery="";render();}));
   app.querySelector("#watch-search-form")?.addEventListener("submit",event=>{event.preventDefault();state.watchQuery=app.querySelector("#watch-query")?.value||"";state.watchSport=app.querySelector("#watch-sport")?.value||state.watchSport;render();});
+  app.querySelectorAll("[data-radio-source]").forEach(button=>button.addEventListener("click",()=>{
+    const source=searchRadioSources("").find(item=>item.id===button.dataset.radioSource);
+    if(!source)return;
+    state.selectedRadioSource=source;
+    state.watchTab="player";
+    state.playbackMode="radio";
+    state.playbackError="";
+    render();
+  }));
   app.querySelectorAll("[data-playback-mode]").forEach(button=>button.addEventListener("click",()=>{state.playbackMode=button.dataset.playbackMode;state.playbackError="";render();}));
   app.querySelector("#radio-delay")?.addEventListener("change",event=>{state.radioDelaySeconds=Number(event.target.value)||0;});
   app.querySelector('[data-playback-action="play-both"]')?.addEventListener("click",()=>{
