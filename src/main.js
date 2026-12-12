@@ -556,10 +556,38 @@ function render() {
     revealPlayerDock();
     schedulePlayerDockHide();
   });
+  const playerStatus=app.querySelector("#player-status");
+  const setPlayerStatus=(message,tone="info")=>{
+    if(!playerStatus)return;
+    playerStatus.textContent=message;
+    playerStatus.dataset.state=tone;
+  };
+  const mediaErrorMessage=media=>{
+    const code=media?.error?.code;
+    if(code===1)return "Reproducción cancelada.";
+    if(code===2)return "Error de red al recibir la emisión. Comprueba tu conexión o la dirección.";
+    if(code===3)return "No se puede decodificar este formato multimedia en Safari.";
+    if(code===4)return "Fuente no compatible o formato no admitido por el navegador.";
+    return "No se ha podido reproducir la fuente. Comprueba el enlace y su disponibilidad.";
+  };
+  const bindMediaStatus=(media,label)=>{
+    if(!media)return;
+    media.addEventListener("loadstart",()=>setPlayerStatus(label+": conectando con la fuente…","loading"));
+    media.addEventListener("loadedmetadata",()=>setPlayerStatus(label+": fuente detectada; esperando reproducción.","ready"));
+    media.addEventListener("canplay",()=>setPlayerStatus(label+": lista para reproducir.","ready"));
+    media.addEventListener("playing",()=>setPlayerStatus(label+": reproduciendo.","playing"));
+    media.addEventListener("waiting",()=>setPlayerStatus(label+": esperando datos de la emisión…","loading"));
+    media.addEventListener("stalled",()=>setPlayerStatus(label+": la recepción se ha detenido temporalmente.","loading"));
+    media.addEventListener("pause",()=>{if(!media.ended)setPlayerStatus(label+": pausada.","paused");});
+    media.addEventListener("ended",()=>setPlayerStatus(label+": reproducción finalizada.","ended"));
+    media.addEventListener("error",()=>setPlayerStatus(mediaErrorMessage(media),"error"));
+  };
   const playerVideo=app.querySelector("#mi-tv-video");
   if(playerVideo)playerVideo.volume=readStoredVolume(VIDEO_VOLUME_KEY);
   const playerAudio=app.querySelector("#mi-tv-audio");
   if(playerAudio)playerAudio.volume=readStoredVolume(RADIO_VOLUME_KEY);
+  bindMediaStatus(playerVideo,"Vídeo");
+  bindMediaStatus(playerAudio,"Radio");
   playerVideo?.addEventListener("playing",schedulePlayerDockHide);
   playerVideo?.addEventListener("pause",revealPlayerDock);
   playerVideo?.addEventListener("ended",revealPlayerDock);
@@ -663,7 +691,9 @@ app.querySelector('[data-playback-action="pause-both"]')?.addEventListener("clic
     const radio=app.querySelector("#player-radio-url")?.value.trim()||"";
     const valid=url=>{if(!url)return true;try{return new URL(url).protocol==="https:";}catch{return false;}};
     if(!valid(video)||!valid(radio)){state.playbackError="Por seguridad, utiliza enlaces HTTPS válidos. No se admiten direcciones locales ni protocolos ejecutables.";render();return;}
-    state.videoUrl=video;state.radioUrl=radio;state.playbackError="";render();
+    state.videoUrl=video;state.radioUrl=radio;state.playbackError="";
+    if(video||radio){state.watchTab="player";}
+    render();
   });
   app.querySelector("#refresh-alert-events")?.addEventListener("click",refreshSports);
   app.querySelectorAll("[data-go]").forEach(button => button.addEventListener("click", () => {
