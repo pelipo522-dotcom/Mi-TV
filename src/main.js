@@ -598,7 +598,9 @@ function render() {
       console.warn("No se pudo actualizar el marcador:",error);
     }finally{playerMatchPolling=false;}
   };
-  app.querySelector("[data-player-match-refresh]")?.addEventListener("click",refreshPlayerMatch);
+  app.querySelector("#player-match-card")?.addEventListener("click",event=>{if(event.target.closest("[data-player-match-refresh]"))refreshPlayerMatch();});
+  if(playerMatchPoller)clearInterval(playerMatchPoller);
+  playerMatchPoller=setInterval(refreshPlayerMatch,60000);
   const playerMatchPick=app.querySelector("#player-match-pick");
   playerMatchPick?.addEventListener("change",()=>{
     state.playerEventKey=playerMatchPick.value;
@@ -954,8 +956,7 @@ async function refreshSports() {
 }
 render();
 refreshSports();
-playerMatchPoller=setInterval(refreshPlayerMatch,60000);
-document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")refreshPlayerMatch();});
+
 if(state.alertsEnabled && "Notification" in window && Notification.permission==="granted"){alertPoller=setInterval(()=>{if(document.visibilityState==="visible")refreshSports();},60000);}
 if ("serviceWorker" in navigator && import.meta.env.PROD) {
   window.addEventListener("load", () => navigator.serviceWorker.register("/sw.js").catch(error => {
