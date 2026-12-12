@@ -410,5 +410,5 @@ h1 { font-size:clamp(29px,7vw,39px); line-height:1.08; letter-spacing:-1.6px; ma
 .app-shell:has(.player-stage.player-cinema-mode) .player-match-clock-note,.app-shell:has(.player-stage.player-cinema-mode) .player-match-overlay>.search-disclaimer{display:none}
 .app-shell:has(.player-stage.player-cinema-mode):has(.player-bottom-dock.is-open) .player-match-overlay{opacity:0;pointer-events:none}
 @media(orientation:landscape) and (max-height:500px){
- .app-shell:has(.player-stage.player-cinema-mode) .player-match-overlay{left:auto;right:10px;bottom:calc(12px + env(safe-area-inset-bottom));transform:none;width:min(34vw,340px);max-height:38vh}
+ .app-shell:has(.player-stage.player-cinema-mode) .player-match-overlay{left:auto;right:10px;bottom:calc(66px + env(safe-area-inset-bottom));transform:none;width:min(34vw,340px);max-height:38vh}
 }
