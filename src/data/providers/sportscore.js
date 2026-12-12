@@ -1,4 +1,5 @@
 import { normalizeEvent } from "../../domain/sports.js";
+import { fetchJsonCached } from "./http-cache.js";
 
 const SPORT_SCORE = "https://sportscore.com/api/widget/matches/";
 
@@ -69,9 +70,7 @@ export const sportScoreProvider = {
       const url = new URL(SPORT_SCORE);
       url.searchParams.set("sport", item);
       url.searchParams.set("limit", String(Math.max(1, Math.min(50, limit))));
-      const response = await fetch(url, { signal, headers: { Accept: "application/json" } });
-      if (!response.ok) throw new Error(`SportScore respondió HTTP ${response.status}.`);
-      const body = await response.json();
+      const body = await fetchJsonCached(url, { signal });
       const matches = Array.isArray(body.matches) ? body.matches : Array.isArray(body.data) ? body.data : [];
       return matches.map(match => mapMatch(match, item));
     }));
