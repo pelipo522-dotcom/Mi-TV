@@ -28,4 +28,5 @@ test("el service worker construye la caché desde su ámbito instalado", () => {
   assert.match(serviceWorker, /new URL\("\.\/manifest\.webmanifest", scopeUrl\)/);
   assert.match(serviceWorker, /new URL\("\.\/icons\/icon\.svg", scopeUrl\)/);
   assert.match(serviceWorker, /const CACHE_NAME = "mi-tv-shell-v2"/);
+  assert.match(serviceWorker, /key\.startsWith\("mi-tv-shell-"\) && key !== CACHE_NAME/);
 });
