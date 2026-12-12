@@ -104,6 +104,55 @@ export const radioSources = [
     description: "Acceso oficial a la escucha en directo, emisoras y programas como Radioestadio.",
     limitation: "La retransmisión deportiva depende de la programación y los derechos."
   }
+  {
+    id: "cope-tiempo-juego", name: "COPE · Tiempo de Juego", provider: "COPE",
+    scope: "Nacional", language: "Español",
+    url: "https://www.cope.es/programas/tiempo-de-juego",
+    description: "Página oficial del programa deportivo Tiempo de Juego, con emisiones, información y contenidos del equipo de COPE.",
+    limitation: "La escucha en directo y la narración de cada encuentro dependen de la programación y de los derechos."
+  },
+  {
+    id: "rac1", name: "RAC1 · Directe", provider: "Grup Godó",
+    scope: "Cataluña", language: "Catalán",
+    url: "https://www.rac1.cat/directe",
+    description: "Emisión oficial en directo de RAC1; incluye programación deportiva y espacios de retransmisión.",
+    limitation: "Los partidos y programas disponibles dependen de la parrilla y de los derechos."
+  },
+  {
+    id: "catalunya-radio", name: "Catalunya Ràdio · Directe", provider: "3Cat",
+    scope: "Cataluña", language: "Catalán",
+    url: "https://www.3cat.cat/3cat/directes/catalunya-radio/",
+    description: "Emisión oficial de Catalunya Ràdio; incluye programas deportivos como Tot gira y LaTdT.",
+    limitation: "La disponibilidad de partidos por internet puede variar por derechos y territorio."
+  },
+  {
+    id: "radio-galega", name: "Radio Galega · Galicia en Goles", provider: "CRTVG",
+    scope: "Galicia", language: "Gallego",
+    url: "https://agalegaaudio.gal/",
+    description: "Portal oficial de audio de la radio pública gallega. Su programación deportiva incluye Galicia en Goles y A Penaltis.",
+    limitation: "Las retransmisiones dependen de la programación y de los derechos de cada competición."
+  },
+  {
+    id: "radio-euskadi", name: "Radio Euskadi · En directo", provider: "EITB",
+    scope: "País Vasco", language: "Español",
+    url: "https://www.eitb.eus/es/radio/radio-euskadi/",
+    description: "Emisión oficial de Radio Euskadi; EITB ofrece programación deportiva y especiales de sus emisoras.",
+    limitation: "Algunos contenidos pueden tener restricciones territoriales y la narración depende de la parrilla."
+  },
+  {
+    id: "aragon-radio", name: "Aragón Radio · Directo", provider: "CARTV",
+    scope: "Aragón", language: "Español",
+    url: "https://www.cartv.es/aragonradio",
+    description: "Radio pública aragonesa con emisión en directo y cobertura de actualidad deportiva regional.",
+    limitation: "No garantiza narración continua de partidos; depende de la programación."
+  },
+  {
+    id: "radio-marca", name: "Radio MARCA · La radio del deporte", provider: "Unidad Editorial",
+    scope: "Nacional", language: "Español",
+    url: "https://www.marca.com/radio.html",
+    description: "Cadena especializada en deporte, con programas y retransmisiones como Marcador para fútbol, baloncesto, motor y tenis.",
+    limitation: "El acceso a la emisión y la cobertura de cada partido dependen de la programación y de los derechos."
+  }
 ];
 
 export function searchRadioSources(query = "") {
