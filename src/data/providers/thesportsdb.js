@@ -34,7 +34,7 @@ function sportOf(event) {
 
 function eventDate(event) {
   const date = event.dateEvent || event.date;
-  if (typeof date !== "string" || !/^\\d{4}-\\d{2}-\\d{2}$/.test(date)) return null;
+  if (typeof date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return null;
   const parsed = new Date(date + "T00:00:00Z");
   return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === date ? date : null;
 }
@@ -42,7 +42,7 @@ function eventDate(event) {
 function eventStartTime(event, day) {
   const utc = event.strTimestamp;
   if (utc && !Number.isNaN(Date.parse(utc))) return new Date(utc).toISOString();
-  if (!day || typeof event.strTime !== "string" || !/^\\d{2}:\\d{2}:\\d{2}$/.test(event.strTime)) return null;
+  if (!day || typeof event.strTime !== "string" || !/^\d{2}:\d{2}:\d{2}$/.test(event.strTime)) return null;
   const parsed = new Date(`${day}T${event.strTime}Z`);
   return Number.isNaN(parsed.getTime()) ? null : parsed.toISOString();
 }
