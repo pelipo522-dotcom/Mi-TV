@@ -127,7 +127,16 @@ test("TheSportsDB normaliza eventos del calendario diario sin inventar marcadore
           dateEvent: "2026-12-13",
           strTimestamp: "2026-12-13T19:00:00Z",
           intHomeScore: null,
-          intAwayScore: null
+          intAwayScore: null,
+          dateModified: "2026-12-12 18:30:00",
+          statistics: [
+            { key: "possession", home: 58, away: 42 },
+            { key: "shotsOnTarget", home: 4, away: 2 }
+          ],
+          incidents: [
+            { type: "goal", minute: 34, team: "Equipo A", player: "Jugador A" }
+          ],
+          lineups: { home: [{ name: "Jugador A", number: 9, position: "Delantero" }], away: [] }
         }]
       })
     };
@@ -140,6 +149,10 @@ test("TheSportsDB normaliza eventos del calendario diario sin inventar marcadore
     assert.equal(result.events[0].startTime, "2026-12-13T19:00:00.000Z");
     assert.equal(result.events[0].score, null);
     assert.equal(result.events[0].providerId, "thesportsdb");
+    assert.deepEqual(result.events[0].statistics.map(item=>item.key), ["possession","shotsOnTarget"]);
+    assert.equal(result.events[0].incidents[0].type, "goal");
+    assert.equal(result.events[0].lineups.home[0].name, "Jugador A");
+    assert.ok(result.events[0].updatedAt);
   } finally {
     globalThis.fetch = originalFetch;
     clearProviderCache();
