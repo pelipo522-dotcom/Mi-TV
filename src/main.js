@@ -361,6 +361,15 @@ function playbackView() {
 
     <section class="player-bottom-dock" id="player-bottom-dock" aria-label="Controles rápidos del reproductor">
       <div class="player-dock-expanded" id="player-dock-expanded" hidden>
+        <div class="player-dock-section player-dock-transport">
+          <h3>Controles inmediatos</h3>
+          <div class="player-dock-transport-grid">
+            ${state.videoUrl?`<button type="button" class="secondary-button" data-dock-media="play-video">▶ Vídeo</button><button type="button" class="secondary-button" data-dock-media="pause-video">Ⅱ Vídeo</button>`:""}
+            ${state.radioUrl?`<button type="button" class="secondary-button" data-dock-media="play-radio">▶ Radio</button><button type="button" class="secondary-button" data-dock-media="pause-radio">Ⅱ Radio</button>`:""}
+            ${state.videoUrl&&state.radioUrl?`<button type="button" class="primary-button" data-dock-media="play-both">▶ Iniciar ambos</button><button type="button" class="secondary-button" data-dock-media="pause-both">Ⅱ Pausar ambos</button><button type="button" class="secondary-button" data-dock-media="resync-radio">↻ Reajustar radio</button>`:""}
+          </div>
+          <p class="search-disclaimer">Puedes controlar cada señal por separado sin salir de la pantalla del partido.</p>
+        </div>
         <div class="player-dock-section">
           <h3>Modo de reproducción</h3>
           <div class="player-dock-modes">
@@ -644,6 +653,42 @@ function render() {
   playerVideo?.addEventListener("pause",revealPlayerDock);
   playerVideo?.addEventListener("ended",revealPlayerDock);
   playerVideo?.addEventListener("error",revealPlayerDock);
+  app.querySelectorAll("[data-dock-media]").forEach(button=>button.addEventListener("click",async()=>{
+    const action=button.dataset.dockMedia;
+    const video=app.querySelector("#mi-tv-video");
+    const audio=app.querySelector("#mi-tv-audio");
+    const status=app.querySelector("#player-status");
+    const media=action.endsWith("video")?video:action.endsWith("radio")?audio:null;
+    const label=action.endsWith("video")?"Vídeo":"Radio";
+    if(action==="play-video"||action==="play-radio"){
+      if(!media)return;
+      try{await media.play();setPlayerStatus(label+": reproduciendo.","playing");}
+      catch(error){setPlayerStatus(error?.name==="NotAllowedError"?"Safari necesita que pulses reproducir en los controles de la señal.":label+": no se ha podido iniciar; revisa la fuente.","error");}
+      return;
+    }
+    if(action==="pause-video"||action==="pause-radio"){
+      if(!media)return;media.pause();setPlayerStatus(label+": pausada.","paused");return;
+    }
+    if(action==="pause-both"){
+      if(radioStartTimer){clearTimeout(radioStartTimer);radioStartTimer=null;}
+      video?.pause();audio?.pause();setPlayerStatus("Vídeo y radio pausados.","paused");return;
+    }
+    if(action==="resync-radio"){
+      if(!audio){setPlayerStatus("No hay una señal directa de radio cargada.","ready");return;}
+      if(radioStartTimer){clearTimeout(radioStartTimer);radioStartTimer=null;}
+      audio.pause();
+      const resume=async()=>{radioStartTimer=null;try{await audio.play();setPlayerStatus("Radio reanudada. Comprueba la sincronía; Mi TV no mide el desfase real.","playing");}catch{setPlayerStatus("Pulsa reproducir en los controles de radio para reanudarla.","ready");}};
+      if(state.radioDelaySeconds){setPlayerStatus("Radio pausada; reanudación en "+state.radioDelaySeconds+" segundos.","loading");radioStartTimer=setTimeout(resume,state.radioDelaySeconds*1000);}else await resume();
+      return;
+    }
+    if(action==="play-both"){
+      if(radioStartTimer){clearTimeout(radioStartTimer);radioStartTimer=null;}
+      if(!video||!audio){setPlayerStatus("Falta cargar el vídeo o la radio.","error");return;}
+      try{await video.play();}catch{setPlayerStatus("No se ha podido iniciar el vídeo. Comprueba sus controles.","error");return;}
+      if(state.radioDelaySeconds){setPlayerStatus("Vídeo iniciado; radio en "+state.radioDelaySeconds+" segundos.","loading");radioStartTimer=setTimeout(async()=>{radioStartTimer=null;try{await audio.play();setPlayerStatus("Ambas señales iniciadas. El retraso es orientativo, no una sincronización automática.","playing");}catch{setPlayerStatus("Pulsa reproducir en los controles de radio para iniciar el audio.","ready");}},state.radioDelaySeconds*1000);}
+      else{try{await audio.play();setPlayerStatus("Vídeo y radio iniciados sin retraso añadido.","playing");}catch{setPlayerStatus("Vídeo iniciado; Safari requiere iniciar la radio manualmente.","ready");}}
+    }
+  }));
   app.querySelector("[data-player-dock-close]")?.addEventListener("click",()=>setDockOpen(false));
   app.querySelector("[data-player-dock-directory]")?.addEventListener("click",()=>{
     state.watchTab="radio";state.watchQuery="";render();
