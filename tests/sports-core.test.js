@@ -441,3 +441,41 @@ test("TheSportsDB conserva ficha de equipo si sus calendarios no están disponib
   assert.equal(result.scheduleAvailability.upcoming,false);
  }finally{globalThis.fetch=originalFetch;clearProviderCache();}
 });
+
+test("TheSportsDB calcula rendimiento reciente solo desde marcadores completos del equipo",async()=>{
+ clearProviderCache();
+ const originalFetch=globalThis.fetch;
+ globalThis.fetch=async url=>{
+  const value=String(url);
+  if(value.includes("lookupteam.php"))return{ok:true,json:async()=>({teams:[{idTeam:"133604",strTeam:"Equipo A"}]})};
+  if(value.includes("eventsnext.php"))return{ok:true,json:async()=>({events:[]})};
+  if(value.includes("eventslast.php"))return{ok:true,json:async()=>({results:[
+   {idEvent:"w",strSport:"Soccer",strEvent:"Equipo A vs B",strHomeTeam:"Equipo A",idHomeTeam:"133604",strAwayTeam:"B",dateEvent:"2026-12-10",intHomeScore:"3",intAwayScore:"1"},
+   {idEvent:"d",strSport:"Soccer",strEvent:"C vs Equipo A",strHomeTeam:"C",idHomeTeam:"2",strAwayTeam:"Equipo A",idAwayTeam:"133604",dateEvent:"2026-12-08",intHomeScore:"2",intAwayScore:"2"},
+   {idEvent:"l",strSport:"Soccer",strEvent:"Equipo A vs D",strHomeTeam:"Equipo A",idHomeTeam:"133604",strAwayTeam:"D",idAwayTeam:"4",dateEvent:"2026-12-06",intHomeScore:"0",intAwayScore:"1"}
+  ]})};
+  throw Error("Endpoint inesperado "+value);
+ };
+ try{
+  const result=await theSportsDbProvider.getEntityDetails({type:"team",id:"133604"});
+  assert.deepEqual(result.recentPerformance,{
+   matches:3,wins:1,draws:1,losses:1,goalsFor:5,goalsAgainst:4,goalDifference:1,form:["W","D","L"]
+  });
+ }finally{globalThis.fetch=originalFetch;clearProviderCache();}
+});
+
+test("TheSportsDB no calcula rendimiento si faltan marcadores verificables",async()=>{
+ clearProviderCache();
+ const originalFetch=globalThis.fetch;
+ globalThis.fetch=async url=>{
+  const value=String(url);
+  if(value.includes("lookupteam.php"))return{ok:true,json:async()=>({teams:[{idTeam:"133604",strTeam:"Equipo A"}]})};
+  if(value.includes("eventsnext.php"))return{ok:true,json:async()=>({events:[]})};
+  if(value.includes("eventslast.php"))return{ok:true,json:async()=>({results:[{idEvent:"x",strSport:"Soccer",strHomeTeam:"Equipo A",strAwayTeam:"B",dateEvent:"2026-12-10"}]})};
+  throw Error("Endpoint inesperado "+value);
+ };
+ try{
+  const result=await theSportsDbProvider.getEntityDetails({type:"team",id:"133604"});
+  assert.equal(result.recentPerformance,null);
+ }finally{globalThis.fetch=originalFetch;clearProviderCache();}
+});
