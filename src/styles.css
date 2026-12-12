@@ -132,3 +132,25 @@ h1 { font-size:clamp(29px,7vw,39px); line-height:1.08; letter-spacing:-1.6px; ma
 }
 
 .search-panel{margin-top:24px;padding:16px;border:1px solid var(--line);border-radius:18px;background:var(--panel)}.search-tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:18px}.search-tabs button{padding:10px 3px;border:1px solid var(--line);border-radius:10px;background:#0b1320;color:#9eafc2;font-size:10px}.search-tabs button.selected{background:#15332d;color:#7de5c2}.sports-search-form{display:grid;gap:13px}.search-input-wrap{display:grid;gap:8px;color:var(--muted);font-size:10px}.search-input-wrap input{min-height:46px;padding:12px;border:1px solid var(--line);border-radius:11px;background:#0b1320;color:#fff;font-size:14px}.search-submit{justify-content:center;width:100%;margin:0}.search-disclaimer,.search-limitation{color:var(--muted);font-size:10px;line-height:1.55}.search-result-card{display:flex;align-items:center;gap:12px;padding:14px 0;border-bottom:1px solid var(--line)}.search-result-mark{display:grid;place-items:center;flex:0 0 38px;height:38px;border-radius:12px;background:#1b2b3c}.search-result-info{display:grid;flex:1;gap:4px;min-width:0}.search-result-info strong{font-size:13px}.search-result-info small,.search-result-info span{color:var(--muted);font-size:9px}.search-result-info p{margin:2px 0;font-size:11px}.favorite-toggle,.favorite-row button{border:1px solid var(--line);border-radius:9px;background:#172235;color:#ffd36b;padding:7px 10px}.favorite-row{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}.favorite-row strong{flex:1;font-size:12px}.favorite-row small{color:var(--muted);font-size:9px}
+
+
+/* Official streaming directory */
+.watch-intro{display:flex;align-items:flex-start;gap:14px;margin-top:22px;padding:17px;border:1px solid rgba(49,214,160,.2);border-radius:17px;background:linear-gradient(120deg,#132c2b,#111d2b)}
+.watch-intro-mark{display:grid;place-items:center;flex:0 0 42px;height:42px;border-radius:13px;background:#1a443b;color:var(--green);font-size:19px}
+.watch-intro h2{margin:1px 0 6px;font-size:15px}.watch-intro p{margin:0;color:#aab8c9;font-size:11px;line-height:1.55}
+.watch-filters{display:grid;gap:13px;margin-top:17px;padding:16px;border:1px solid var(--line);border-radius:17px;background:var(--panel)}
+.watch-source-list{display:grid;gap:12px;margin-top:14px}
+.watch-source-card{padding:16px;border:1px solid var(--line);border-radius:16px;background:var(--panel)}
+.watch-source-top{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.watch-source-icon{display:grid;place-items:center;width:34px;height:34px;border-radius:11px;background:#18342f;color:var(--green)}
+.watch-official{padding:5px 8px;border-radius:8px;background:#14352d;color:#79dfbd;font-size:9px;font-weight:800}
+.watch-source-card h2{margin:13px 0 5px;font-size:16px}
+.watch-source-meta{margin:0;color:#91a0b5;font-size:10px}
+.watch-source-description{margin:12px 0;color:#d9e2ed;font-size:12px;line-height:1.55}
+.watch-source-limit{margin:0;padding:10px;border-radius:10px;background:#0b1320;color:#aab8c9;font-size:10px;line-height:1.55}
+.watch-source-limit strong{color:#e5edf5}
+.watch-open-link{display:flex;align-items:center;justify-content:space-between;margin-top:13px;padding:12px 13px;border-radius:11px;background:var(--green);color:#07150f;text-decoration:none;font-size:11px;font-weight:850}
+.watch-source-foot{display:block;margin-top:10px;color:#77869b;font-size:9px;line-height:1.45}
+.watch-safety-note{margin-top:24px;padding:15px;border:1px solid rgba(255,190,100,.18);border-radius:14px;background:#211c17}
+.watch-safety-note strong{font-size:11px;color:#ffc47a}.watch-safety-note p{margin:7px 0 0;color:#b9aa98;font-size:10px;line-height:1.6}
+@media(min-width:600px){.watch-filters{grid-template-columns:1fr 190px auto;align-items:end}.watch-filters .search-submit{width:auto;min-width:120px}.watch-source-list{grid-template-columns:repeat(2,minmax(0,1fr))}}
