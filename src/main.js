@@ -20,6 +20,10 @@ const ALERTED_KEY="mi-tv:alerted:v1";
 const ALERT_SNAPSHOT_KEY="mi-tv:alert-snapshot:v1";
 const RADIO_FAVORITES_KEY="mi-tv:radio-favorites:v1";
 const RADIO_RECENTS_KEY="mi-tv:radio-recents:v1";
+const VIDEO_VOLUME_KEY="mi-tv:video-volume:v1";
+const RADIO_VOLUME_KEY="mi-tv:radio-volume:v1";
+function readStoredVolume(key){try{const value=Number(localStorage.getItem(key));return Number.isFinite(value)&&localStorage.getItem(key)!==null?Math.min(1,Math.max(0,value)):1}catch{return 1}}
+function writeStoredVolume(key,value){try{localStorage.setItem(key,String(Math.min(1,Math.max(0,Number(value)||0))))}catch{}}
 function readLocalList(key){try{const value=JSON.parse(localStorage.getItem(key)||"[]");return Array.isArray(value)?value:[]}catch{return[]}}
 function writeLocalList(key,value){try{localStorage.setItem(key,JSON.stringify(value))}catch{}}
 function rememberRadioSource(id){if(!id)return;writeLocalList(RADIO_RECENTS_KEY,[id,...readLocalList(RADIO_RECENTS_KEY).filter(item=>item!==id)].slice(0,5))}
@@ -361,8 +365,8 @@ function playbackView() {
           </select>
         </div>
         <div class="player-dock-volumes">
-          <label>Vídeo <input id="player-video-volume" type="range" min="0" max="1" step="0.05" value="1"></label>
-          <label>Radio <input id="player-radio-volume" type="range" min="0" max="1" step="0.05" value="1"></label>
+          <label>Vídeo <input id="player-video-volume" type="range" min="0" max="1" step="0.05" value="${readStoredVolume(VIDEO_VOLUME_KEY)}"></label>
+          <label>Radio <input id="player-radio-volume" type="range" min="0" max="1" step="0.05" value="${readStoredVolume(RADIO_VOLUME_KEY)}"></label>
         </div>
         <div class="player-dock-actions">
           <button type="button" class="secondary-button" data-player-dock-directory>Buscar emisoras</button>
@@ -545,6 +549,9 @@ function render() {
     schedulePlayerDockHide();
   });
   const playerVideo=app.querySelector("#mi-tv-video");
+  if(playerVideo)playerVideo.volume=readStoredVolume(VIDEO_VOLUME_KEY);
+  const playerAudio=app.querySelector("#mi-tv-audio");
+  if(playerAudio)playerAudio.volume=readStoredVolume(RADIO_VOLUME_KEY);
   playerVideo?.addEventListener("playing",schedulePlayerDockHide);
   playerVideo?.addEventListener("pause",revealPlayerDock);
   playerVideo?.addEventListener("ended",revealPlayerDock);
@@ -559,10 +566,10 @@ function render() {
     state.selectedRadioSource=source;rememberRadioSource(source.id);state.showRadioPortal=false;state.playbackMode="radio";render();
   });
   app.querySelector("#player-video-volume")?.addEventListener("input",event=>{
-    const media=app.querySelector("#mi-tv-video");if(media)media.volume=Number(event.target.value);
+    const media=app.querySelector("#mi-tv-video");if(media)media.volume=Number(event.target.value);writeStoredVolume(VIDEO_VOLUME_KEY,event.target.value);
   });
   app.querySelector("#player-radio-volume")?.addEventListener("input",event=>{
-    const media=app.querySelector("#mi-tv-audio");if(media)media.volume=Number(event.target.value);
+    const media=app.querySelector("#mi-tv-audio");if(media)media.volume=Number(event.target.value);writeStoredVolume(RADIO_VOLUME_KEY,event.target.value);
   });
 
   app.querySelector("#player-radio-pick")?.addEventListener("change",event=>{
