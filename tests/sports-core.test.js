@@ -479,3 +479,40 @@ test("TheSportsDB no calcula rendimiento si faltan marcadores verificables",asyn
   assert.equal(result.recentPerformance,null);
  }finally{globalThis.fetch=originalFetch;clearProviderCache();}
 });
+
+test("TheSportsDB calcula enfrentamientos directos solo con equipos y marcadores coincidentes",async()=>{
+ clearProviderCache();
+ const originalFetch=globalThis.fetch;
+ const urls=[];
+ globalThis.fetch=async url=>{
+  const value=String(url);urls.push(value);
+  if(value.includes("eventslast.php?id=10"))return{ok:true,json:async()=>({results:[
+   {idEvent:"h1",strSport:"Soccer",strHomeTeam:"Equipo A",idHomeTeam:"10",strAwayTeam:"Equipo B",idAwayTeam:"20",strLeague:"Liga",dateEvent:"2026-12-01",intHomeScore:"2",intAwayScore:"1"},
+   {idEvent:"not-h2h",strSport:"Soccer",strHomeTeam:"Equipo A",idHomeTeam:"10",strAwayTeam:"Equipo C",idAwayTeam:"30",dateEvent:"2026-11-20",intHomeScore:"1",intAwayScore:"0"}
+  ]})};
+  if(value.includes("eventslast.php?id=20"))return{ok:true,json:async()=>({results:[
+   {idEvent:"h2",strSport:"Soccer",strHomeTeam:"Equipo B",idHomeTeam:"20",strAwayTeam:"Equipo A",idAwayTeam:"10",strLeague:"Copa",dateEvent:"2026-10-01",intHomeScore:"0",intAwayScore:"0"}
+  ]})};
+  throw Error("Endpoint inesperado "+value);
+ };
+ try{
+  const result=await theSportsDbProvider.getHeadToHead({teamA:{id:"10",name:"Equipo A"},teamB:{id:"20",name:"Equipo B"}});
+  assert.equal(result.summary.played,2);
+  assert.equal(result.summary.winsA,1);
+  assert.equal(result.summary.draws,1);
+  assert.equal(result.summary.winsB,0);
+  assert.equal(result.summary.goalsA,2);
+  assert.equal(result.summary.goalsB,1);
+  assert.equal(result.matches.length,2);
+  assert.ok(urls.some(url=>url.includes("eventslast.php?id=10")));
+  assert.ok(urls.some(url=>url.includes("eventslast.php?id=20")));
+ }finally{globalThis.fetch=originalFetch;clearProviderCache();}
+});
+test("TheSportsDB rechaza comparar un equipo consigo mismo",async()=>{
+ await assert.rejects(theSportsDbProvider.getHeadToHead({teamA:{id:"10",name:"Equipo A"},teamB:{id:"10",name:"Equipo A"}}),/dos equipos distintos/);
+});
+test("SportsSearchService delega comparaciones en el proveedor",async()=>{
+ const service=new SportsSearchService({searchEntities:async()=>({items:[]}),getHeadToHead:async args=>({summary:{played:1},teams:args})});
+ const result=await service.compare({teamA:{id:"1",name:"A"},teamB:{id:"2",name:"B"}});
+ assert.equal(result.summary.played,1);
+});
