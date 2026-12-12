@@ -562,3 +562,11 @@ h1 { font-size:clamp(29px,7vw,39px); line-height:1.08; letter-spacing:-1.6px; ma
 .comparison-match{display:grid;gap:5px;padding:12px;border:1px solid var(--border, #303541);border-radius:12px}
 .comparison-match span,.comparison-match small{font-size:.78rem;color:var(--muted, #a5adbb)}
 @media(max-width:420px){.comparison-panel{padding:14px}.comparison-selected{grid-template-columns:1fr}}
+
+/* Expanded match centre in the daily agenda */
+.event-analysis{display:grid;gap:0;padding:0 2px 14px}
+.event-analysis-block{margin-top:8px}
+.event-detail{padding-bottom:8px}
+.event-analysis .player-match-statistics-empty{border-style:dashed}
+.event-analysis .player-match-timeline p{overflow-wrap:anywhere}
+.event-analysis .player-lineup-columns>div{min-width:0}
