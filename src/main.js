@@ -280,7 +280,8 @@ function playbackView() {
   const showRadio = mode === "video-radio" || mode === "radio";
   const videoMuted = mode === "video-radio" || mode === "video-muted";
   return `
-    <div class="watch-mode-tabs" role="tablist" aria-label="Tipo de fuente"><button type="button" data-watch-tab="video">▶ Vídeo</button><button type="button" data-watch-tab="radio">♫ Radio española</button><button type="button" data-watch-tab="player" class="selected" aria-selected="true">▣ Reproductor</button></div>\n    <section class="welcome-row"><div><p class="eyebrow">REPRODUCTOR MULTIMEDIA</p><h1>Mi reproductor</h1></div><span class="section-note">FUENTES AUTORIZADAS</span></section>
+    <div class="watch-mode-tabs" role="tablist" aria-label="Tipo de fuente"><button type="button" data-watch-tab="video">▶ Vídeo</button><button type="button" data-watch-tab="radio">♫ Radio española</button><button type="button" data-watch-tab="player" class="selected" aria-selected="true">▣ Reproductor</button></div>
+    <section class="welcome-row"><div><p class="eyebrow">REPRODUCTOR MULTIMEDIA</p><h1>Mi reproductor</h1></div><span class="section-note">FUENTES AUTORIZADAS</span></section>
     <section class="watch-safety-note player-notice"><strong>Cómo funciona</strong><p>Introduce direcciones directas de vídeo o audio que tengas autorización para reproducir. Las páginas normales de emisoras o plataformas no son enlaces multimedia directos. Mi TV no extrae señales ni evita DRM, suscripciones o restricciones territoriales.</p></section>
     <section class="player-mode-panel">
       <h2>Modo de reproducción</h2>
