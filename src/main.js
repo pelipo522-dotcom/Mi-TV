@@ -76,8 +76,9 @@ function sportsPanelMarkup() {
       <div class="sports-results">${body}</div>
       ${sourceLine}
       <div class="provider-attributions">
-        <a href="https://www.thesportsdb.com/" target="_blank" rel="noopener noreferrer">Powered by TheSportsDB</a>
-        <a href="https://www.openligadb.de/en/license" target="_blank" rel="noopener noreferrer">Datos OpenLigaDB · ODbL 1.0</a>
+        <a href="https://www.thesportsdb.com/" target="_blank" rel="noopener noreferrer">TheSportsDB</a>
+        <a href="https://www.openligadb.de/en/license" target="_blank" rel="noopener noreferrer">OpenLigaDB · ODbL 1.0</a>
+        <a href="https://openf1.org/" target="_blank" rel="noopener noreferrer">OpenF1 · calendario F1</a>
       </div>
     </section>
   `;
@@ -99,7 +100,7 @@ function render() {
       <main class="main-content">
         <section class="welcome-row">
           <div><p class="eyebrow">TU CENTRO DEPORTIVO</p><h1>Todo el deporte.<br><span class="muted-heading">En un solo lugar.</span></h1></div>
-          <span class="live-indicator"><i></i> DATOS REALES</span>
+          <span class="live-indicator"><i></i> FUENTES PÚBLICAS</span>
         </section>
         <section class="feature-card" aria-labelledby="feature-title">
           <div class="feature-glow"></div>
@@ -176,6 +177,7 @@ async function refreshSports() {
 }
 
 render();
+refreshSports();
 
 if ("serviceWorker" in navigator && import.meta.env.PROD) {
   window.addEventListener("load", () => {
