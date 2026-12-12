@@ -274,3 +274,10 @@ h1 { font-size:clamp(29px,7vw,39px); line-height:1.08; letter-spacing:-1.6px; ma
  .player-quick-actions{display:grid;grid-template-columns:1fr 1fr}
  .player-quick-actions button{width:100%;padding:9px 7px;font-size:11px}
 }
+
+
+.player-radio-favorite-row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.player-radio-current{font-size:12px;color:var(--muted);font-weight:700;min-width:0;overflow-wrap:anywhere}
+.player-radio-favorite{min-height:40px;padding:8px 12px}
+.player-radio-favorite[aria-pressed="true"]{border-color:var(--accent);color:var(--accent)}
+@media(max-width:480px){.player-radio-favorite-row{align-items:stretch}.player-radio-favorite{width:100%}}
