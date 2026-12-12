@@ -20,6 +20,7 @@
  *   }>
  * }
  *
- * No production provider is connected in this initial stage.
+ * An adapter's presence does not imply complete coverage, real-time data,
+ * official status, or a service-level availability guarantee.
  */
 export const SPORTS_PROVIDER_CONTRACT_VERSION = "1.0.0";
