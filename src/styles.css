@@ -312,3 +312,10 @@ h1 { font-size:clamp(29px,7vw,39px); line-height:1.08; letter-spacing:-1.6px; ma
  .player-dock-modes button{font-size:10px;min-height:44px}
 }
 @media(prefers-reduced-motion:reduce){.player-dock-chevron,.player-bottom-dock{transition:none}}
+
+
+.player-status[data-state="loading"]{border-color:#8a6b32;color:#e8c77d}
+.player-status[data-state="ready"]{border-color:var(--line);color:var(--text)}
+.player-status[data-state="playing"]{border-color:#367c59;color:#8fe0b0}
+.player-status[data-state="paused"],.player-status[data-state="ended"]{color:var(--muted)}
+.player-status[data-state="error"]{border-color:#9b4545;color:#ffaaaa;background:#24171b}
