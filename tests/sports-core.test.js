@@ -340,7 +340,7 @@ test("TheSportsDB busca competiciones por país y normaliza la colección league
  clearProviderCache();
  const originalFetch=globalThis.fetch;
  globalThis.fetch=async url=>{
-  assert.match(String(url),/search_all_leagues\\.php\\?c=Spain&s=Soccer/);
+  assert.ok(String(url).includes("/search_all_leagues.php?c=Spain&s=Soccer"));
   return {ok:true,json:async()=>({leagues:[{idLeague:"4328",strLeague:"LaLiga",strSport:"Soccer",strCountry:"Spain"}]})};
  };
  try{
