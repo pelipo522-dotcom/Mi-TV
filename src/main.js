@@ -303,7 +303,9 @@ function playerEventKey(event){return event?event.providerId+":"+event.id:"";}
 function playerMatchFreshnessMarkup(){
   const checkedAt=state.playerMatchCheckedAt;
   if(!checkedAt)return '<span class="player-match-freshness is-unknown">Sin actualización automática todavía</span>';
-  const age=Math.max(0,Date.now()-Date.parse(checkedAt));
+  const parsed=Date.parse(checkedAt);
+  if(!Number.isFinite(parsed))return '<span class="player-match-freshness is-unknown">Hora de actualización no disponible</span>';
+  const age=Math.max(0,Date.now()-parsed);
   const seconds=Math.floor(age/1000);
   const freshness=age<=90000?"fresh":age<=180000?"delayed":"stale";
   const label=freshness==="fresh"?"Actualizado hace "+seconds+" s":freshness==="delayed"?"Datos posiblemente retrasados · "+seconds+" s":"Datos antiguos · "+Math.floor(seconds/60)+" min";
@@ -583,7 +585,7 @@ function render() {
     try{
       const result=await sportsServices.sports.getAgenda({from:state.selectedDate,sport:state.selectedSport});
       const latest=result.events.find(item=>playerEventKey(item)===state.playerEventKey);
-      state.playerMatchCheckedAt=result.checkedAt||new Date().toISOString();
+      state.playerMatchCheckedAt=result.providers.find(provider=>provider.id===state.playerEventKey.split(":")[0])?.checkedAt||result.checkedAt||null;
       if(latest){
         state.sportsResult={...state.sportsResult,events:[...state.sportsResult.events.filter(item=>playerEventKey(item)!==state.playerEventKey),latest],providers:result.providers,checkedAt:result.checkedAt,warnings:result.warnings};
         updatePlayerMatchCard();
@@ -605,6 +607,7 @@ function render() {
   playerMatchPick?.addEventListener("change",()=>{
     state.playerEventKey=playerMatchPick.value;
     const event=(state.sportsResult?.events||[]).find(item=>playerEventKey(item)===state.playerEventKey)||null;
+    state.playerMatchCheckedAt=state.sportsResult?.providers?.find(provider=>provider.id===event?.providerId)?.checkedAt||state.sportsResult?.checkedAt||null;
     const card=app.querySelector("#player-match-card");
     if(card)card.innerHTML=playerMatchOverlayMarkup(event);
   });
