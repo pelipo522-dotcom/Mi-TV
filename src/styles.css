@@ -322,3 +322,9 @@ h1 { font-size:clamp(29px,7vw,39px); line-height:1.08; letter-spacing:-1.6px; ma
 
 .player-retry-actions{display:flex;flex-wrap:wrap;gap:8px;margin:9px 2px 0}
 .player-retry-actions button{min-height:40px;flex:1 1 140px;justify-content:center}
+
+.player-diagnostic{margin:12px 0;padding:13px;border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--text);font-size:11px;line-height:1.55}
+.player-diagnostic[hidden]{display:none}
+.player-diagnostic strong{display:block;margin-bottom:7px;font-size:12px}
+.player-diagnostic ul{margin:0;padding-left:19px}
+.player-diagnostic li+li{margin-top:5px}
