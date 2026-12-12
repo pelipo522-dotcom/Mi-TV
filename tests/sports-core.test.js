@@ -233,7 +233,7 @@ test("la instantánea conserva y actualiza eventos por proveedor e identificador
 });
 
 
-import { searchWatchSources, watchSources } from "../src/features/watch/source-catalog.js";
+import { searchWatchSources, watchSources, searchRadioSources, radioSources } from "../src/features/watch/source-catalog.js";
 test("el directorio Ver solo publica destinos oficiales identificados",()=>{
  assert.ok(watchSources.length>=1);
  for(const source of watchSources){
@@ -256,4 +256,15 @@ test("el catálogo distingue UEFA.tv y el portal olímpico con límites explíci
  assert.match(uefa.limitation,/restricciones territoriales|territoriales/i);
  assert.equal(olympics.id,"olympics-channel");
  assert.match(olympics.limitation,/no es un canal permanente/i);
+});
+
+test("el directorio de radio contiene emisoras oficiales nacionales, andaluzas y locales",()=>{
+ assert.ok(radioSources.length>=4);
+ assert.ok(searchRadioSources("Andalucía").some(source=>source.id==="canal-sur-radio"));
+ assert.ok(searchRadioSources("Marbella").some(source=>source.id==="onda-cero-marbella"));
+ assert.ok(searchRadioSources("Tablero Deportivo").some(source=>source.id==="rne-audio"));
+ for(const source of radioSources){
+  assert.match(source.url,/^https:\/\//);
+  assert.ok(source.name&&source.provider&&source.scope&&source.description&&source.limitation);
+ }
 });
