@@ -263,6 +263,9 @@ test("el directorio de radio contiene emisoras oficiales nacionales, andaluzas y
  assert.ok(searchRadioSources("Andalucía").some(source=>source.id==="canal-sur-radio"));
  assert.ok(searchRadioSources("Marbella").some(source=>source.id==="onda-cero-marbella"));
  assert.ok(searchRadioSources("Tablero Deportivo").some(source=>source.id==="rne-audio"));
+ const rne=searchRadioSources("Tablero Deportivo").find(source=>source.id==="rne-audio");
+ assert.equal(rne.sportsProgramUrl,"https://www.rtve.es/play/audios/tablero-deportivo/");
+ assert.equal(rne.sportsProgramLabel,"Abrir Tablero Deportivo");
  assert.ok(searchRadioSources("Radio MARCA").some(source=>source.id==="radio-marca"));
  assert.ok(searchRadioSources("Tiempo de Juego").some(source=>source.id==="cope-tiempo-juego"));
  assert.ok(searchRadioSources("RAC1").some(source=>source.id==="rac1"));
