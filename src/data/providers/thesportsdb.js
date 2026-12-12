@@ -134,6 +134,76 @@ export const theSportsDbProvider = {
     };
     return {profile,checkedAt:new Date().toISOString(),provider:"TheSportsDB"};
   },
+  async getCompetitionDetails({id,season,signal}={}) {
+    if(!/^\\d+$/.test(String(id||""))) throw new TypeError("Identificador de competición no válido.");
+    const leagueUrl=new URL(`${BASE}/lookupleague.php`);
+    leagueUrl.searchParams.set("id",String(id));
+    const seasonsUrl=new URL(`${BASE}/search_all_seasons.php`);
+    seasonsUrl.searchParams.set("id",String(id));
+    const [leagueResult,seasonsResult]=await Promise.allSettled([
+      fetchJsonCached(leagueUrl,{signal},600000),
+      fetchJsonCached(seasonsUrl,{signal},600000)
+    ]);
+    const leagueRecord=leagueResult.status==="fulfilled"&&Array.isArray(leagueResult.value?.leagues)?leagueResult.value.leagues[0]:null;
+    if(!leagueRecord) return {competition:null,seasons:[],selectedSeason:null,standings:[],events:[],availability:{details:false,seasons:false,standings:false,fixtures:false},checkedAt:new Date().toISOString(),provider:"TheSportsDB"};
+    const seasonRecords=seasonsResult.status==="fulfilled"&&Array.isArray(seasonsResult.value?.seasons)?seasonsResult.value.seasons:[];
+    const seasons=seasonRecords.map(item=>String(item.strSeason||"").trim()).filter(Boolean);
+    const currentSeason=String(leagueRecord.strCurrentSeason||"").trim();
+    const selectedSeason=season&&seasons.includes(String(season))?String(season):currentSeason||seasons[0]||null;
+    const competition={
+      id:String(leagueRecord.idLeague||id),
+      name:leagueRecord.strLeague||null,
+      sport:leagueRecord.strSport||null,
+      country:leagueRecord.strCountry||null,
+      currentSeason:currentSeason||null,
+      description:leagueRecord.strDescriptionEN||null,
+      image:leagueRecord.strBadge||leagueRecord.strLogo||null,
+      website:leagueRecord.strWebsite||null
+    };
+    let tableResult={status:"rejected"};
+    let scheduleResult={status:"rejected"};
+    if(selectedSeason){
+      const requests=[];
+      if(String(competition.sport||"").toLowerCase().includes("soccer")){
+        const tableUrl=new URL(`${BASE}/lookuptable.php`);
+        tableUrl.searchParams.set("l",String(id));
+        tableUrl.searchParams.set("s",selectedSeason);
+        requests.push(fetchJsonCached(tableUrl,{signal},600000).then(value=>{tableResult={status:"fulfilled",value};}).catch(error=>{tableResult={status:"rejected",reason:error};}));
+      }
+      const scheduleUrl=new URL(`${BASE}/eventsseason.php`);
+      scheduleUrl.searchParams.set("id",String(id));
+      scheduleUrl.searchParams.set("s",selectedSeason);
+      requests.push(fetchJsonCached(scheduleUrl,{signal},600000).then(value=>{scheduleResult={status:"fulfilled",value};}).catch(error=>{scheduleResult={status:"rejected",reason:error};}));
+      await Promise.all(requests);
+    }
+    const rawTable=tableResult.status==="fulfilled"&&Array.isArray(tableResult.value?.table)?tableResult.value.table:[];
+    const standings=rawTable.map((row,index)=>({
+      position:Number(row.intRank??row.intPosition??index+1)||index+1,
+      team:row.strTeam||row.strTeamName||null,
+      played:Number(row.intPlayed??row.played)||0,
+      won:Number(row.intWin??row.intWins??row.won)||0,
+      drawn:Number(row.intDraw??row.intDraws??row.drawn)||0,
+      lost:Number(row.intLoss??row.intLosses??row.lost)||0,
+      goalsFor:Number(row.intGoalsFor??row.goalsFor)||0,
+      goalsAgainst:Number(row.intGoalsAgainst??row.goalsAgainst)||0,
+      goalDifference:Number(row.intGoalDifference??row.goalDifference)||0,
+      points:Number(row.intPoints??row.points)||0,
+      badge:row.strBadge||null
+    })).filter(row=>row.team);
+    const rawEvents=scheduleResult.status==="fulfilled"&&Array.isArray(scheduleResult.value?.events)?scheduleResult.value.events:[];
+    const events=rawEvents.map(mapEvent).filter(Boolean).sort((a,b)=>(a.startTime||"").localeCompare(b.startTime||""));
+    return {
+      competition,seasons,selectedSeason,standings,events,
+      availability:{
+        details:true,seasons:seasons.length>0,
+        standings:standings.length>0,
+        fixtures:events.length>0,
+        standingsUnsupported:tableResult.status==="rejected",
+        fixturesUnsupported:scheduleResult.status==="rejected"
+      },
+      checkedAt:new Date().toISOString(),provider:"TheSportsDB"
+    };
+  },
   async searchEntities({type,query,sport="all",signal}={}) {
     const q=String(query||"").trim();
     if(q.length<2) throw new TypeError("La búsqueda necesita al menos dos caracteres.");
@@ -144,7 +214,7 @@ export const theSportsDbProvider = {
     if(type==="player") url.searchParams.set("p",q);
     if(type==="league"){url.searchParams.set("c",q);if(sport!=="all")url.searchParams.set("s",({football:"Soccer",basketball:"Basketball",tennis:"Tennis",formula1:"Motorsport",motogp:"Motorsport",cycling:"Cycling"})[sport]||"");}
     const data=await fetchJsonCached(url,{signal},600000);
-    const key={team:"teams",player:"player",league:"countries",country:"countries"}[type];
+    const key={team:"teams",player:"player",league:"leagues",country:"countries"}[type];
     const records=Array.isArray(data?.[key])?data[key]:[];
     const items=type==="country"?records.filter(x=>String(x.name_en||x.name||"").toLowerCase().includes(q.toLowerCase())).map(x=>({strCountry:x.name_en||x.name})):records;
     return {items,checkedAt:new Date().toISOString(),provider:"TheSportsDB",limitation:type==="team"||type==="player"?"La API gratuita devuelve como máximo un resultado para estas búsquedas.":type==="league"?"Las competiciones se consultan por país y deporte; el proveedor limita los resultados.":"Listado de países sujeto al límite del catálogo gratuito."};
