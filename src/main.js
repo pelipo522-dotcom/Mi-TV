@@ -238,7 +238,7 @@ function competitionMarkup(){
  const result=state.competitionResult;
  if(!result)return "";
  const league=result.competition||{};
- const logo=league.image&&/^https?:\\/\\//i.test(league.image)?'<img class="competition-logo" src="'+escapeHtml(league.image)+'" alt="" loading="lazy">':"";
+ const logo=league.image&&/^https?:\/\//i.test(league.image)?'<img class="competition-logo" src="'+escapeHtml(league.image)+'" alt="" loading="lazy">':"";
  const seasonOptions=(result.seasons||[]).map(season=>'<option value="'+escapeHtml(season)+'" '+(season===result.selectedSeason?"selected":"")+'>'+escapeHtml(season)+'</option>').join("");
  const table=result.standings||[];
  const standings=table.length?'<div class="competition-table-wrap"><table class="competition-table"><thead><tr><th>#</th><th>Equipo</th><th>PJ</th><th>G</th><th>E</th><th>P</th><th>GF</th><th>GC</th><th>DG</th><th>Pts</th></tr></thead><tbody>'+table.map(row=>'<tr><td>'+escapeHtml(row.position)+'</td><td>'+escapeHtml(row.team)+'</td><td>'+escapeHtml(row.played)+'</td><td>'+escapeHtml(row.won)+'</td><td>'+escapeHtml(row.drawn)+'</td><td>'+escapeHtml(row.lost)+'</td><td>'+escapeHtml(row.goalsFor)+'</td><td>'+escapeHtml(row.goalsAgainst)+'</td><td>'+escapeHtml(row.goalDifference)+'</td><td><strong>'+escapeHtml(row.points)+'</strong></td></tr>').join("")+'</tbody></table></div>':'<p class="competition-empty">Esta competición no ofrece una clasificación en el nivel gratuito o el proveedor no ha devuelto una tabla para esta temporada. No se muestran posiciones estimadas.</p>';
@@ -251,7 +251,7 @@ function searchView(){
  const r=state.searchResult;
  const cards=(r?.results||[]).map(x=>{
   const key=x.type+":"+x.id,saved=state.favorites.some(f=>f.key===key);
-  const action=["team","player"].includes(x.type)&&/^\\d+$/.test(String(x.id))?'<button class="profile-open-button" data-profile-type="'+escapeHtml(x.type)+'" data-profile-id="'+escapeHtml(x.id)+'">Ver ficha completa →</button>':x.type==="league"&&/^\\d+$/.test(String(x.id))?'<button class="profile-open-button" data-competition-id="'+escapeHtml(x.id)+'">Abrir centro de competición →</button>':"";
+  const action=["team","player"].includes(x.type)&&/^\d+$/.test(String(x.id))?'<button class="profile-open-button" data-profile-type="'+escapeHtml(x.type)+'" data-profile-id="'+escapeHtml(x.id)+'">Ver ficha completa →</button>':x.type==="league"&&/^\d+$/.test(String(x.id))?'<button class="profile-open-button" data-competition-id="'+escapeHtml(x.id)+'">Abrir centro de competición →</button>':"";
   return '<article class="search-result-card"><div class="search-result-mark">'+(x.type==="team"?"⚽":x.type==="player"?"★":x.type==="league"?"🏆":"◎")+'</div><div class="search-result-info"><strong>'+escapeHtml(x.name)+'</strong><small>'+escapeHtml([x.sport,x.country].filter(Boolean).join(" · ")||x.type)+'</small>'+(x.description?'<p>'+escapeHtml(x.description)+'</p>':"")+'<span>Fuente: TheSportsDB</span>'+action+'</div><button class="favorite-toggle" data-favorite="'+escapeHtml(key)+'">'+(saved?"★":"☆")+'</button></article>';
  }).join("");
  const placeholder=state.searchType==="team"?"Ej. Real Madrid":state.searchType==="player"?"Ej. Carlos Alcaraz":state.searchType==="league"?"País, ej. Spain":"País, ej. Spain";
