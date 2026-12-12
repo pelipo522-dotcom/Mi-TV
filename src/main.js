@@ -76,7 +76,7 @@ function sportsPanelMarkup() {
       <div class="sports-results">${body}</div>
       ${sourceLine}
       <div class="provider-attributions">
-        <a href="https://sportscore.com/" target="_blank" rel="noopener noreferrer">Powered by SportScore</a>
+        <a href="https://www.thesportsdb.com/" target="_blank" rel="noopener noreferrer">Powered by TheSportsDB</a>
         <a href="https://www.openligadb.de/en/license" target="_blank" rel="noopener noreferrer">Datos OpenLigaDB · ODbL 1.0</a>
       </div>
     </section>
@@ -106,7 +106,7 @@ function render() {
           <div class="feature-content">
             <span class="feature-kicker">MI TV · DEPORTE EN VIVO</span>
             <h2 id="feature-title">Tu próxima emoción<br>empieza aquí.</h2>
-            <p>Partidos, competiciones y eventos deportivos con información clara y fuentes verificadas.</p>
+            <p>Fútbol, baloncesto, tenis y más deportes, con información y procedencia visibles.</p>
             <button class="primary-button" type="button" data-go="agenda">Explorar agenda <span>→</span></button>
           </div>
           <div class="feature-ball" aria-hidden="true">⚽</div>
@@ -165,7 +165,7 @@ async function refreshSports() {
   state.sportsError = null;
   render();
   try {
-    state.sportsResult = await sportsServices.sports.getAgenda({ sport: "football" });
+    state.sportsResult = await sportsServices.sports.getAgenda({ sport: "all" });
   } catch (error) {
     state.sportsError = "No se han podido consultar las fuentes. Comprueba la conexión e inténtalo de nuevo.";
     console.warn("Sports providers unavailable:", error);
