@@ -211,3 +211,23 @@ test("OpenF1 no genera eventos cuando se consulta otro deporte", async () => {
 import {SportsSearchService} from "../src/features/search/search-service.js";
 test("la búsqueda normaliza resultados del proveedor",async()=>{const s=new SportsSearchService({async searchEntities(){return{items:[{idTeam:"1",strTeam:"Real Madrid"}],provider:"TheSportsDB",checkedAt:"2026-12-12",limitation:"limitada"};}});const r=await s.search({type:"team",query:"Real Madrid"});assert.equal(r.results[0].name,"Real Madrid");assert.equal(r.limitation,"limitada");});
 test("la búsqueda exige dos caracteres",async()=>{const s=new SportsSearchService({async searchEntities(){throw Error("no");}});await assert.rejects(s.search({type:"team",query:"R"}),/dos caracteres/);});
+
+
+import { detectFavoriteEventUpdates, mergeEventSnapshot } from "../src/features/alerts/alert-service.js";
+test("alertas detectan inicio, cambio de marcador y final solo para favoritos",()=>{
+ const favorite=[{type:"team",name:"Equipo Á"}];
+ const base={providerId:"feed",id:"m1",title:"Equipo Á vs Equipo B",home:{name:"Equipo Á"},away:{name:"Equipo B"},competition:"Liga",score:{home:0,away:0}};
+ const previous=[{...base,status:"scheduled"}];
+ const current=[{...base,status:"finished",score:{home:2,away:1}}];
+ const updates=detectFavoriteEventUpdates(previous,current,favorite);
+ assert.deepEqual(updates.map(x=>x.type),["score_changed","finished"]);
+ assert.equal(detectFavoriteEventUpdates(previous,current,[{type:"team",name:"Otro"}]).length,0);
+});
+test("alertas no interpretan la primera observación como un gol",()=>{
+ const event={providerId:"feed",id:"m2",title:"Equipo A vs Equipo B",home:{name:"Equipo A"},away:{name:"Equipo B"},status:"live",score:{home:1,away:0}};
+ assert.deepEqual(detectFavoriteEventUpdates([], [event],[{type:"team",name:"Equipo A"}]),[]);
+});
+test("la instantánea conserva y actualiza eventos por proveedor e identificador",()=>{
+ const a={providerId:"a",id:"1",status:"scheduled"},b={providerId:"b",id:"1",status:"live"};
+ assert.deepEqual(mergeEventSnapshot([a],[{...a,status:"live"},b]),[{...a,status:"live"},b]);
+});
