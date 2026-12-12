@@ -17,8 +17,24 @@ test("normaliza un evento sin inventar datos ausentes", () => {
 
   assert.equal(event.title, "Equipo A vs Equipo B");
   assert.equal(event.startTime, null);
+  assert.equal(event.eventDate, null);
   assert.equal(event.score, null);
   assert.equal(event.providerId, "test-provider");
+});
+
+test("conserva una fecha sin inventar una hora", () => {
+  const event = normalizeEvent({
+    sport: "football",
+    eventDate: "2026-12-12",
+    status: "scheduled"
+  }, "test-provider");
+  assert.equal(event.eventDate, "2026-12-12");
+  assert.equal(event.startTime, null);
+});
+
+test("rechaza fechas incompletas o inválidas", () => {
+  const event = normalizeEvent({ sport: "football", eventDate: "2026-02-31" }, "test-provider");
+  assert.equal(event.eventDate, null);
 });
 
 test("rechaza deportes no admitidos y URL no seguras", () => {
