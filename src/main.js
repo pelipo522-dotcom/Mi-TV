@@ -1,5 +1,7 @@
 import "./styles.css";
 import { createSportsServices } from "./data/providers/index.js";
+import { SportsSearchService } from "./features/search/search-service.js";
+import { theSportsDbProvider } from "./data/providers/thesportsdb.js";
 
 const navigation = [
   { id: "home", label: "Inicio", icon: "⌂" },
@@ -9,6 +11,10 @@ const navigation = [
   { id: "more", label: "Más", icon: "•••" }
 ];
 const sportsServices = createSportsServices();
+const searchService = new SportsSearchService(theSportsDbProvider);
+const FAVORITES_KEY="mi-tv:favorites:v1";
+function getFavorites(){try{return JSON.parse(localStorage.getItem(FAVORITES_KEY)||"[]")}catch{return[]}}
+function setFavorites(v){try{localStorage.setItem(FAVORITES_KEY,JSON.stringify(v))}catch{}}
 const today = localDate(new Date());
 let agendaRequestId = 0;
 const state = {
@@ -18,7 +24,7 @@ const state = {
   sportsError: null,
   selectedDate: today,
   selectedSport: "all",
-  expandedEvent: null
+  expandedEvent:null,searchType:"team",searchQuery:"",searchSport:"all",searchLoading:false,searchError:null,searchResult:null,favorites:getFavorites()
 };
 
 function localDate(date) {
@@ -176,6 +182,16 @@ function agendaView() {
       <a href="https://openf1.org/" target="_blank" rel="noopener noreferrer">OpenF1</a>
     </div>`;
 }
+
+function searchView(){
+ const tabs=[["team","Equipos"],["player","Deportistas"],["league","Competiciones"],["country","Países"]];
+ const r=state.searchResult;
+ const cards=(r?.results||[]).map(x=>{const key=x.type+":"+x.id, saved=state.favorites.some(f=>f.key===key);return `<article class="search-result-card"><div class="search-result-mark">${x.type==="team"?"⚽":x.type==="player"?"★":x.type==="league"?"🏆":"◎"}</div><div class="search-result-info"><strong>${escapeHtml(x.name)}</strong><small>${escapeHtml([x.sport,x.country].filter(Boolean).join(" · ")||x.type)}</small>${x.description?`<p>${escapeHtml(x.description)}</p>`:""}<span>Fuente: TheSportsDB</span></div><button class="favorite-toggle" data-favorite="${escapeHtml(key)}">${saved?"★":"☆"}</button></article>`}).join("");
+ return `<section class="welcome-row"><div><p class="eyebrow">DESCUBRE EL DEPORTE</p><h1>Buscar</h1></div></section><section class="search-panel"><div class="search-tabs">${tabs.map(([id,label])=>`<button data-search-type="${id}" class="${state.searchType===id?"selected":""}">${label}</button>`).join("")}</div><form id="sports-search-form" class="sports-search-form"><label class="search-input-wrap">¿Qué quieres encontrar?<input id="sports-search-query" value="${escapeHtml(state.searchQuery)}" minlength="2" placeholder="${state.searchType==="team"?"Ej. Real Madrid":state.searchType==="player"?"Ej. Carlos Alcaraz":"País, ej. Spain"}" required></label>${state.searchType==="league"?'<label class="filter-label">Deporte<select id="search-sport"><option value="all">Todos</option><option value="football">Fútbol</option><option value="basketball">Baloncesto</option><option value="tennis">Tenis</option></select></label>':""}<button class="primary-button search-submit" type="submit" ${state.searchLoading?"disabled":""}>${state.searchLoading?"Buscando…":"Buscar →"}</button></form><p class="search-disclaimer">Resultados sujetos al catálogo y límites gratuitos de TheSportsDB.</p></section><section class="section-block"><div class="section-heading"><h2>${r?"Resultados: "+escapeHtml(r.query):"Explora el catálogo"}</h2></div>${state.searchLoading?'<p>Consultando…</p>':state.searchError?`<p class="sports-error">${escapeHtml(state.searchError)}</p>`:r?(cards||"<p>No hay coincidencias disponibles.</p>"):'<p class="sports-hint">Busca equipos, deportistas, competiciones por país o países.</p>'}${r?.limitation?`<p class="search-limitation">${escapeHtml(r.limitation)}</p>`:""}</section><section class="section-block"><div class="section-heading"><h2>Tus favoritos</h2><span class="section-note">EN ESTE DISPOSITIVO</span></div>${state.favorites.map(x=>`<div class="favorite-row"><strong>${escapeHtml(x.name)}</strong><small>${escapeHtml(x.type)}</small><button data-favorite="${escapeHtml(x.key)}">×</button></div>`).join("")||'<p class="sports-hint">Aún no tienes favoritos guardados.</p>'}</section><div class="provider-attributions"><a href="https://www.thesportsdb.com/docs/api" target="_blank" rel="noopener noreferrer">Documentación de TheSportsDB ↗</a></div>`;
+}
+async function doSearch(){state.searchLoading=true;state.searchError=null;render();try{state.searchResult=await searchService.search({type:state.searchType,query:state.searchQuery,sport:state.searchSport});}catch(e){state.searchError=e.message||"Error de búsqueda";}finally{state.searchLoading=false;render();}}
+function favoriteClick(key){const item=state.searchResult?.results.find(x=>x.type+":"+x.id===key),exists=state.favorites.some(x=>x.key===key);state.favorites=exists?state.favorites.filter(x=>x.key!==key):item?[...state.favorites,{key,id:item.id,type:item.type,name:item.name}]:state.favorites;setFavorites(state.favorites);render();}
+
 function placeholderView(id) {
   const content = {
     search: ["Buscar deporte", "Aquí llegará la búsqueda por equipo, deportista, país y competición."],
@@ -218,6 +234,7 @@ function render() {
   const app = document.querySelector("#app");
   const content = state.active === "home" ? homeView()
     : state.active === "agenda" ? agendaView()
+    : state.active === "search" ? searchView()
     : placeholderView(state.active);
   app.innerHTML = `
     <div class="app-shell">
@@ -235,6 +252,9 @@ function render() {
     render();
     if (state.active === "agenda" && !state.sportsResult) refreshSports();
   }));
+  app.querySelectorAll("[data-search-type]").forEach(b=>b.addEventListener("click",()=>{state.searchType=b.dataset.searchType;state.searchResult=null;state.searchError=null;render();}));
+  app.querySelector("#sports-search-form")?.addEventListener("submit",e=>{e.preventDefault();state.searchQuery=app.querySelector("#sports-search-query")?.value||"";state.searchSport=app.querySelector("#search-sport")?.value||"all";doSearch();});
+  app.querySelectorAll("[data-favorite]").forEach(b=>b.addEventListener("click",()=>favoriteClick(b.dataset.favorite)));
   app.querySelectorAll("[data-event]").forEach(button => button.addEventListener("click", () => {
     state.expandedEvent = state.expandedEvent === button.dataset.event ? null : button.dataset.event;
     render();
