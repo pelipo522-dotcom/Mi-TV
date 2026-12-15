@@ -1242,9 +1242,10 @@ if(state.alertsEnabled && "Notification" in window && Notification.permission===
 if ("serviceWorker" in navigator && import.meta.env.PROD) {
   window.addEventListener("load", async () => {
     try {
-      const hadController = Boolean(navigator.serviceWorker.controller);
+      let hadController = Boolean(navigator.serviceWorker.controller);
       navigator.serviceWorker.addEventListener("controllerchange", () => {
         if (hadController) window.location.reload();
+        hadController = true;
       });
       serviceWorkerRegistration = await navigator.serviceWorker.register(new URL("./sw.js", document.baseURI), { updateViaCache: "none" });
       await serviceWorkerRegistration.update();
