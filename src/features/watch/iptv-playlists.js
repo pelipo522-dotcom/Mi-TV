@@ -88,8 +88,7 @@ export const iptvPlaylists = [
     catalogUrl: "https://github.com/iptv-org/iptv/blob/master/PLAYLISTS.md",
     description: "Canales agrupados por región latinoamericana.",
     note: "Incluye emisiones de distintos países; pueden existir restricciones geográficas."
-  }
-
+  },
   {
     id: "iptv-org-worldwide",
     name: "Mundo · Todos los canales",
