@@ -1,10 +1,17 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { normalizeEvent, buildStandingsEvolution } from "../src/domain/sports.js";
+import { normalizeEvent, buildStandingsEvolution, eventLocalDay } from "../src/domain/sports.js";
 import { ProviderRegistry } from "../src/core/provider-registry.js";
 import { SportsRepository } from "../src/data/repositories/sports-repository.js";
 import { SportsService } from "../src/features/sports/sports-service.js";
 import { theSportsDbProvider } from "../src/data/providers/thesportsdb.js";
+
+test("la agenda agrupa eventos por fecha peninsular y no por fecha UTC", () => {
+  assert.equal(eventLocalDay({ startTime: "2026-12-15T23:30:00.000Z", eventDate: "2026-12-15" }), "2026-12-16");
+  assert.equal(eventLocalDay({ startTime: "2026-07-15T22:30:00.000Z", eventDate: "2026-07-15" }), "2026-07-16");
+  assert.equal(eventLocalDay({ eventDate: "2026-12-15" }), "2026-12-15");
+  assert.equal(eventLocalDay({ startTime: "fecha inválida", eventDate: "2026-12-15" }), "2026-12-15");
+});
 
 test("normaliza un evento sin inventar datos ausentes", () => {
   const event = normalizeEvent({
