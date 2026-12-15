@@ -4,6 +4,7 @@ import { SportsSearchService } from "./features/search/search-service.js";
 import { theSportsDbProvider } from "./data/providers/thesportsdb.js";
 import { detectFavoriteEventUpdates, mergeEventSnapshot } from "./features/alerts/alert-service.js";
 import { searchWatchSources, searchRadioSources } from "./features/watch/source-catalog.js";
+import { searchIptvPlaylists } from "./features/watch/iptv-playlists.js";
 
 const navigation = [
   { id: "home", label: "Inicio", icon: "⌂" },
@@ -688,6 +689,23 @@ function watchView() {
     <section class="section-block"><div class="section-heading"><h2>${videoMode?"Fuentes de vídeo":"Emisoras deportivas"}</h2><span class="section-note">${sources.length} RESULTADOS</span></div>
       <div class="watch-source-list">${cards || '<p class="sports-hint">No hay resultados que coincidan. Prueba con otro término.</p>'}</div>
     </section>
+
+    ${videoMode ? `
+    <section class="section-block iptv-playlists-section">
+      <div class="section-heading"><div><p class="eyebrow">LISTAS IPTV GRATUITAS</p><h2>Listas M3U públicas</h2></div><span class="section-note">SIN SUSCRIPCIÓN</span></div>
+      <p class="sports-hint">Añade estas listas a un reproductor IPTV compatible. En iPhone, Safari puede mostrar o descargar el archivo M3U en vez de reproducirlo; para ver los canales, abre el enlace con un reproductor compatible que ya tengas instalado.</p>
+      <div class="iptv-playlist-list">${searchIptvPlaylists(state.watchQuery).map(playlist => `
+        <article class="watch-source-card iptv-playlist-card">
+          <div class="watch-source-top"><span class="watch-source-icon">▤</span><span class="watch-official">✓ Lista pública</span></div>
+          <h3>${escapeHtml(playlist.name)}</h3>
+          <p class="watch-source-meta">${escapeHtml(playlist.provider)} · ${escapeHtml(playlist.region)} · ${escapeHtml(playlist.language)}</p>
+          <p class="watch-source-description">${escapeHtml(playlist.description)}</p>
+          <p class="watch-source-limit"><strong>Importante:</strong> ${escapeHtml(playlist.note)}</p>
+          <a class="watch-open-link" href="${escapeHtml(playlist.url)}" target="_blank" rel="noopener noreferrer">Abrir lista ${escapeHtml(playlist.format)} ↗</a>
+          <a class="watch-playlist-catalog" href="${escapeHtml(playlist.catalogUrl)}" target="_blank" rel="noopener noreferrer">Ver catálogo y proyecto de origen</a>
+        </article>`).join("") || '<p class="sports-hint">No hay listas que coincidan con la búsqueda.</p>'}</div>
+      <p class="search-disclaimer">Mi TV enlaza los archivos originales: no aloja canales, no convierte emisiones privadas y no garantiza que cada stream esté activo o tenga derechos de emisión en todos los países.</p>
+    </section>` : ""}
     <section class="watch-safety-note"><strong>Información importante</strong><p>${videoMode?"“Portal oficial” identifica al titular o distribuidor legítimo, no confirma que una competición concreta esté emitiéndose ahora. Los derechos y territorios pueden cambiar.":"Las emisoras pueden emitir programación general cuando no hay partidos. La disponibilidad de cada narración depende de la parrilla, los derechos y posibles restricciones territoriales."} Mi TV no extrae enlaces privados ni sortea bloqueos, DRM o suscripciones.</p></section>`;
 }
 function placeholderView(id) {
