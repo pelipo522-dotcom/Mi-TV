@@ -30,3 +30,10 @@ test("el service worker construye la caché desde su ámbito instalado", () => {
   assert.match(serviceWorker, /const CACHE_NAME = "mi-tv-shell-v2"/);
   assert.match(serviceWorker, /key\.startsWith\("mi-tv-shell-"\) && key !== CACHE_NAME/);
 });
+
+test("el service worker espera el guardado en caché y evita respuestas parciales", () => {
+  assert.match(serviceWorker, /await cache\.put\(event\.request, response\.clone\(\)\)/);
+  assert.match(serviceWorker, /response\.status === 200/);
+  assert.match(serviceWorker, /!event\.request\.headers\.has\("range"\)/);
+  assert.match(serviceWorker, /catch \(error\)/);
+});
