@@ -38,3 +38,12 @@ test("el service worker desplegado espera el guardado en caché y evita respuest
   assert.match(serviceWorker, /!event\.request\.headers\.has\("range"\)/);
   assert.match(serviceWorker, /catch \(error\)/);
 });
+
+test("las listas IPTV del directorio se cargan dentro del reproductor sin copiar enlaces", () => {
+  assert.match(main, /data-iptv-load/);
+  assert.match(main, /fetch\(playlist\.url/);
+  assert.match(main, /parseM3U\(text\)/);
+  assert.match(main, /data-iptv-load=.*Cargar canales en Mi TV|Cargar canales en Mi TV/);
+  assert.match(main, /data-iptv-clear/);
+  assert.match(main, /video\.play\(\)\.catch/);
+});
