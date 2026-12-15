@@ -1,0 +1,38 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { watchSources, radioSources, searchWatchSources, searchRadioSources } from "../src/features/watch/source-catalog.js";
+
+const unique = items => new Set(items.map(item => item.id)).size === items.length;
+
+test("el catálogo audiovisual contiene destinos oficiales variados", () => {
+  assert.ok(watchSources.length >= 10);
+  assert.ok(unique(watchSources));
+  assert.ok(watchSources.every(source => source.kind === "video"));
+  assert.ok(watchSources.every(source => source.status === "official"));
+  assert.ok(watchSources.every(source => source.url.startsWith("https://")));
+  for (const id of ["dazn-espana", "movistar-deportes", "eurosport", "esport3", "canal-sur-tv", "red-bull-tv", "nba-league-pass"]) {
+    assert.ok(watchSources.some(source => source.id === id), `Falta el destino ${id}`);
+  }
+});
+
+test("el catálogo diferencia explícitamente el acceso gratuito y de suscripción", () => {
+  const dazn = watchSources.find(source => source.id === "dazn-espana");
+  const movistar = watchSources.find(source => source.id === "movistar-deportes");
+  const redBull = watchSources.find(source => source.id === "red-bull-tv");
+  assert.match(dazn.access, /Mixto/);
+  assert.match(movistar.access, /Suscripción/);
+  assert.match(redBull.access, /Gratuito/);
+});
+
+test("los filtros del directorio audiovisual siguen funcionando", () => {
+  assert.ok(searchWatchSources({ query: "DAZN" }).some(source => source.id === "dazn-espana"));
+  assert.ok(searchWatchSources({ sport: "basketball" }).every(source => source.sports.includes("basketball")));
+  assert.ok(searchWatchSources({ query: "suscripción" }).length > 0);
+});
+
+test("las emisoras siguen siendo páginas oficiales y no streams inventados", () => {
+  assert.ok(radioSources.length >= 10);
+  assert.ok(unique(radioSources));
+  assert.ok(radioSources.every(source => source.url.startsWith("https://")));
+  assert.ok(searchRadioSources("").every(source => source.directStreamUrl === null));
+});
