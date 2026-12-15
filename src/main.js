@@ -5,6 +5,7 @@ import { theSportsDbProvider } from "./data/providers/thesportsdb.js";
 import { detectFavoriteEventUpdates, mergeEventSnapshot } from "./features/alerts/alert-service.js";
 import { searchWatchSources, searchRadioSources } from "./features/watch/source-catalog.js";
 import { searchIptvPlaylists } from "./features/watch/iptv-playlists.js";
+import { parseM3U } from "./features/watch/m3u-parser.js";
 
 const navigation = [
   { id: "home", label: "Inicio", icon: "⌂" },
@@ -63,7 +64,7 @@ const state = {
   sportsError: null,
   selectedDate: today,
   selectedSport: "all",
-  expandedEvent:null,searchType:"team",searchQuery:"",searchSport:"all",searchLoading:false,searchError:null,searchResult:null,profileResult:null,profileLoading:false,profileError:null,competitionResult:null,competitionLoading:false,competitionError:null,competitionAnalyticsTeamId:null,comparisonSelection:[],comparisonResult:null,comparisonLoading:false,comparisonError:null,favorites:getFavorites(),alertsEnabled:getAlertSetting(),alertedEventKeys:getAlerted(),alertSnapshot:getAlertSnapshot(),matchToastedKeys:getMatchToasted(),matchToasts:[],alertError:null,watchQuery:"",watchSport:"all",watchTab:"video",playbackMode:readPlaybackMode(),videoUrl:"",radioUrl:"",radioDelaySeconds:readRadioDelay(),selectedRadioSource:null,showRadioPortal:false,playbackError:"",playerEventKey:"",playerMatchCheckedAt:null,playerMatchRefreshState:"idle"
+  expandedEvent:null,searchType:"team",searchQuery:"",searchSport:"all",searchLoading:false,searchError:null,searchResult:null,profileResult:null,profileLoading:false,profileError:null,competitionResult:null,competitionLoading:false,competitionError:null,competitionAnalyticsTeamId:null,comparisonSelection:[],comparisonResult:null,comparisonLoading:false,comparisonError:null,favorites:getFavorites(),alertsEnabled:getAlertSetting(),alertedEventKeys:getAlerted(),alertSnapshot:getAlertSnapshot(),matchToastedKeys:getMatchToasted(),matchToasts:[],alertError:null,watchQuery:"",watchSport:"all",watchTab:"video",iptvImportedChannels:[],iptvImportError:"",iptvRejectedCount:0,playbackMode:readPlaybackMode(),videoUrl:"",radioUrl:"",radioDelaySeconds:readRadioDelay(),selectedRadioSource:null,showRadioPortal:false,playbackError:"",playerEventKey:"",playerMatchCheckedAt:null,playerMatchRefreshState:"idle"
 };
 const restoredRadioId=readLastRadioId();
 state.selectedRadioSource=restoredRadioId?searchRadioSources("").find(source=>source.id===restoredRadioId)||null:null;
@@ -518,6 +519,16 @@ function playerMatchOverlayMarkup(event){
     '<div class="player-match-update-row">'+playerMatchFreshnessMarkup()+'<button type="button" class="player-match-refresh" data-player-match-refresh>Actualizar</button></div>'+
   '</div>';
 }
+function iptvImportMarkup(){
+  const channels=state.iptvImportedChannels||[];
+  const options=channels.map((channel,index)=>'<option value="'+index+'">'+escapeHtml(channel.name)+(channel.group&&channel.group!=="Sin categoría"?' · '+escapeHtml(channel.group):"")+'</option>').join("");
+  return '<section class="section-block iptv-import-panel"><div class="section-heading"><div><p class="eyebrow">TU LISTA PERSONAL</p><h2>Importar lista M3U</h2></div><span class="section-note">LOCAL · PRIVADO</span></div>'+
+    '<p class="sports-hint">Descarga una lista M3U desde el directorio o selecciona un archivo .m3u desde Archivos en tu iPhone. El contenido se procesa en este dispositivo; no se sube a Mi TV ni a un servidor.</p>'+
+    '<label class="iptv-file-label">Seleccionar archivo M3U<input id="iptv-m3u-file" type="file" accept=".m3u,.m3u8,audio/x-mpegurl,application/vnd.apple.mpegurl"></label>'+
+    (state.iptvImportError?'<p class="player-error" role="alert">'+escapeHtml(state.iptvImportError)+'</p>':"")+
+    (channels.length?'<label class="player-match-picker">Canales importados ('+channels.length+')<select id="iptv-channel-pick"><option value="">Selecciona un canal…</option>'+options+'</select></label><p class="search-disclaimer">Se han omitido '+state.iptvRejectedCount+' direcciones no HTTPS. La reproducción depende del enlace, el territorio y la compatibilidad de Safari.</p><button type="button" class="secondary-button" data-iptv-clear>Vaciar lista importada</button>': '<p class="search-disclaimer">Todavía no has importado ninguna lista.</p>')+
+    '</section>';
+}
 function playbackView() {
   const availablePlayerEvents=(state.sportsResult?.events||[]).filter(event=>["live","scheduled","finished"].includes(event.status)).slice(0,100);
   const selectedPlayerEvent=availablePlayerEvents.find(event=>playerEventKey(event)===state.playerEventKey)||null;
@@ -584,6 +595,7 @@ function playbackView() {
       </label>
       <button class="primary-button" type="submit">Cargar fuentes</button>
     </form>
+    ${iptvImportMarkup()}
     ${state.playbackError ? `<p class="player-error" role="alert">${escapeHtml(state.playbackError)}</p>` : ""}
     <p id="player-status" class="player-status" role="status" aria-live="polite">Listo para cargar una fuente multimedia.</p>
     ${(state.videoUrl||state.radioUrl)?`<div class="player-retry-actions" aria-label="Herramientas de fuentes">${state.videoUrl?`<button type="button" class="secondary-button" data-player-retry="video">↻ Reintentar vídeo</button><button type="button" class="secondary-button" data-player-diagnose="video">ⓘ Diagnosticar vídeo</button>`:""}${state.radioUrl?`<button type="button" class="secondary-button" data-player-retry="radio">↻ Reintentar radio</button><button type="button" class="secondary-button" data-player-diagnose="radio">ⓘ Diagnosticar radio</button>`:""}</div>`:""}
@@ -766,6 +778,30 @@ function render() {
   app.querySelector("#toggle-alerts")?.addEventListener("click",toggleAlerts);
   app.querySelectorAll("[data-watch-tab]").forEach(button=>button.addEventListener("click",()=>{state.watchTab=button.dataset.watchTab;state.watchQuery="";render();}));
   app.querySelector("#watch-search-form")?.addEventListener("submit",event=>{event.preventDefault();state.watchQuery=app.querySelector("#watch-query")?.value||"";state.watchSport=app.querySelector("#watch-sport")?.value||state.watchSport;render();});
+  app.querySelector("#iptv-m3u-file")?.addEventListener("change",async event=>{
+    const file=event.target.files?.[0];
+    if(!file)return;
+    try{
+      if(file.size>10*1024*1024)throw new Error("El archivo supera el límite local de 10 MB.");
+      const parsed=parseM3U(await file.text());
+      if(!parsed.channels.length)throw new Error("No se encontraron canales con direcciones HTTPS reproducibles en el archivo.");
+      state.iptvImportedChannels=parsed.channels;
+      state.iptvRejectedCount=parsed.rejected;
+      state.iptvImportError="";
+    }catch(error){state.iptvImportError=error.message||"No se pudo leer la lista M3U.";}
+    render();
+  });
+  app.querySelector("#iptv-channel-pick")?.addEventListener("change",event=>{
+    const channel=state.iptvImportedChannels[Number(event.target.value)];
+    if(!channel)return;
+    state.videoUrl=channel.url;
+    state.playbackMode="video";savePlaybackMode(state.playbackMode);
+    state.playbackError="";
+    render();
+  });
+  app.querySelector("[data-iptv-clear]")?.addEventListener("click",()=>{
+    state.iptvImportedChannels=[];state.iptvRejectedCount=0;state.iptvImportError="";render();
+  });
   app.querySelectorAll("[data-radio-source]").forEach(button=>button.addEventListener("click",()=>{
     const source=searchRadioSources("").find(item=>item.id===button.dataset.radioSource);
     if(!source)return;
