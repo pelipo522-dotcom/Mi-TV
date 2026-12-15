@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { watchSources, radioSources, searchWatchSources, searchRadioSources } from "../src/features/watch/source-catalog.js";
+import { iptvPlaylists, searchIptvPlaylists } from "../src/features/watch/iptv-playlists.js";
 
 const unique = items => new Set(items.map(item => item.id)).size === items.length;
 
@@ -44,4 +45,15 @@ test("FIFA+ aparece como destino oficial gratuito y Teledeporte apunta al direct
   assert.match(fifa.access, /Gratuito/);
   assert.equal(fifa.url, "https://www.dazn.com/es-ES/fifaplus");
   assert.equal(teledeporte.url, "https://www.rtve.es/play/teledeporte/directo/");
+});
+
+test("el directorio IPTV contiene listas M3U/M3U8 públicas HTTPS y filtros", () => {
+  assert.ok(iptvPlaylists.length >= 6);
+  assert.ok(unique(iptvPlaylists));
+  assert.ok(iptvPlaylists.every(item => item.url.startsWith("https://")));
+  assert.ok(iptvPlaylists.every(item => ["M3U", "M3U8"].includes(item.format)));
+  assert.ok(iptvPlaylists.every(item => item.catalogUrl.startsWith("https://")));
+  assert.ok(searchIptvPlaylists("Marbella").some(item => item.id === "iptv-org-marbella"));
+  assert.ok(searchIptvPlaylists("español").some(item => item.id === "iptv-org-spanish"));
+  assert.ok(searchIptvPlaylists("no existe ningún filtro").length === 0);
 });
