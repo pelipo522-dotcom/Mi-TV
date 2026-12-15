@@ -1239,17 +1239,15 @@ document.addEventListener("visibilitychange", () => {
 
 if(state.alertsEnabled && "Notification" in window && Notification.permission==="granted"){alertPoller=setInterval(()=>{if(document.visibilityState==="visible")refreshSports();},60000);}
 if ("serviceWorker" in navigator && import.meta.env.PROD) {
-  window.addEventListener("load", async () => {
-    try {
-      let hadController = Boolean(navigator.serviceWorker.controller);
-      navigator.serviceWorker.addEventListener("controllerchange", () => {
-        if (hadController) window.location.reload();
-        hadController = true;
-      });
-      serviceWorkerRegistration = await navigator.serviceWorker.register(new URL("./sw.js", document.baseURI), { updateViaCache: "none" });
-      await serviceWorkerRegistration.update();
-    } catch (error) {
-      console.warn("No se pudo registrar o actualizar la aplicación:", error);
-    }
-  });
+  window.addEventListener("load", () => navigator.serviceWorker.register(new URL("./sw.js", document.baseURI)).then(async registration => {
+    let hadController = Boolean(navigator.serviceWorker.controller);
+    navigator.serviceWorker.addEventListener("controllerchange", () => {
+      if (hadController) window.location.reload();
+      hadController = true;
+    });
+    serviceWorkerRegistration = registration;
+    await checkApplicationUpdate();
+  }).catch(error => {
+    console.warn("No se pudo registrar o actualizar la aplicación:", error);
+  }));
 }
