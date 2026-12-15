@@ -61,10 +61,12 @@ test("el directorio IPTV contiene listas M3U/M3U8 públicas HTTPS y filtros", ()
 });
 
 test("el importador M3U conserva solo streams HTTPS y elimina duplicados", () => {
-  const result = parseM3U('#EXTM3U\n#EXTINF:-1 tvg-name="Canal Uno" group-title="Noticias",Canal Uno\nhttps://media.example/one.m3u8\n#EXTINF:-1,Canal inseguro\nhttp://media.example/two.m3u8\n#EXTINF:-1,Duplicado\nhttps://media.example/one.m3u8');
+  const result = parseM3U('#EXTM3U\n#EXTINF:-1 tvg-name="Canal Uno" tvg-logo="https://logos.example/one.png" group-title="Noticias",Canal Uno\nhttps://media.example/one.m3u8\n#EXTINF:-1 tvg-logo="http://logos.example/two.png",Canal inseguro\nhttp://media.example/two.m3u8\n#EXTINF:-1 tvg-logo="javascript:alert(1)",Duplicado\nhttps://media.example/one.m3u8');
   assert.equal(result.channels.length, 1);
   assert.equal(result.channels[0].name, "Canal Uno");
   assert.equal(result.channels[0].group, "Noticias");
+  assert.equal(result.channels[0].logo, "https://logos.example/one.png");
   assert.equal(result.rejected, 1);
+  assert.equal(parseM3U('#EXTM3U\n#EXTINF:-1 tvg-logo="http://logos.example/logo.png",Canal\nhttps://media.example/secure.m3u8').channels[0].logo, "");
   assert.equal(parseM3U("#EXTM3U\n#EXT-X-TARGETDURATION:6\nhttps://media.example/segment001.ts").channels.length, 0);
 });
