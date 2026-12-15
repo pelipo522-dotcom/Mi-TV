@@ -9,7 +9,7 @@ export const watchSources = [
     kind: "video", sports: ["football","basketball","tennis","cycling","other"],
     country: "España", language: "Español",
     url: "https://www.rtve.es/play/videos/directo/deportes/",
-    status: "official", access: "Acceso gratuito a contenidos disponibles",
+    status: "official", access: "Gratuito; contenidos sujetos a derechos y territorio",
     description: "Agenda deportiva y acceso a los directos publicados por RTVE.",
     limitation: "Los derechos y la disponibilidad cambian según competición y territorio."
   },
@@ -18,7 +18,7 @@ export const watchSources = [
     kind: "video", sports: ["football","basketball","tennis","cycling","other"],
     country: "España", language: "Español",
     url: "https://www.rtve.es/play/teledeporte/",
-    status: "official", access: "Acceso gratuito a la señal disponible",
+    status: "official", access: "Gratuito",
     description: "Canal deportivo de RTVE y su programación en directo.",
     limitation: "La programación cambia; no garantiza la emisión de un evento concreto."
   },
@@ -27,9 +27,72 @@ export const watchSources = [
     kind: "video", sports: ["football","basketball","tennis","cycling","other"],
     country: "España", language: "Español",
     url: "https://www.rtve.es/play/videos/directo/",
-    status: "official", access: "Acceso gratuito a contenidos disponibles",
+    status: "official", access: "Gratuito; contenidos sujetos a derechos y territorio",
     description: "Listado general de canales y emisiones en directo; permite localizar la señal deportiva cuando esté programada.",
     limitation: "No es un canal exclusivamente deportivo."
+  },
+  {
+    id: "dazn-espana", name: "DAZN España", provider: "DAZN",
+    kind: "video", sports: ["football","basketball","tennis","cycling","other"],
+    country: "España", language: "Español",
+    url: "https://www.dazn.com/es-ES/home",
+    status: "official", access: "Mixto: algunos contenidos seleccionados; la mayoría de competiciones requiere plan de pago",
+    description: "Plataforma deportiva con fútbol, baloncesto, motor y otros deportes. FIFA+ trasladó sus contenidos a DAZN; el catálogo FIFA+ existente mantiene contenidos gratuitos según la propia FIFA.",
+    limitation: "El acceso depende del plan, derechos, competición y territorio. Mi TV solo abre la plataforma oficial; no incluye ni activa suscripciones."
+  },
+  {
+    id: "movistar-deportes", name: "Movistar Plus+ · Deportes", provider: "Movistar Plus+",
+    kind: "video", sports: ["football","basketball","tennis","cycling","other"],
+    country: "España", language: "Español",
+    url: "https://www.movistarplus.es/deportes",
+    status: "official", access: "Suscripción; consultar planes vigentes",
+    description: "Portal deportivo oficial con programación y canales como M+ Vamos, Eurosport 1 y Eurosport 2, además de fútbol, baloncesto, tenis y motor.",
+    limitation: "La oferta y los derechos cambian por temporada y plan. Mi TV no incluye ni activa suscripciones."
+  },
+  {
+    id: "eurosport", name: "Eurosport España", provider: "Eurosport",
+    kind: "video", sports: ["football","basketball","tennis","cycling","other"],
+    country: "España", language: "Español",
+    url: "https://www.eurosport.es/",
+    status: "official", access: "Web con contenidos gratuitos; vídeo en directo sujeto a suscripción y derechos",
+    description: "Portal de deportes con noticias, resultados, vídeos y acceso a contenidos de ciclismo, tenis, fútbol, baloncesto, motor y deportes de invierno.",
+    limitation: "La disponibilidad de retransmisiones en directo depende del distribuidor, plan y territorio."
+  },
+  {
+    id: "esport3", name: "Esport3 · Directo", provider: "3Cat",
+    kind: "video", sports: ["football","basketball","tennis","cycling","other"],
+    country: "España · Cataluña", language: "Catalán",
+    url: "https://www.3cat.cat/3cat/directes/esport3/",
+    status: "official", access: "Gratuito; sujeto a derechos y territorio",
+    description: "Canal deportivo de 3Cat con emisiones y cobertura de fútbol, baloncesto, balonmano, motor, hockey, tenis y otros deportes.",
+    limitation: "La emisión concreta depende de la programación y de los derechos."
+  },
+  {
+    id: "canal-sur-tv", name: "Canal Sur · Directo TV", provider: "RTVA",
+    kind: "video", sports: ["football","basketball","other"],
+    country: "España · Andalucía", language: "Español",
+    url: "https://www.canalsur.es/television/directo-television/",
+    status: "official", access: "Gratuito",
+    description: "Acceso oficial a Canal Sur Televisión, Canal Sur 2 Accesible y Andalucía TV; incluye programación y espacios deportivos andaluces.",
+    limitation: "No es un canal exclusivamente deportivo y la disponibilidad de partidos depende de derechos."
+  },
+  {
+    id: "red-bull-tv", name: "Red Bull TV", provider: "Red Bull",
+    kind: "video", sports: ["cycling","other"],
+    country: "Internacional", language: "Multilingüe",
+    url: "https://www.redbull.tv/en_US",
+    status: "official", access: "Gratuito; disponibilidad según evento y territorio",
+    description: "Plataforma oficial con streaming 24/7, eventos seleccionados, deportes de acción, ciclismo, motor y Premier Padel.",
+    limitation: "No ofrece todas las competiciones ni todos los eventos en directo."
+  },
+  {
+    id: "nba-league-pass", name: "NBA League Pass", provider: "NBA",
+    kind: "video", sports: ["basketball"],
+    country: "Internacional", language: "Multilingüe",
+    url: "https://www.nba.com/league-pass-purchase",
+    status: "official", access: "Suscripción",
+    description: "Servicio oficial de la NBA para ver partidos en directo y bajo demanda.",
+    limitation: "Servicio de pago; pueden aplicarse restricciones territoriales y bloqueos por mercado."
   },
   {
     id: "uefa-tv", name: "UEFA.tv", provider: "UEFA",
