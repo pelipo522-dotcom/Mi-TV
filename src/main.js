@@ -194,9 +194,12 @@ function eventMarkup(event) {
 function providerStatusMarkup() {
   const providers = state.sportsResult?.providers || [];
   if (!providers.length) return "";
-  return `<div class="provider-status">Fuentes consultadas: ${providers.map(provider =>
-    `<span class="provider-pill ${provider.status === "ok" ? "ok" : "error"}">${escapeHtml(provider.id)} · ${provider.status === "ok" ? "disponible" : "sin conexión"}</span>`
-  ).join("")}</div>`;
+  const details = providers.map(provider => {
+    const note = provider.attribution?.limitation;
+    return `<span class="provider-pill ${provider.status === "ok" ? "ok" : "error"}">${escapeHtml(provider.id)} · ${provider.status === "ok" ? "disponible" : "sin conexión"}</span>`
+      + (note ? `<small class="provider-note">${escapeHtml(provider.attribution?.name || provider.id)}: ${escapeHtml(note)}</small>` : "");
+  }).join("");
+  return `<div class="provider-status">Fuentes consultadas: ${details}</div>`;
 }
 function resultsMarkup(limit = Infinity) {
   if (state.loadingSports) return '<div class="empty-state compact"><div class="loader"></div><h2>Consultando la agenda…</h2><p>Estamos solicitando información a las fuentes deportivas.</p></div>';
