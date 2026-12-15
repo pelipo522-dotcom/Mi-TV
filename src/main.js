@@ -792,6 +792,7 @@ function render() {
     render();
   });
   app.querySelector("#iptv-channel-pick")?.addEventListener("change",event=>{
+    if(event.target.value==="")return;
     const channel=state.iptvImportedChannels[Number(event.target.value)];
     if(!channel)return;
     state.videoUrl=channel.url;
