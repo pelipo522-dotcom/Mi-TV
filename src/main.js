@@ -710,7 +710,7 @@ function watchView() {
     ${videoMode ? `
     <section class="section-block iptv-playlists-section">
       <div class="section-heading"><div><p class="eyebrow">LISTAS IPTV GRATUITAS</p><h2>Listas M3U públicas</h2></div><span class="section-note">SIN SUSCRIPCIÓN</span></div>
-      <p class="sports-hint">Añade estas listas a un reproductor IPTV compatible. En iPhone, Safari puede mostrar o descargar el archivo M3U en vez de reproducirlo; para ver los canales, abre el enlace con un reproductor compatible que ya tengas instalado.</p>
+      <p class="sports-hint">Carga una lista pública y Mi TV mostrará sus canales para que elijas uno. Si Safari bloquea la lectura desde el origen (CORS), importa el archivo M3U desde Archivos. No se inicia la reproducción automáticamente.</p>
       <div class="iptv-playlist-list">${searchIptvPlaylists(state.watchQuery).map(playlist => `
         <article class="watch-source-card iptv-playlist-card">
           <div class="watch-source-top"><span class="watch-source-icon">▤</span><span class="watch-official">✓ Lista pública</span></div>
