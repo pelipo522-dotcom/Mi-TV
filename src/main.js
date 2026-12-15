@@ -1214,7 +1214,6 @@ refreshSports();
 const AUTO_REFRESH_MS = 15 * 60 * 1000;
 let lastAutomaticRefresh = Date.now();
 let serviceWorkerRegistration = null;
-let serviceWorkerUpdateTimer = null;
 async function checkApplicationUpdate() {
   if (!("serviceWorker" in navigator) || !import.meta.env.PROD) return;
   try {
@@ -1249,8 +1248,6 @@ if ("serviceWorker" in navigator && import.meta.env.PROD) {
       });
       serviceWorkerRegistration = await navigator.serviceWorker.register(new URL("./sw.js", document.baseURI), { updateViaCache: "none" });
       await serviceWorkerRegistration.update();
-      if (serviceWorkerUpdateTimer) clearInterval(serviceWorkerUpdateTimer);
-      serviceWorkerUpdateTimer = setInterval(checkApplicationUpdate, AUTO_REFRESH_MS);
     } catch (error) {
       console.warn("No se pudo registrar o actualizar la aplicación:", error);
     }
