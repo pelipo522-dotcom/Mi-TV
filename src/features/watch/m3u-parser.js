@@ -28,8 +28,7 @@ export function parseM3U(input) {
     if (line.startsWith("#")) continue;
     if (/^https:\/\//i.test(line)) {
       if (pending) channels.push({ ...pending, url: line });
-      else channels.push({ name: "Canal " + (channels.length + 1), logo: "", group: "Sin categoría", url: line });
-    } else if (/^[a-z][a-z0-9+.-]*:\/\//i.test(line)) {
+    } else if (pending && /^[a-z][a-z0-9+.-]*:\/\//i.test(line)) {
       rejected += 1;
     }
     pending = null;
