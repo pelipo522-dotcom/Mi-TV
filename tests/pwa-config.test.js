@@ -45,6 +45,10 @@ test("las listas IPTV muestran el directorio de canales y nunca reproducen autom
   assert.match(main, /parseM3U\(text\)/);
   assert.match(main, /Cargar canales en Mi TV/);
   assert.match(main, /class="iptv-channel-list"/);
+  assert.match(main, /class="iptv-channel-group"/);
+  assert.match(main, /groups\.size/);
+  assert.match(main, /Canales por grupo/);
+  assert.match(main, /groupIndex===0\?"open":""/);
   assert.match(main, /data-iptv-channel=/);
   assert.match(main, /Seleccionar/);
   assert.match(main, /Tras seleccionar un canal, tendrás que pulsar ▶ en el reproductor/);
