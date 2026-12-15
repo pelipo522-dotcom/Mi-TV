@@ -32,8 +32,11 @@ test("ESPN consulta varias ligas de fútbol y normaliza encuentros", async () =>
   };
   try {
     const result = await espnProvider.getEvents({ from: "2026-12-15", sport: "football" });
-    assert.ok(urls.length >= 10);
+    assert.ok(urls.length >= 30);
     assert.ok(urls.some(url => url.includes("/soccer/esp.1/scoreboard?dates=20261215")));
+    for (const league of ["esp.2","esp.copa_del_rey","esp.w.1","uefa.wchampions","ned.1","por.1","conmebol.sudamericana","concacaf.champions"]) {
+      assert.ok(urls.some(url => url.includes("/soccer/"+league+"/scoreboard")), `Falta la competición ${league}`);
+    }
     assert.equal(result.events.length, 1);
     assert.equal(result.events[0].competition, "LaLiga");
     assert.equal(result.events[0].country, "España");
@@ -78,7 +81,7 @@ test("ESPN no solicita ligas de fútbol al filtrar baloncesto", async () => {
   try {
     const result = await espnProvider.getEvents({ from: "2026-12-15", sport: "basketball" });
     assert.equal(result.events.length, 0);
-    assert.equal(urls.length, 2);
+    assert.equal(urls.length, 4);
     assert.ok(urls.every(url => url.includes("/basketball/")));
   } finally {
     globalThis.fetch = originalFetch;
