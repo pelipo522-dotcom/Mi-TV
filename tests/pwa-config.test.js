@@ -39,11 +39,16 @@ test("el service worker desplegado espera el guardado en caché y evita respuest
   assert.match(serviceWorker, /catch \(error\)/);
 });
 
-test("las listas IPTV del directorio se cargan dentro del reproductor sin copiar enlaces", () => {
+test("las listas IPTV muestran el directorio de canales y nunca reproducen automáticamente", () => {
   assert.match(main, /data-iptv-load/);
   assert.match(main, /fetch\(playlist\.url/);
   assert.match(main, /parseM3U\(text\)/);
-  assert.match(main, /data-iptv-load=.*Cargar canales en Mi TV|Cargar canales en Mi TV/);
-  assert.match(main, /data-iptv-clear/);
-  assert.match(main, /video\.play\(\)\.catch/);
+  assert.match(main, /Cargar canales en Mi TV/);
+  assert.match(main, /class="iptv-channel-list"/);
+  assert.match(main, /data-iptv-channel=/);
+  assert.match(main, /Seleccionar/);
+  assert.match(main, /Tras seleccionar un canal, tendrás que pulsar ▶ en el reproductor/);
+  const channelHandler = main.slice(main.indexOf('app.querySelectorAll("[data-iptv-channel]")'), main.indexOf('app.querySelector("[data-iptv-clear]")'));
+  assert.match(channelHandler, /state\.videoUrl=channel\.url/);
+  assert.doesNotMatch(channelHandler, /\.play\(/);
 });
