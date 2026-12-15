@@ -642,3 +642,16 @@ h1 { font-size:clamp(29px,7vw,39px); line-height:1.08; letter-spacing:-1.6px; ma
   .iptv-playlist-card .watch-open-link { width: 100%; justify-content: center; }
   .watch-playlist-catalog { margin-left: 0; }
 }
+
+
+/* IPTV: grupos de canales desplegables y cómodos en pantallas táctiles. */
+.iptv-channel-groups{display:grid;gap:10px;margin:14px 0}
+.iptv-channel-group{border:1px solid var(--border,rgba(148,163,184,.24));border-radius:14px;background:var(--surface,rgba(148,163,184,.06));overflow:hidden}
+.iptv-channel-group>summary{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 16px;cursor:pointer;list-style:none;font-weight:700}
+.iptv-channel-group>summary::-webkit-details-marker{display:none}
+.iptv-channel-group>summary:after{content:"＋";font-size:1.05rem;opacity:.7}
+.iptv-channel-group[open]>summary:after{content:"−"}
+.iptv-channel-group>summary small{margin-left:auto;color:var(--muted,#94a3b8);font-size:.82rem;font-weight:500;white-space:nowrap}
+.iptv-channel-group>.iptv-channel-list{display:grid;gap:7px;padding:0 10px 10px}
+.iptv-channel-group .iptv-channel-row{width:100%;min-height:58px}
+@media (max-width:520px){.iptv-channel-group>summary{padding:13px 12px}.iptv-channel-group>.iptv-channel-list{padding:0 8px 8px}}
