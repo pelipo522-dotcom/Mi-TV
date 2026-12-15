@@ -1,5 +1,6 @@
 import "./styles.css";
 import { createSportsServices } from "./data/providers/index.js";
+import { eventLocalDay as getEventLocalDay } from "./domain/sports.js";
 import { SportsSearchService } from "./features/search/search-service.js";
 import { theSportsDbProvider } from "./data/providers/thesportsdb.js";
 import { detectFavoriteEventUpdates, mergeEventSnapshot } from "./features/alerts/alert-service.js";
@@ -107,7 +108,7 @@ function statusLabel(status) {
   })[status] || "Sin confirmar";
 }
 function eventLocalDay(event) {
-  return event.eventDate || (event.startTime ? event.startTime.slice(0, 10) : null);
+  return getEventLocalDay(event);
 }
 function currentEvents() {
   const events = state.sportsResult?.events || [];
