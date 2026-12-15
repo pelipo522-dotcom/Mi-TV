@@ -5,7 +5,6 @@ import { ProviderRegistry } from "../src/core/provider-registry.js";
 import { SportsRepository } from "../src/data/repositories/sports-repository.js";
 import { SportsService } from "../src/features/sports/sports-service.js";
 import { theSportsDbProvider } from "../src/data/providers/thesportsdb.js";
-import { clearProviderCache } from "../src/data/providers/http-cache.js";
 
 test("normaliza un evento sin inventar datos ausentes", () => {
   const event = normalizeEvent({
