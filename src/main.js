@@ -194,7 +194,9 @@ function sportsPanelMarkup() {
       ${providerStatusMarkup()}
       <button class="text-link" type="button" data-go="agenda">Abrir agenda completa →</button>
       <div class="provider-attributions">
-        <a href="https://www.thesportsdb.com/" target="_blank" rel="noopener noreferrer">TheSportsDB</a>
+        <a href="https://site.api.espn.com/" target="_blank" rel="noopener noreferrer">ESPN · marcador público no oficial</a>
+        <a href="https://site.api.espn.com/" target="_blank" rel="noopener noreferrer">ESPN · marcador público no oficial</a>
+      <a href="https://www.thesportsdb.com/" target="_blank" rel="noopener noreferrer">TheSportsDB</a>
         <a href="https://www.openligadb.de/en/license" target="_blank" rel="noopener noreferrer">OpenLigaDB · ODbL 1.0</a>
         <a href="https://openf1.org/" target="_blank" rel="noopener noreferrer">OpenF1</a>
       </div>
