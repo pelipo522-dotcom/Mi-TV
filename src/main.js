@@ -717,7 +717,7 @@ function render() {
   app.querySelectorAll("[data-radio-source]").forEach(button=>button.addEventListener("click",()=>{
     const source=searchRadioSources("").find(item=>item.id===button.dataset.radioSource);
     if(!source)return;
-    state.selectedRadioSource=source;
+    state.selectedRadioSource=source;state.radioUrl="";
     rememberRadioSource(source.id);
     state.showRadioPortal=false;
     state.watchTab="player";
@@ -947,7 +947,7 @@ function render() {
   app.querySelector("#player-dock-favorite")?.addEventListener("change",event=>{
     const source=searchRadioSources("").find(item=>item.id===event.target.value);
     if(!source)return;
-    state.selectedRadioSource=source;rememberRadioSource(source.id);state.showRadioPortal=false;state.playbackMode="radio";savePlaybackMode(state.playbackMode);render();
+    state.selectedRadioSource=source;state.radioUrl="";rememberRadioSource(source.id);state.showRadioPortal=false;state.playbackMode="radio";savePlaybackMode(state.playbackMode);render();
   });
   app.querySelector("#player-video-volume")?.addEventListener("input",event=>{
     const media=app.querySelector("#mi-tv-video");if(media)media.volume=Number(event.target.value);writeStoredVolume(VIDEO_VOLUME_KEY,event.target.value);
@@ -959,7 +959,7 @@ function render() {
   app.querySelector("#player-radio-pick")?.addEventListener("change",event=>{
     const source=searchRadioSources("").find(item=>item.id===event.target.value);
     if(!source)return;
-    state.selectedRadioSource=source;
+    state.selectedRadioSource=source;state.radioUrl="";
     state.showRadioPortal=false;
     state.playbackMode="radio";savePlaybackMode(state.playbackMode);
     state.playbackError="";
