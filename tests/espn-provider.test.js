@@ -122,7 +122,7 @@ test("ESPN consulta un intervalo de hasta 30 días en una sola petición por lig
   globalThis.fetch = async url => { urls.push(String(url)); return response({ events: [] }); };
   try {
     await espnProvider.getEvents({ from: "2026-12-15", to: "2027-02-01", sport: "basketball" });
-    assert.equal(urls.length, 2);
+    assert.equal(urls.length, 4);
     assert.ok(urls.every(url => url.includes("dates=20261215-20270113")));
   } finally {
     globalThis.fetch = originalFetch;
