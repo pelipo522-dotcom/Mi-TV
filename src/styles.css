@@ -625,3 +625,20 @@ h1 { font-size:clamp(29px,7vw,39px); line-height:1.08; letter-spacing:-1.6px; ma
   .iptv-playlist-card .watch-open-link { width: 100%; justify-content: center; }
   .watch-playlist-catalog { margin-left: 0; }
 }
+
+
+/* Importación privada de listas M3U */
+.iptv-import-panel { margin-top: 1.25rem; }
+.iptv-file-label { display: grid; gap: .55rem; padding: 1rem; border: 1px dashed var(--border, #465064); border-radius: 14px; color: var(--text, inherit); font-weight: 650; }
+.iptv-file-label input { width: 100%; max-width: 100%; font: inherit; font-size: .9rem; }
+.iptv-import-panel .player-match-picker { margin-top: 1rem; }
+.iptv-import-panel .secondary-button { margin-top: .75rem; }
+.iptv-playlist-card h3 { margin: .25rem 0 .45rem; font-size: 1.05rem; }
+.iptv-playlist-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 1rem; }
+.iptv-playlist-card { min-width: 0; }
+.watch-playlist-catalog { display: inline-flex; margin: .65rem 0 0 .75rem; color: var(--muted, #aab4c3); font-size: .82rem; text-decoration: underline; text-underline-offset: 3px; }
+@media (max-width: 520px) {
+  .iptv-playlist-list { grid-template-columns: minmax(0, 1fr); }
+  .iptv-playlist-card .watch-open-link { width: 100%; justify-content: center; }
+  .watch-playlist-catalog { margin-left: 0; }
+}
