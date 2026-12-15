@@ -16,11 +16,12 @@ Public website endpoints: `https://site.api.espn.com/apis/site/v2/sports/{sport}
 Official documentation: https://www.thesportsdb.com/docs/api
 
 - Free V1 API key documented by the provider: `123`.
-- Daily schedule endpoint: `eventsday.php?d=YYYY-MM-DD`, with optional sport filter.
+- Daily schedule endpoint: `eventsday.php?d=YYYY-MM-DD`, with optional sport filter. Mi TV requests each date in the selected 30-day window, with a maximum of four concurrent requests; partial day failures do not discard successful days.
 - The official documentation lists a free result limit of 3 events for the day-schedule endpoint (not 3 requests per day) and a general free rate limit of 30 requests/minute. Premium raises the endpoint result limit substantially. The app must display that free-tier coverage may be incomplete.
 - The provider's own documentation says live scores and selected advanced functions are Premium; this integration is a fixture/day schedule source, not a guaranteed live-score feed.
 - Coverage varies by sport, league and event; an empty response does not prove that no event exists.
-- The app caches identical responses for 60 seconds and does not poll continuously.
+- The app caches identical daily responses for 10 minutes to reduce repeated calls against the free-tier quota. A 30-day window consumes up to 30 daily requests per selected sport/filter; changing filters or repeatedly refreshing after cache expiry can still encounter the provider's 30-requests/minute limit.
+- The agenda displays events grouped by date across the next 30 days, but the free tier's limit of three returned events per day can make coverage incomplete (up to 90 returned event records for one 30-day query).
 - Fan-created artwork is not assumed to be cleared for reuse.
 
 ## OpenLigaDB — optional German football supplement
@@ -58,6 +59,7 @@ Official documentation: https://openf1.org/docs/
 ## Technical limits
 
 - A public browser PWA cannot centrally enforce one shared IP quota across all users. Before a large public rollout, introduce a compliant shared cache/backend and review provider terms.
-- Current integration uses daily schedule queries; it does not promise minute-by-minute live scores.
+- The agenda requests a bounded 30-day window. ESPN receives a date range per configured league; TheSportsDB is queried once per day with up to four concurrent requests.
+- Current integration uses schedule queries; it does not promise minute-by-minute live scores.
 - Provider coverage, freshness, accuracy, errors and last-check time must remain visible.
 - External API schemas, CORS behavior and real responses still require end-to-end testing in a deployed browser.
