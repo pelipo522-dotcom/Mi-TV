@@ -104,14 +104,43 @@ function statusLabel(status) {
     postponed: "Aplazado", cancelled: "Cancelado", unknown: "Estado sin confirmar"
   })[status] || "Sin confirmar";
 }
+function eventLocalDay(event) {
+  return event.eventDate || (event.startTime ? event.startTime.slice(0, 10) : null);
+}
 function currentEvents() {
   const events = state.sportsResult?.events || [];
-  return events.filter(event => {
-    const eventDay = event.eventDate || (event.startTime ? event.startTime.slice(0, 10) : null);
-    const matchesDate = eventDay === state.selectedDate;
-    const matchesSport = state.selectedSport === "all" || event.sport === state.selectedSport;
-    return matchesDate && matchesSport;
-  });
+  return events.filter(event => eventLocalDay(event) === state.selectedDate
+    && (state.selectedSport === "all" || event.sport === state.selectedSport));
+}
+function rangeEvents() {
+  const end = addDays(state.selectedDate, 29);
+  return (state.sportsResult?.events || []).filter(event => {
+    const day = eventLocalDay(event);
+    return day && day >= state.selectedDate && day <= end
+      && (state.selectedSport === "all" || event.sport === state.selectedSport);
+  }).sort((a,b) => (eventLocalDay(a)||"").localeCompare(eventLocalDay(b)||"")
+    || (a.startTime||"").localeCompare(b.startTime||""));
+}
+function agendaRangeMarkup() {
+  if (state.loadingSports) return resultsMarkup();
+  if (state.sportsError) return resultsMarkup();
+  if (!state.sportsResult) return resultsMarkup();
+  const events = rangeEvents();
+  if (!events.length) return '<div class="empty-state compact"><div class="empty-icon">◷</div><h2>No hay eventos disponibles</h2><p>Las fuentes no han devuelto eventos para los próximos 30 días con este filtro. Esto no confirma que no haya competiciones.</p></div>';
+  const groups = new Map();
+  for (const event of events) {
+    const day = eventLocalDay(event);
+    if (!groups.has(day)) groups.set(day, []);
+    groups.get(day).push(event);
+  }
+  return [...groups.entries()].map(([day, items]) => `
+    <section class="agenda-day-group">
+      <button class="agenda-day-heading" type="button" data-agenda-day="${escapeHtml(day)}">
+        <strong>${escapeHtml(formatDate(day + "T12:00:00"))}</strong>
+        <span>${items.length} ${items.length === 1 ? "evento" : "eventos"} · Ver día →</span>
+      </button>
+      ${items.map(eventMarkup).join("")}
+    </section>`).join("");
 }
 function eventAnalysisMarkup(event){
  const statistics=Array.isArray(event.statistics)?event.statistics:[];
@@ -226,7 +255,7 @@ function agendaView() {
       </label>
     </section>
     <section class="agenda-summary">
-      <div><p class="eyebrow">EVENTOS ENCONTRADOS</p><strong>${currentEvents().length}</strong><span>para el día seleccionado</span></div>
+      <div><p class="eyebrow">EVENTOS ENCONTRADOS</p><strong>${rangeEvents().length}</strong><span>en los próximos 30 días</span></div>
       <button class="refresh-button" id="refresh-sports" type="button" ${state.loadingSports ? "disabled" : ""}>${state.loadingSports ? "Consultando…" : "Actualizar fuentes ↻"}</button>
     </section>
     <section class="section-block agenda-list">
@@ -741,7 +770,7 @@ function render() {
     if(!selected||!["live","scheduled"].includes(selected.status))return;
     playerMatchPolling=true;
     try{
-      const result=await sportsServices.sports.getAgenda({from:state.selectedDate,sport:state.selectedSport});
+      const result=await sportsServices.sports.getAgenda({from:state.selectedDate,to:addDays(state.selectedDate,29),sport:state.selectedSport});
       const latest=result.events.find(item=>playerEventKey(item)===state.playerEventKey);
       const providerStatus=result.providers.find(provider=>provider.id===state.playerEventKey.split(":")[0]);
       if(providerStatus?.status==="ok")state.playerMatchCheckedAt=providerStatus.checkedAt||result.checkedAt||state.playerMatchCheckedAt;
@@ -1079,6 +1108,7 @@ app.querySelector('[data-playback-action="resync-radio"]')?.addEventListener("cl
     render();
     refreshSports();
   };
+  app.querySelectorAll("[data-agenda-day]").forEach(button => button.addEventListener("click", () => changeDate(button.dataset.agendaDay)));
   app.querySelector("#agenda-date")?.addEventListener("change", event => changeDate(event.target.value));
   app.querySelector("#agenda-prev")?.addEventListener("click", () => changeDate(addDays(state.selectedDate, -1)));
   app.querySelector("#agenda-next")?.addEventListener("click", () => changeDate(addDays(state.selectedDate, 1)));
@@ -1100,6 +1130,7 @@ async function refreshSports() {
   try {
     const result = await sportsServices.sports.getAgenda({
       from: state.selectedDate,
+      to: addDays(state.selectedDate, 29),
       sport: state.selectedSport
     });
     if (requestId !== agendaRequestId) return;
