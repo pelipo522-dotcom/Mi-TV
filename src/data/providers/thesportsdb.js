@@ -129,7 +129,7 @@ export const theSportsDbProvider = {
       url.searchParams.set("d", day);
       if (mappedSport) url.searchParams.set("s", mappedSport);
       try {
-        const data = await fetchJsonCached(url, { signal }, 60_000);
+        const data = await fetchJsonCached(url, { signal }, 600_000);
         const rawEvents = Array.isArray(data?.events) ? data.events : [];
         return { day, events: rawEvents.map(mapEvent).filter(event => sport === "all" || event.sport === sport), failed: false };
       } catch {
