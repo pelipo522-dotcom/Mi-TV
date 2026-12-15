@@ -601,3 +601,13 @@ h1 { font-size:clamp(29px,7vw,39px); line-height:1.08; letter-spacing:-1.6px; ma
 .evolution-track{height:8px;border-radius:20px;background:rgba(255,255,255,.08);overflow:hidden}
 .evolution-track i{display:block;height:100%;border-radius:inherit;background:var(--accent)}
 @media(max-width:420px){.competition-evolution{padding:11px}.evolution-row{grid-template-columns:65px minmax(24px,1fr) 38px 32px;gap:6px;font-size:10px}}
+
+
+/* Upcoming 30-day agenda */
+.agenda-range-results{display:grid;gap:18px}
+.agenda-day-group{display:grid;gap:8px;min-width:0}
+.agenda-day-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;padding:11px 13px;border:1px solid var(--line);border-radius:12px;background:rgba(255,255,255,.035);color:var(--text);text-align:left;cursor:pointer}
+.agenda-day-heading strong{font-size:13px}
+.agenda-day-heading span{font-size:11px;color:var(--muted);white-space:nowrap}
+.agenda-day-heading:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+@media(max-width:420px){.agenda-day-heading{align-items:flex-start;flex-direction:column;gap:4px}}
