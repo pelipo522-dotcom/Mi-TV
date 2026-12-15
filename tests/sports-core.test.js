@@ -4,6 +4,8 @@ import { normalizeEvent, buildStandingsEvolution } from "../src/domain/sports.js
 import { ProviderRegistry } from "../src/core/provider-registry.js";
 import { SportsRepository } from "../src/data/repositories/sports-repository.js";
 import { SportsService } from "../src/features/sports/sports-service.js";
+import { theSportsDbProvider } from "../src/data/providers/thesportsdb.js";
+import { clearProviderCache } from "../src/data/providers/http-cache.js";
 
 test("normaliza un evento sin inventar datos ausentes", () => {
   const event = normalizeEvent({
@@ -584,4 +586,70 @@ test("la evolución por jornadas acumula solo resultados completos y no inventa 
  assert.deepEqual(team.snapshots.map(item=>item.points),[4,7]);
  assert.deepEqual(team.snapshots.map(item=>item.played),[2,3]);
  assert.deepEqual(team.snapshots.map(item=>item.goalDifference),[2,5]);
+});
+
+
+test("TheSportsDB recorre los 30 días solicitados con concurrencia máxima de cuatro", async () => {
+  clearProviderCache();
+  const originalFetch = globalThis.fetch;
+  const requestedDays = [];
+  let active = 0;
+  let maxActive = 0;
+  globalThis.fetch = async url => {
+    const value = new URL(String(url));
+    const day = value.searchParams.get("d");
+    requestedDays.push(day);
+    active++;
+    maxActive = Math.max(maxActive, active);
+    await new Promise(resolve => setTimeout(resolve, 1));
+    active--;
+    return { ok: true, json: async () => ({ events: [{
+      idEvent: day,
+      strSport: "Soccer",
+      strLeague: "Liga de prueba",
+      strEvent: "Equipo A vs Equipo B",
+      strHomeTeam: "Equipo A",
+      strAwayTeam: "Equipo B",
+      dateEvent: day
+    }] }) };
+  };
+  try {
+    const result = await theSportsDbProvider.getEvents({
+      from: "2026-12-15",
+      to: "2027-01-13",
+      sport: "football"
+    });
+    assert.equal(requestedDays.length, 30);
+    assert.equal(new Set(requestedDays).size, 30);
+    assert.equal(result.events.length, 30);
+    assert.ok(maxActive <= 4);
+    assert.equal(result.events[0].eventDate, "2026-12-15");
+    assert.equal(result.events.at(-1).eventDate, "2027-01-13");
+  } finally {
+    globalThis.fetch = originalFetch;
+    clearProviderCache();
+  }
+});
+
+test("TheSportsDB limita a 30 días aunque se solicite un periodo mayor", async () => {
+  clearProviderCache();
+  const originalFetch = globalThis.fetch;
+  const requestedDays = [];
+  globalThis.fetch = async url => {
+    requestedDays.push(new URL(String(url)).searchParams.get("d"));
+    return { ok: true, json: async () => ({ events: [] }) };
+  };
+  try {
+    await theSportsDbProvider.getEvents({
+      from: "2026-12-15",
+      to: "2027-03-01",
+      sport: "football"
+    });
+    assert.equal(requestedDays.length, 30);
+    assert.equal(requestedDays[0], "2026-12-15");
+    assert.equal(requestedDays.at(-1), "2027-01-13");
+  } finally {
+    globalThis.fetch = originalFetch;
+    clearProviderCache();
+  }
 });
