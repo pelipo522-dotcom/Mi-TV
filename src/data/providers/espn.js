@@ -28,10 +28,23 @@ const LEAGUES = {
   ]
 };
 
-function dateKey(value) {
-  const date = value ? new Date(value) : new Date();
-  const valid = Number.isNaN(date.getTime()) ? new Date() : date;
-  return valid.toISOString().slice(0, 10).replaceAll("-", "");
+function dateOnly(value, fallback = new Date()) {
+  if (typeof value === "string" && /^\\d{4}-\\d{2}-\\d{2}$/.test(value)) return value;
+  const date = value ? new Date(value) : fallback;
+  return Number.isNaN(date.getTime()) ? fallback.toISOString().slice(0, 10) : date.toISOString().slice(0, 10);
+}
+
+function dateRange(from, to) {
+  const start = dateOnly(from);
+  const end = dateOnly(to, new Date(start + "T12:00:00Z"));
+  const startDate = new Date(start + "T12:00:00Z");
+  const endDate = new Date(end + "T12:00:00Z");
+  if (endDate < startDate) return { start, end: start };
+  const maxEnd = new Date(startDate);
+  maxEnd.setUTCDate(maxEnd.getUTCDate() + 29);
+  const boundedEnd = endDate > maxEnd ? maxEnd : endDate;
+  const compact = value => value.replaceAll("-", "");
+  return { start, end: boundedEnd.toISOString().slice(0, 10), query: compact(start) === compact(boundedEnd.toISOString().slice(0, 10)) ? compact(start) : compact(start) + "-" + compact(boundedEnd.toISOString().slice(0, 10)) };
 }
 
 function numericScore(value) {
@@ -110,7 +123,7 @@ async function mapWithConcurrency(items, limit, worker) {
 export const espnProvider = {
   id: "espn",
   capabilities: ["football", "basketball", "fixtures", "results", "public-scoreboards"],
-  async getEvents({ from, sport = "all", signal } = {}) {
+  async getEvents({ from, to, sport = "all", signal } = {}) {
     const selected = sport === "all"
       ? [...LEAGUES.football, ...LEAGUES.basketball]
       : (LEAGUES[sport] || []);
@@ -122,10 +135,10 @@ export const espnProvider = {
       };
     }
 
-    const day = dateKey(from);
+    const range = dateRange(from, to);
     const results = await mapWithConcurrency(selected, 4, async league => {
       const url = new URL(`${BASE}/${league[0]}/${league[1]}/scoreboard`);
-      url.searchParams.set("dates", day);
+      url.searchParams.set("dates", range.query);
       try {
         const data = await fetchJsonCached(url, { signal }, TTL);
         const events = Array.isArray(data?.events) ? data.events : [];
@@ -147,7 +160,7 @@ export const espnProvider = {
       attribution: {
         name: "ESPN public scoreboard (integración comunitaria no oficial)",
         url: "https://www.espn.com/",
-        limitation: `Cobertura parcial: ${failed} de ${selected.length} competiciones no respondieron. El endpoint público no ofrece SLA y su esquema puede cambiar.`
+        limitation: `Cobertura ${failed ? "parcial" : "consultada"}: ${failed} de ${selected.length} competiciones no respondieron. Periodo solicitado: ${range.start} a ${range.end}. El endpoint público no ofrece SLA y su esquema puede cambiar.`
       }
     };
   }
