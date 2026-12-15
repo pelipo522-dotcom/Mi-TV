@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { watchSources, radioSources, searchWatchSources, searchRadioSources } from "../src/features/watch/source-catalog.js";
 import { iptvPlaylists, searchIptvPlaylists } from "../src/features/watch/iptv-playlists.js";
+import { parseM3U } from "../src/features/watch/m3u-parser.js";
 
 const unique = items => new Set(items.map(item => item.id)).size === items.length;
 
@@ -56,4 +57,12 @@ test("el directorio IPTV contiene listas M3U/M3U8 públicas HTTPS y filtros", ()
   assert.ok(searchIptvPlaylists("Marbella").some(item => item.id === "iptv-org-marbella"));
   assert.ok(searchIptvPlaylists("español").some(item => item.id === "iptv-org-spanish"));
   assert.ok(searchIptvPlaylists("no existe ningún filtro").length === 0);
+});
+
+test("el importador M3U conserva solo streams HTTPS y elimina duplicados", () => {
+  const result = parseM3U('#EXTM3U\n#EXTINF:-1 tvg-name="Canal Uno" group-title="Noticias",Canal Uno\nhttps://media.example/one.m3u8\n#EXTINF:-1,Canal inseguro\nhttp://media.example/two.m3u8\n#EXTINF:-1,Duplicado\nhttps://media.example/one.m3u8');
+  assert.equal(result.channels.length, 1);
+  assert.equal(result.channels[0].name, "Canal Uno");
+  assert.equal(result.channels[0].group, "Noticias");
+  assert.equal(result.rejected, 1);
 });
