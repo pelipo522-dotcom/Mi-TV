@@ -25,19 +25,29 @@ self.addEventListener("fetch", event => {
   if (url.origin !== self.location.origin) return;
   const appRoot = new URL("./", self.registration.scope);
   const fallback = new URL("./index.html", self.registration.scope).href;
-  event.respondWith(
-    fetch(event.request).then(response => {
-      if (response.ok && event.request.mode !== "navigate") {
-        const copy = response.clone();
-        caches.open(CACHE_NAME).then(cache => cache.put(event.request, copy));
+  event.respondWith((async () => {
+    try {
+      const response = await fetch(event.request);
+      // Cache only complete successful responses. Partial (Range) responses
+      // cannot be stored with Cache.put and are commonly used by media players.
+      if (response.status === 200 && !event.request.headers.has("range") && event.request.mode !== "navigate") {
+        try {
+          const cache = await caches.open(CACHE_NAME);
+          await cache.put(event.request, response.clone());
+        } catch (error) {
+          // A cache/quota failure must not break an otherwise valid network response.
+          console.warn("No se pudo guardar el recurso en caché:", error);
+        }
       }
       return response;
-    }).catch(() => caches.match(event.request).then(cached => {
+    } catch {
+      const cached = await caches.match(event.request);
       if (cached) return cached;
       if (event.request.mode === "navigate" && url.origin === appRoot.origin) {
-        return caches.match(fallback);
+        const shell = await caches.match(fallback);
+        if (shell) return shell;
       }
       return Response.error();
-    }))
-  );
+    }
+  })());
 });
