@@ -98,3 +98,15 @@ test("ESPN no inventa partidos para deportes sin cobertura configurada", async (
     globalThis.fetch = originalFetch;
   }
 });
+
+import { createSportsServices } from "../src/data/providers/index.js";
+
+test("la agenda registra ESPN por defecto y deja OpenLigaDB como suplemento opcional", () => {
+  const defaults = createSportsServices().registry.list().map(provider => provider.id);
+  const withGermanSupplement = createSportsServices({ includeOpenLigaDB: true }).registry.list().map(provider => provider.id);
+  assert.ok(defaults.includes("espn"));
+  assert.ok(defaults.includes("thesportsdb"));
+  assert.ok(defaults.includes("openf1"));
+  assert.equal(defaults.includes("openligadb"), false);
+  assert.ok(withGermanSupplement.includes("openligadb"));
+});
