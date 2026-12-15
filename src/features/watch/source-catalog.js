@@ -17,7 +17,7 @@ export const watchSources = [
     id: "teledeporte", name: "Teledeporte · Directo", provider: "RTVE",
     kind: "video", sports: ["football","basketball","tennis","cycling","other"],
     country: "España", language: "Español",
-    url: "https://www.rtve.es/play/teledeporte/",
+    url: "https://www.rtve.es/play/teledeporte/directo/",
     status: "official", access: "Gratuito",
     description: "Canal deportivo de RTVE y su programación en directo.",
     limitation: "La programación cambia; no garantiza la emisión de un evento concreto."
@@ -39,6 +39,15 @@ export const watchSources = [
     status: "official", access: "Mixto: algunos contenidos seleccionados; la mayoría de competiciones requiere plan de pago",
     description: "Plataforma deportiva con fútbol, baloncesto, motor y otros deportes. FIFA+ trasladó sus contenidos a DAZN; el catálogo FIFA+ existente mantiene contenidos gratuitos según la propia FIFA.",
     limitation: "El acceso depende del plan, derechos, competición y territorio. Mi TV solo abre la plataforma oficial; no incluye ni activa suscripciones."
+  },
+  {
+    id: "fifa-plus-dazn", name: "FIFA+ en DAZN · Gratis", provider: "FIFA / DAZN",
+    kind: "video", sports: ["football"],
+    country: "Internacional", language: "Multilingüe",
+    url: "https://www.dazn.com/es-ES/fifaplus",
+    status: "official", access: "Gratuito; puede requerir registro",
+    description: "Fútbol internacional en directo seleccionado, archivo histórico y contenidos de FIFA+ disponibles gratuitamente en DAZN.",
+    limitation: "No ofrece todos los partidos ni todas las competiciones; la disponibilidad depende del catálogo y territorio."
   },
   {
     id: "movistar-deportes", name: "Movistar Plus+ · Deportes", provider: "Movistar Plus+",
