@@ -36,3 +36,12 @@ test("las emisoras siguen siendo páginas oficiales y no streams inventados", ()
   assert.ok(radioSources.every(source => source.url.startsWith("https://")));
   assert.ok(searchRadioSources("").every(source => source.directStreamUrl === null));
 });
+
+test("FIFA+ aparece como destino oficial gratuito y Teledeporte apunta al directo", () => {
+  const fifa = watchSources.find(source => source.id === "fifa-plus-dazn");
+  const teledeporte = watchSources.find(source => source.id === "teledeporte");
+  assert.ok(fifa);
+  assert.match(fifa.access, /Gratuito/);
+  assert.equal(fifa.url, "https://www.dazn.com/es-ES/fifaplus");
+  assert.equal(teledeporte.url, "https://www.rtve.es/play/teledeporte/directo/");
+});
