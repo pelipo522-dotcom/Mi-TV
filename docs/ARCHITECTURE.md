@@ -2,7 +2,7 @@
 
 ## Current implementation
 
-The sports domain, provider registry, repository boundary and agenda service are implemented. The active registry connects TheSportsDB, OpenF1 and (by default) OpenLigaDB. Each adapter is isolated behind the provider contract. SportScore remains inactive until its endpoint, schema and access conditions can be verified against reliable documentation.
+The sports domain, provider registry, repository boundary and agenda service are implemented. The default registry connects ESPN's public scoreboards, TheSportsDB and OpenF1. OpenLigaDB is optional and disabled by default because its current adapter is focused on German Bundesliga data, not international coverage. SportScore remains inactive until its endpoint, schema and access conditions can be verified against reliable documentation.
 
 ## Data flow
 
@@ -20,11 +20,22 @@ SportsService
 SportsRepository
    |
 ProviderRegistry
-   |---- TheSportsDB (limited free daily schedule)
-   |---- OpenLigaDB (selected community football data)
-   |---- OpenF1 (Grand Prix meeting calendar)
+   |---- ESPN public scoreboard (best-effort, undocumented; football and basketball)
+   |---- TheSportsDB (limited free daily multi-sport schedule and catalog)
+   |---- OpenF1 (Grand Prix meeting calendar, not live timing)
+   |---- OpenLigaDB (optional German football supplement)
    |---- SportScore (inactive / unverified)
 ```
+
+## ESPN public scoreboard integration
+
+The ESPN adapter queries public website scoreboard endpoints for LaLiga, Premier League, Bundesliga, Serie A, Ligue 1, UEFA Champions League, Europa League, Conference League, MLS, Liga MX, Brasileirão, Argentina's Liga Profesional, Copa Libertadores, NBA and WNBA.
+
+- Requests are limited to four in parallel and cached locally for 60 seconds.
+- A failed competition does not discard successful responses from other competitions.
+- The endpoints are undocumented public website endpoints, not a stable developer API with an SLA. Schema, availability, CORS and permitted reuse may change.
+- Automated tests use controlled fixtures. They validate normalization and failure handling, not live upstream availability.
+- Actual responses and browser CORS must be verified in deployed Safari before relying on the feed.
 
 ## Normalized event
 
@@ -57,8 +68,8 @@ The current HTTP cache is local to each browser installation and uses short prov
 
 ## PWA, playback and privacy
 
-- The PWA uses relative paths so it can be served from a domain root or a GitHub Pages project subpath.
-- The service worker caches the application shell; sports data and third-party media still require network access.
+- The PWA uses relative paths so it can be served at a domain root or a GitHub Pages project subpath.
+- The service worker caches the application shell; sports data and third-party media still require a network connection.
 - Favorites, preferences and playback settings are stored locally in the browser.
 - The player accepts user-supplied direct HTTPS media URLs; official directory entries link to broadcaster pages and are not represented as direct streams.
 - Third-party portals may refuse iframe embedding. iOS media behavior and notification availability require real-device testing.
@@ -68,8 +79,9 @@ The current HTTP cache is local to each browser installation and uses short prov
 ## Current limitations
 
 - Free provider coverage is incomplete and differs by sport and competition.
-- TheSportsDB integration uses its limited daily schedule endpoint, not paid live-score functions.
-- OpenLigaDB currently supplements a selected football league and is community-maintained.
+- ESPN is best-effort only; live endpoint/CORS compatibility has not been verified from deployed Safari.
+- TheSportsDB free daily schedule has a small result limit and does not provide paid live-score functionality.
+- OpenLigaDB is community-maintained German football data and is not a universal or authoritative fixture source.
 - OpenF1 integration supplies meeting dates, not live timing or telemetry.
 - Browser notifications are polled only while the app is active/visible; this is not a background push service and is not guaranteed after iOS suspends the app.
 - A green CI build validates automated tests and compilation, not CORS, provider uptime, iPhone installation, iframe compatibility or real media playback.
