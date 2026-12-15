@@ -50,6 +50,7 @@ test("FIFA+ aparece como destino oficial gratuito y Teledeporte apunta al direct
 
 test("el directorio IPTV contiene listas M3U/M3U8 públicas HTTPS y filtros", () => {
   assert.ok(iptvPlaylists.length >= 6);
+  for (const id of ["iptv-org-worldwide","iptv-org-europe","iptv-org-africa","iptv-org-asia","iptv-org-americas","iptv-org-oceania","iptv-org-world-countries","iptv-org-world-languages","iptv-org-world-categories"]) assert.ok(iptvPlaylists.some(item => item.id === id));
   assert.ok(unique(iptvPlaylists));
   assert.ok(iptvPlaylists.every(item => item.url.startsWith("https://")));
   assert.ok(iptvPlaylists.every(item => ["M3U", "M3U8"].includes(item.format)));
