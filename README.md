@@ -24,7 +24,9 @@ npm run preview
 
 ## Current implementation
 
-The current branch contains a responsive five-section PWA shell (Inicio, Agenda, Buscar, Ver and Más), a normalized multi-provider sports agenda, team/player/competition search, local favorites, and browser notifications for followed teams while the app is open and permitted to run. The agenda combines TheSportsDB's limited free daily schedule, OpenLigaDB's selected football data and OpenF1's Grand Prix meeting calendar. Coverage is incomplete and varies by provider; the app exposes provider status and limitations rather than treating an empty response as proof that no event exists.
+The current branch contains a responsive five-section PWA shell (Inicio, Agenda, Buscar, Ver and Más), a normalized multi-provider sports agenda, team/player/competition search, local favorites, and browser notifications for followed teams while the app is open and permitted to run. The agenda now uses ESPN's public scoreboard endpoints as a best-effort feed for major European and Latin American football competitions and NBA/WNBA, with TheSportsDB as a limited daily multi-sport supplement and OpenF1 for Grand Prix meeting dates. OpenLigaDB remains optional for German football rather than acting as the default international feed. Coverage is incomplete and varies by provider; the app exposes provider status and limitations rather than treating an empty response as proof that no event exists.
+
+Important: ESPN's public scoreboard endpoint is undocumented and has no service-level guarantee. It may change or become unavailable; live CORS and response compatibility still require deployed-browser checks. Automated tests validate mapping and failure handling, not live ESPN availability.
 
 The Ver section contains a curated directory of official video portals and Spanish sports-radio destinations. These are links to broadcaster/platform websites, not guarantees that a particular match is being shown or narrated. The integrated media player accepts user-supplied direct HTTPS media URLs that the user is authorized to play. It supports browser-native video/audio controls, separate volume settings, optional combined video/radio playback and a manually adjustable radio delay. This delay is not automatic synchronization. Official broadcaster pages can optionally be opened in an in-app iframe, but many sites block embedding and iOS playback behavior varies; the external official link remains the fallback.
 
@@ -32,8 +34,9 @@ The PWA includes a service worker and an offline app-shell cache. Live provider 
 
 ## Data-provider limits
 
+- ESPN's public site scoreboard endpoints are not a documented stable developer API; use as best-effort only.
 - TheSportsDB free daily schedule has a small per-response result limit and does not provide the paid live-score functions used by some commercial services.
-- OpenLigaDB is community-maintained and currently supplements a selected football league; it is not a universal or authoritative fixture source.
+- OpenLigaDB is community-maintained German football data and is not a universal or authoritative fixture source.
 - OpenF1 supplies a meeting calendar in this integration, not live timing or telemetry.
 - SportScore is not registered as an active provider because its endpoint, schema and access conditions have not been verified sufficiently.
 - Browser-side caching is per installation, not a shared quota-control layer. A larger public deployment would need a compliant shared cache and a review of provider terms.
