@@ -146,7 +146,7 @@ export const theSportsDbProvider = {
         name: "TheSportsDB",
         url: "https://www.thesportsdb.com/",
         license: "Free API tier; artwork may be fan-created and requires separate rights review.",
-        limitation: `Periodo solicitado: ${days[0]} a ${days[days.length - 1]}. ${failed ? `${failed} de ${days.length} días no respondieron; la cobertura es parcial.` : "Todos los días solicitados respondieron."}`
+        limitation: `Periodo solicitado: ${days[0]} a ${days[days.length - 1]}. ${failed ? `${failed} de ${days.length} días no respondieron; la cobertura es parcial.` : "Todos los días solicitados respondieron."} El nivel gratuito limita la agenda diaria a 3 eventos devueltos; puede faltar programación.`
       }
     };
   },
