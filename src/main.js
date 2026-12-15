@@ -1208,9 +1208,50 @@ async function refreshSports() {
 render();
 refreshSports();
 
+// Refresco periódico de datos y comprobación de nuevas versiones.
+// En iOS solo puede ejecutarse mientras la PWA está activa; al volver a primer plano
+// se comprueba si han pasado 15 minutos desde la última consulta.
+const AUTO_REFRESH_MS = 15 * 60 * 1000;
+let lastAutomaticRefresh = Date.now();
+let serviceWorkerRegistration = null;
+let serviceWorkerUpdateTimer = null;
+async function checkApplicationUpdate() {
+  if (!("serviceWorker" in navigator) || !import.meta.env.PROD) return;
+  try {
+    serviceWorkerRegistration = serviceWorkerRegistration || await navigator.serviceWorker.ready;
+    await serviceWorkerRegistration.update();
+  } catch (error) {
+    console.warn("No se pudo comprobar si hay una versión nueva:", error);
+  }
+}
+function runAutomaticRefresh() {
+  if (document.visibilityState !== "visible") return;
+  if (state.loadingSports) return;
+  lastAutomaticRefresh = Date.now();
+  refreshSports();
+  checkApplicationUpdate();
+}
+setInterval(runAutomaticRefresh, AUTO_REFRESH_MS);
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible" && Date.now() - lastAutomaticRefresh >= AUTO_REFRESH_MS) {
+    runAutomaticRefresh();
+  }
+});
+
 if(state.alertsEnabled && "Notification" in window && Notification.permission==="granted"){alertPoller=setInterval(()=>{if(document.visibilityState==="visible")refreshSports();},60000);}
 if ("serviceWorker" in navigator && import.meta.env.PROD) {
-  window.addEventListener("load", () => navigator.serviceWorker.register(new URL("./sw.js", document.baseURI)).catch(error => {
-    console.warn("No se pudo registrar el modo offline:", error);
-  }));
+  window.addEventListener("load", async () => {
+    try {
+      const hadController = Boolean(navigator.serviceWorker.controller);
+      navigator.serviceWorker.addEventListener("controllerchange", () => {
+        if (hadController) window.location.reload();
+      });
+      serviceWorkerRegistration = await navigator.serviceWorker.register(new URL("./sw.js", document.baseURI), { updateViaCache: "none" });
+      await serviceWorkerRegistration.update();
+      if (serviceWorkerUpdateTimer) clearInterval(serviceWorkerUpdateTimer);
+      serviceWorkerUpdateTimer = setInterval(checkApplicationUpdate, AUTO_REFRESH_MS);
+    } catch (error) {
+      console.warn("No se pudo registrar o actualizar la aplicación:", error);
+    }
+  });
 }
