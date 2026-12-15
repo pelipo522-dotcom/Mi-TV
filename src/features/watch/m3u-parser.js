@@ -2,6 +2,15 @@
  * Parser local y conservador de listas M3U.
  * Solo acepta URLs HTTPS; no descarga listas ni envía archivos a servidores.
  */
+function safeLogoUrl(value) {
+  try {
+    const url = new URL(String(value || "").trim());
+    return url.protocol === "https:" ? url.href : "";
+  } catch {
+    return "";
+  }
+}
+
 export function parseM3U(input) {
   const lines = String(input || "").replace(/^\uFEFF/, "").split(/\r?\n/);
   const channels = [];
@@ -20,7 +29,7 @@ export function parseM3U(input) {
       };
       pending = {
         name: title || attribute("tvg-name") || "Canal sin nombre",
-        logo: attribute("tvg-logo"),
+        logo: safeLogoUrl(attribute("tvg-logo")),
         group: attribute("group-title") || "Sin categoría"
       };
       continue;
