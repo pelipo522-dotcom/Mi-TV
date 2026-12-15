@@ -522,16 +522,25 @@ function playerMatchOverlayMarkup(event){
 }
 function iptvImportMarkup(){
   const channels=state.iptvImportedChannels||[];
-  const channelRows=channels.map((channel,index)=>'<button type="button" class="iptv-channel-row" data-iptv-channel="'+index+'" aria-label="Seleccionar '+escapeHtml(channel.name)+'">'+
-    (channel.logo?'<img class="iptv-channel-logo" src="'+escapeHtml(channel.logo)+'" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.hidden=true">':'<span class="iptv-channel-logo-placeholder">▶</span>')+
-    '<span class="iptv-channel-info"><strong>'+escapeHtml(channel.name)+'</strong>'+(channel.group&&channel.group!=="Sin categoría"?'<small>'+escapeHtml(channel.group)+'</small>':"")+'</span>'+
-    '<span class="iptv-channel-action">Seleccionar</span></button>').join("");
-  return '<section class="section-block iptv-import-panel"><div class="section-heading"><div><p class="eyebrow">CANALES DISPONIBLES</p><h2>Lista de canales</h2></div><span class="section-note">LOCAL · PRIVADO</span></div>'+
-    '<p class="sports-hint">Carga una lista del directorio o selecciona un archivo M3U. Aquí aparecerán sus canales para que elijas cuál quieres ver. Ningún canal se reproduce automáticamente.</p>'+
+  const groups=new Map();
+  channels.forEach((channel,index)=>{
+    const name=String(channel.group||"Sin categoría").trim()||"Sin categoría";
+    if(!groups.has(name))groups.set(name,[]);
+    groups.get(name).push({channel,index});
+  });
+  const groupMarkup=[...groups.entries()].map(([group,items],groupIndex)=>{
+    const channelRows=items.map(({channel,index})=>'<button type="button" class="iptv-channel-row" data-iptv-channel="'+index+'" aria-label="Seleccionar '+escapeHtml(channel.name)+'">'+
+      (channel.logo?'<img class="iptv-channel-logo" src="'+escapeHtml(channel.logo)+'" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.hidden=true">':'<span class="iptv-channel-logo-placeholder">▶</span>')+
+      '<span class="iptv-channel-info"><strong>'+escapeHtml(channel.name)+'</strong></span>'+
+      '<span class="iptv-channel-action">Seleccionar</span></button>').join("");
+    return '<details class="iptv-channel-group" '+(groupIndex===0?"open":"")+'><summary><span>'+escapeHtml(group)+'</span><small>'+items.length+' '+(items.length===1?"canal":"canales")+'</small></summary><div class="iptv-channel-list" role="list">'+channelRows+'</div></details>';
+  }).join("");
+  return '<section class="section-block iptv-import-panel"><div class="section-heading"><div><p class="eyebrow">CANALES DISPONIBLES</p><h2>Canales por grupo</h2></div><span class="section-note">LOCAL · PRIVADO</span></div>'+
+    '<p class="sports-hint">Carga una lista del directorio o selecciona un archivo M3U. Los canales se ordenan por el grupo indicado por la lista; abre cada grupo para ver sus canales y elegir uno. Ningún canal se reproduce automáticamente.</p>'+
     '<label class="iptv-file-label">Seleccionar archivo M3U<input id="iptv-m3u-file" type="file" accept=".m3u,.m3u8,audio/x-mpegurl,application/vnd.apple.mpegurl"></label>'+
     (state.iptvLoadingId?'<p class="player-status" role="status">Cargando '+escapeHtml(state.iptvLoadedName||"lista IPTV")+'…</p>':"")+
     (state.iptvImportError?'<p class="player-error" role="alert">'+escapeHtml(state.iptvImportError)+'</p>':"")+
-    (channels.length?'<p class="sports-hint"><strong>'+escapeHtml(state.iptvLoadedName||"Lista cargada")+'</strong> · '+channels.length+' canales encontrados. Pulsa «Seleccionar» en el canal que quieras preparar.</p><div class="iptv-channel-list" role="list">'+channelRows+'</div><p class="search-disclaimer">Se han omitido '+state.iptvRejectedCount+' direcciones no HTTPS. La reproducción depende del stream, territorio y compatibilidad del dispositivo. Tras seleccionar un canal, tendrás que pulsar ▶ en el reproductor.</p><button type="button" class="secondary-button" data-iptv-clear>Vaciar lista</button>': '<p class="search-disclaimer">Todavía no has cargado ninguna lista. Al cargarla, sus canales aparecerán aquí para que puedas elegirlos.</p>')+
+    (channels.length?'<p class="sports-hint"><strong>'+escapeHtml(state.iptvLoadedName||"Lista cargada")+'</strong> · '+channels.length+' canales en '+groups.size+' grupos. Abre un grupo para consultar sus canales.</p><div class="iptv-channel-groups">'+groupMarkup+'</div><p class="search-disclaimer">Se han omitido '+state.iptvRejectedCount+' direcciones no HTTPS. La reproducción depende del stream, territorio y compatibilidad del dispositivo. Tras seleccionar un canal, tendrás que pulsar ▶ en el reproductor.</p><button type="button" class="secondary-button" data-iptv-clear>Vaciar lista</button>': '<p class="search-disclaimer">Todavía no has cargado ninguna lista. Al cargarla, sus canales aparecerán agrupados aquí para que puedas elegirlos.</p>')+
     '</section>';
 }
 function playbackView() {
