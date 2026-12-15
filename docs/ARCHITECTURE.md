@@ -31,6 +31,7 @@ ProviderRegistry
 
 The ESPN adapter queries public website scoreboard endpoints for LaLiga, Premier League, Bundesliga, Serie A, Ligue 1, UEFA Champions League, Europa League, Conference League, MLS, Liga MX, Brasileirão, Argentina's Liga Profesional, Copa Libertadores, NBA and WNBA.
 
+- The agenda sends a bounded date range of up to 30 days per configured league.
 - Requests are limited to four in parallel and cached locally for 60 seconds.
 - A failed competition does not discard successful responses from other competitions.
 - The endpoints are undocumented public website endpoints, not a stable developer API with an SLA. Schema, availability, CORS and permitted reuse may change.
@@ -78,9 +79,10 @@ The current HTTP cache is local to each browser installation and uses short prov
 
 ## Current limitations
 
+- The agenda loads and groups a rolling 30-day window from the selected date. ESPN uses one date-range request per league; TheSportsDB is queried once per day, with partial failures isolated.
 - Free provider coverage is incomplete and differs by sport and competition.
 - ESPN is best-effort only; live endpoint/CORS compatibility has not been verified from deployed Safari.
-- TheSportsDB free daily schedule has a small result limit and does not provide paid live-score functionality.
+- TheSportsDB free daily schedule has a small result limit; the next-30-day view is best-effort and does not provide paid live-score functionality.
 - OpenLigaDB is community-maintained German football data and is not a universal or authoritative fixture source.
 - OpenF1 integration supplies meeting dates, not live timing or telemetry.
 - Browser notifications are polled only while the app is active/visible; this is not a background push service and is not guaranteed after iOS suspends the app.
