@@ -19,6 +19,34 @@ function dateOnly(value) {
   return date.toISOString().slice(0, 10);
 }
 
+function buildDateRange(from, to) {
+  const start = dateOnly(from);
+  const end = dateOnly(to || start);
+  const first = new Date(start + "T12:00:00Z");
+  const last = new Date(end + "T12:00:00Z");
+  if (last < first) return [start];
+  const boundedLast = new Date(Math.min(last.getTime(), first.getTime() + 29 * 86_400_000));
+  const days = [];
+  for (const cursor = new Date(first); cursor <= boundedLast; cursor.setUTCDate(cursor.getUTCDate() + 1)) {
+    days.push(cursor.toISOString().slice(0, 10));
+  }
+  return days;
+}
+
+async function mapWithConcurrency(items, limit, worker) {
+  const output = new Array(items.length);
+  let next = 0;
+  const runners = Array.from({ length: Math.min(limit, items.length) }, async () => {
+    while (true) {
+      const index = next++;
+      if (index >= items.length) return;
+      output[index] = await worker(items[index]);
+    }
+  });
+  await Promise.all(runners);
+  return output;
+}
+
 function sportOf(event) {
   const sport = String(event.strSport || "").toLowerCase();
   const league = String(event.strLeague || "").toLowerCase();
@@ -93,24 +121,32 @@ function mapEvent(event) {
 export const theSportsDbProvider = {
   id: "thesportsdb",
   capabilities: ["football", "basketball", "tennis", "formula1", "motogp", "cycling", "other", "fixtures", "teams", "leagues"],
-  async getEvents({ from, sport = "all", signal } = {}) {
-    const day = dateOnly(from);
-    const url = new URL(`${BASE}/eventsday.php`);
-    url.searchParams.set("d", day);
+  async getEvents({ from, to, sport = "all", signal } = {}) {
+    const days = buildDateRange(from, to);
     const mappedSport = SPORT_NAMES[sport];
-    if (mappedSport) url.searchParams.set("s", mappedSport);
-
-    const data = await fetchJsonCached(url, { signal }, 60_000);
-    const rawEvents = Array.isArray(data?.events) ? data.events : [];
-    const events = rawEvents.map(mapEvent).filter(event => sport === "all" || event.sport === sport);
-
+    const results = await mapWithConcurrency(days, 4, async day => {
+      const url = new URL(`${BASE}/eventsday.php`);
+      url.searchParams.set("d", day);
+      if (mappedSport) url.searchParams.set("s", mappedSport);
+      try {
+        const data = await fetchJsonCached(url, { signal }, 60_000);
+        const rawEvents = Array.isArray(data?.events) ? data.events : [];
+        return { day, events: rawEvents.map(mapEvent).filter(event => sport === "all" || event.sport === sport), failed: false };
+      } catch {
+        return { day, events: [], failed: true };
+      }
+    });
+    const failed = results.filter(result => result.failed).length;
+    if (failed === days.length) throw new Error("No se pudo consultar ningún día de TheSportsDB.");
+    const events = results.flatMap(result => result.events);
     return {
       events,
       checkedAt: new Date().toISOString(),
       attribution: {
         name: "TheSportsDB",
         url: "https://www.thesportsdb.com/",
-        license: "Free API tier; artwork may be fan-created and requires separate rights review."
+        license: "Free API tier; artwork may be fan-created and requires separate rights review.",
+        limitation: `Periodo solicitado: ${days[0]} a ${days[days.length - 1]}. ${failed ? `${failed} de ${days.length} días no respondieron; la cobertura es parcial.` : "Todos los días solicitados respondieron."}`
       }
     };
   },
