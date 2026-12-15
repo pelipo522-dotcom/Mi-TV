@@ -94,6 +94,23 @@ function validDate(value) {
   return Number.isNaN(date.getTime()) ? null : date.toISOString();
 }
 
+/**
+ * Devuelve el día del evento en la zona horaria usada por la agenda.
+ * Si existe una hora válida, prevalece sobre la fecha del proveedor (que
+ * puede estar expresada en UTC o en la zona local de otra competición).
+ */
+export function eventLocalDay(event, timeZone = "Europe/Madrid") {
+  const start = event?.startTime ? new Date(event.startTime) : null;
+  if (start && !Number.isNaN(start.getTime())) {
+    const parts = new Intl.DateTimeFormat("en-CA", {
+      timeZone, year: "numeric", month: "2-digit", day: "2-digit"
+    }).formatToParts(start);
+    const values = Object.fromEntries(parts.map(part => [part.type, part.value]));
+    return `${values.year}-${values.month}-${values.day}`;
+  }
+  return validDateOnly(event?.eventDate);
+}
+
 function validDateOnly(value) {
   if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
   const date = new Date(value + "T00:00:00Z");
