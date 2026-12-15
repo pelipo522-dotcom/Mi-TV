@@ -9,22 +9,47 @@ const TTL = 60_000;
 const LEAGUES = {
   football: [
     ["soccer", "esp.1", "LaLiga", "España"],
+    ["soccer", "esp.2", "LaLiga Hypermotion", "España"],
+    ["soccer", "esp.copa_del_rey", "Copa del Rey", "España"],
+    ["soccer", "esp.super_cup", "Supercopa de España", "España"],
+    ["soccer", "esp.w.1", "Liga F", "España"],
     ["soccer", "eng.1", "Premier League", "Inglaterra"],
+    ["soccer", "eng.2", "Championship", "Inglaterra"],
+    ["soccer", "eng.fa", "FA Cup", "Inglaterra"],
+    ["soccer", "eng.w.1", "Women's Super League", "Inglaterra"],
     ["soccer", "ger.1", "Bundesliga", "Alemania"],
     ["soccer", "ita.1", "Serie A", "Italia"],
     ["soccer", "fra.1", "Ligue 1", "Francia"],
+    ["soccer", "ned.1", "Eredivisie", "Países Bajos"],
+    ["soccer", "por.1", "Primeira Liga", "Portugal"],
+    ["soccer", "bel.1", "Belgian Pro League", "Bélgica"],
+    ["soccer", "sco.1", "Scottish Premiership", "Escocia"],
+    ["soccer", "tur.1", "Süper Lig", "Turquía"],
+    ["soccer", "sau.1", "Saudi Pro League", "Arabia Saudí"],
     ["soccer", "uefa.champions", "UEFA Champions League", "Europa"],
     ["soccer", "uefa.europa", "UEFA Europa League", "Europa"],
     ["soccer", "uefa.europa.conf", "UEFA Conference League", "Europa"],
+    ["soccer", "uefa.wchampions", "UEFA Women's Champions League", "Europa"],
+    ["soccer", "uefa.nations", "UEFA Nations League", "Europa"],
+    ["soccer", "uefa.euro", "UEFA Euro", "Europa"],
+    ["soccer", "fifa.world", "FIFA World Cup", "Mundial"],
+    ["soccer", "fifa.wwc", "FIFA Women's World Cup", "Mundial"],
+    ["soccer", "fifa.cwc", "FIFA Club World Cup", "Mundial"],
     ["soccer", "usa.1", "MLS", "Estados Unidos"],
     ["soccer", "mex.1", "Liga MX", "México"],
     ["soccer", "bra.1", "Brasileirão", "Brasil"],
     ["soccer", "arg.1", "Liga Profesional", "Argentina"],
-    ["soccer", "conmebol.libertadores", "Copa Libertadores", "Sudamérica"]
+    ["soccer", "conmebol.libertadores", "Copa Libertadores", "Sudamérica"],
+    ["soccer", "conmebol.sudamericana", "Copa Sudamericana", "Sudamérica"],
+    ["soccer", "conmebol.america", "Copa América", "Sudamérica"],
+    ["soccer", "concacaf.champions", "Concacaf Champions Cup", "Norteamérica"],
+    ["soccer", "concacaf.gold", "Copa Oro", "Norteamérica"]
   ],
   basketball: [
     ["basketball", "nba", "NBA", "Estados Unidos"],
-    ["basketball", "wnba", "WNBA", "Estados Unidos"]
+    ["basketball", "wnba", "WNBA", "Estados Unidos"],
+    ["basketball", "mens-college-basketball", "NCAA masculina", "Estados Unidos"],
+    ["basketball", "womens-college-basketball", "NCAA femenina", "Estados Unidos"]
   ]
 };
 
