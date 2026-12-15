@@ -124,8 +124,6 @@ test("la caché no almacena respuestas HTTP fallidas", async () => {
 });
 
 
-import { theSportsDbProvider } from "../src/data/providers/thesportsdb.js";
-
 test("TheSportsDB normaliza eventos del calendario diario sin inventar marcadores", async () => {
   clearProviderCache();
   const originalFetch = globalThis.fetch;
