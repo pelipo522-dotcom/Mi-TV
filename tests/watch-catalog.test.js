@@ -65,4 +65,5 @@ test("el importador M3U conserva solo streams HTTPS y elimina duplicados", () =>
   assert.equal(result.channels[0].name, "Canal Uno");
   assert.equal(result.channels[0].group, "Noticias");
   assert.equal(result.rejected, 1);
+  assert.equal(parseM3U("#EXTM3U\\n#EXT-X-TARGETDURATION:6\\nhttps://media.example/segment001.ts").channels.length, 0);
 });
