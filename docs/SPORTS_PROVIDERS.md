@@ -1,6 +1,17 @@
 # Sports data providers — active and pending integrations
 
-## TheSportsDB — active daily multi-sport schedule
+## ESPN — active best-effort public scoreboards
+
+Public website endpoints: `https://site.api.espn.com/apis/site/v2/sports/{sport}/{league}/scoreboard`.
+
+- No API key is configured or paid ESPN service activated.
+- The adapter currently queries LaLiga, Premier League, Bundesliga, Serie A, Ligue 1, UEFA Champions League, Europa League, Conference League, MLS, Liga MX, Brasileirão, Argentina's Liga Profesional, Copa Libertadores, NBA and WNBA.
+- Requests are limited to four in parallel and cached per browser installation for 60 seconds.
+- A failed competition does not discard successful responses from other competitions.
+- Important: ESPN does not publish this website endpoint as a stable public developer API. It is an undocumented integration, without an SLA; schema, availability, CORS and permitted reuse may change. Treat it as best-effort, not an authoritative or guaranteed feed.
+- Live responses and real browser CORS behavior must be checked in the deployed app. Automated tests use controlled fixtures and do not prove live service availability.
+
+## TheSportsDB — active daily multi-sport supplement
 
 Official documentation: https://www.thesportsdb.com/docs/api
 
@@ -12,14 +23,15 @@ Official documentation: https://www.thesportsdb.com/docs/api
 - The app caches identical responses for 60 seconds and does not poll continuously.
 - Fan-created artwork is not assumed to be cleared for reuse.
 
-## OpenLigaDB — active selected football supplement
+## OpenLigaDB — optional German football supplement
 
 Official API: https://api.openligadb.de
 Terms: https://openligadb.de/en/terms-of-use
 License: ODbL 1.0.
 
 - Community-entered football data; there is no editorial review or guarantee of accuracy, completeness or freshness.
-- The current adapter requests a selected league (default: Bundesliga / bl1) and filters results to the requested day.
+- The adapter's default competition is Bundesliga (`bl1`) and its normalized country is Germany. It is therefore not a general international football provider.
+- It is no longer enabled by default in the main registry; it can be included explicitly for German football testing.
 - Terms recommend caching, checking last-change metadata, and during live matches making no more than one request every 30–60 seconds per league across the whole service, not per user or widget.
 - For a larger audience, central caching is recommended.
 - Team logos and third-party images are not automatically licensed by the database license.
@@ -39,13 +51,13 @@ Official documentation: https://openf1.org/docs/
 
 ## Other sports
 
-- MotoGP and cycling specialist feeds remain under evaluation.
+- MotoGP, cycling and tennis specialist feeds remain under evaluation.
 - TheSportsDB may return some events for these sports, but coverage is not assumed to be complete or authoritative.
 - No paid API, key, subscription or service is activated by this project.
 
 ## Technical limits
 
 - A public browser PWA cannot centrally enforce one shared IP quota across all users. Before a large public rollout, introduce a compliant shared cache/backend and review provider terms.
-- Current integration uses a daily schedule query; it does not promise minute-by-minute live scores.
+- Current integration uses daily schedule queries; it does not promise minute-by-minute live scores.
 - Provider coverage, freshness, accuracy, errors and last-check time must remain visible.
 - External API schemas, CORS behavior and real responses still require end-to-end testing in a deployed browser.
