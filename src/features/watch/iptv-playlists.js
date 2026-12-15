@@ -89,7 +89,6 @@ export const iptvPlaylists = [
     description: "Canales agrupados por región latinoamericana.",
     note: "Incluye emisiones de distintos países; pueden existir restricciones geográficas."
   }
-];
 
   {
     id: "iptv-org-worldwide",
@@ -235,6 +234,9 @@ export const iptvPlaylists = [
     description: "Catálogo global por temática: noticias, cine, música, documentales y más.",
     note: "Algunas señales pueden tener restricciones territoriales o dejar de estar activas."
   },
+];
+
+
 export function searchIptvPlaylists(query = "") {
   const term = String(query).trim().toLocaleLowerCase("es");
   return iptvPlaylists.filter(item => !term ||
