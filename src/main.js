@@ -224,8 +224,7 @@ function sportsPanelMarkup() {
       <button class="text-link" type="button" data-go="agenda">Abrir agenda completa →</button>
       <div class="provider-attributions">
         <a href="https://site.api.espn.com/" target="_blank" rel="noopener noreferrer">ESPN · marcador público no oficial</a>
-        <a href="https://site.api.espn.com/" target="_blank" rel="noopener noreferrer">ESPN · marcador público no oficial</a>
-      <a href="https://www.thesportsdb.com/" target="_blank" rel="noopener noreferrer">TheSportsDB</a>
+        <a href="https://www.thesportsdb.com/" target="_blank" rel="noopener noreferrer">TheSportsDB</a>
         <a href="https://www.openligadb.de/en/license" target="_blank" rel="noopener noreferrer">OpenLigaDB · ODbL 1.0</a>
         <a href="https://openf1.org/" target="_blank" rel="noopener noreferrer">OpenF1</a>
       </div>
@@ -259,12 +258,13 @@ function agendaView() {
       <button class="refresh-button" id="refresh-sports" type="button" ${state.loadingSports ? "disabled" : ""}>${state.loadingSports ? "Consultando…" : "Actualizar fuentes ↻"}</button>
     </section>
     <section class="section-block agenda-list">
-      <div class="section-heading"><h2>${escapeHtml(formatDate(state.selectedDate + "T12:00:00"))}</h2><span class="section-note">${escapeHtml(sportLabel(state.selectedSport))}</span></div>
-      <div class="sports-results">${resultsMarkup()}</div>
+      <div class="section-heading"><h2>Próximos 30 días</h2><span class="section-note">${escapeHtml(sportLabel(state.selectedSport))}</span></div>
+      <div class="sports-results agenda-range-results">${agendaRangeMarkup()}</div>
       ${providerStatusMarkup()}
     </section>
     <p class="agenda-disclaimer">La disponibilidad depende de la cobertura de cada proveedor. Los horarios se muestran en hora peninsular española cuando la fuente proporciona una hora válida. Un estado desconocido no se interpreta como partido en directo.</p>
     <div class="provider-attributions">
+      <a href="https://site.api.espn.com/" target="_blank" rel="noopener noreferrer">ESPN · marcador público no oficial</a>
       <a href="https://www.thesportsdb.com/" target="_blank" rel="noopener noreferrer">TheSportsDB</a>
       <a href="https://www.openligadb.de/en/license" target="_blank" rel="noopener noreferrer">OpenLigaDB · ODbL 1.0</a>
       <a href="https://openf1.org/" target="_blank" rel="noopener noreferrer">OpenF1</a>
