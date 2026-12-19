@@ -12,6 +12,11 @@ import { addDays, escapeHtml, formatDate, localDate, sportLabel, statusLabel } f
 import { filterAgendaEvents, groupAgendaByDay, competitionsPresent, homeHighlights, isFeatured } from "./features/agenda/agenda-model.js";
 import { officialLinksFor } from "./features/agenda/official-links.js";
 import { loadNews } from "./features/news/news-service.js";
+import { groupNews, NEWS_SPORTS, NEWS_SPORT_LABELS } from "./features/news/news-model.js";
+import { ESPN_STATS_COMPETITIONS, fetchEspnStandings, fetchEspnLeaders } from "./features/stats/espn-stats.js";
+import { buildEventIcs, buildWhatsAppText, buildWhatsAppUrl, countdownLabel } from "./features/share/event-share.js";
+import { eventsForDay, yesterdayResults, lastRoundByCompetition, filterFreeInSpain, localDayISO } from "./features/agenda/today-model.js";
+import { getWatchOptions } from "./features/watch/watch-options.js";
 import {
   RADIO_FAVORITES_KEY, RADIO_RECENTS_KEY, VIDEO_VOLUME_KEY, RADIO_VOLUME_KEY,
   readPlaybackMode, savePlaybackMode, readLastRadioId, readRadioDelay, saveRadioDelay,
@@ -51,6 +56,18 @@ const state = {
   news: null,
   newsError: null,
   newsLoading: false,
+  newsTab: "futbol",
+  agendaTab: "proximos",
+  todayFreeOnly: false,
+  statsCompetition: "esp.1",
+  statsStandings: null,
+  statsLeaders: null,
+  statsLoading: false,
+  shareEventKey: null,
+  shareText: "",
+  shareError: null,
+  theme: (() => { try { return localStorage.getItem("mi-tv-theme") === "light" ? "light" : "dark"; } catch { return "dark"; } })(),
+  textSize: (() => { try { return localStorage.getItem("mi-tv-text-size") === "large" ? "large" : "normal"; } catch { return "normal"; } })(),
   expandedEvent:null,searchType:"team",searchQuery:"",searchSport:"all",searchLoading:false,searchError:null,searchResult:null,profileResult:null,profileLoading:false,profileError:null,competitionResult:null,competitionLoading:false,competitionError:null,competitionAnalyticsTeamId:null,comparisonSelection:[],comparisonResult:null,comparisonLoading:false,comparisonError:null,favorites:getFavorites(),alertsEnabled:getAlertSetting(),alertedEventKeys:getAlerted(),alertSnapshot:getAlertSnapshot(),matchToastedKeys:getMatchToasted(),matchToasts:[],alertError:null,watchQuery:"",watchSport:"all",watchTab:"video",iptvImportedChannels:[],iptvImportError:"",iptvRejectedCount:0,iptvLoadingId:"",iptvLoadedName:"",playbackMode:readPlaybackMode(),videoUrl:"",radioUrl:"",radioDelaySeconds:readRadioDelay(),selectedRadioSource:null,showRadioPortal:false,playbackError:"",playerEventKey:"",playerMatchCheckedAt:null,playerMatchRefreshState:"idle"
 };
 const restoredRadioId=readLastRadioId();
@@ -160,6 +177,7 @@ function eventMarkup(event) {
       ${officialLinksFor(event.competition).map(link => `<a href="${escapeHtml(link.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(link.label)} ↗</a>`).join("")}
     </div>
     ${watchOptionsMarkup(event)}
+    ${eventShareMarkup(event)}
     ${eventAnalysisMarkup(event)}` : "";
   return `
     <article class="event-card">
@@ -167,7 +185,7 @@ function eventMarkup(event) {
         <div class="event-main">
           <div class="event-competition">${escapeHtml(event.competition || sportLabel(event.sport))}</div>
           <div class="event-teams">${title}</div>
-          <div class="event-meta">${escapeHtml(event.startTime ? formatDate(event.startTime, {time:true}) : event.eventDate ? formatDate(event.eventDate + "T12:00:00") + " · Hora no disponible" : "Fecha pendiente")} · ${escapeHtml(statusLabel(event.status))}</div>
+          <div class="event-meta">${escapeHtml(event.startTime ? formatDate(event.startTime, {time:true}) : event.eventDate ? formatDate(event.eventDate + "T12:00:00") + " · Hora no disponible" : "Fecha pendiente")} · ${escapeHtml(statusLabel(event.status))}${eventMatchesFavorite(event) && ["scheduled","live"].includes(event.status) ? ` · <span class="countdown-chip">⏳ ${escapeHtml(countdownLabel(event))}</span>` : ""}</div>
         </div>
         <div class="event-trailing">${score}<span class="expand-chevron">${isExpanded ? "−" : "+"}</span></div>
       </button>
@@ -270,13 +288,22 @@ function newsSectionMarkup() {
   } else if (!state.news || !state.news.items.length) {
     body = '<div class="empty-state compact"><h2>Todavía sin titulares</h2><p>El robot de noticias aún no ha publicado titulares. En cuanto lo haga, aparecerán aquí con su medio y enlace.</p></div>';
   } else {
-    body = state.news.items.slice(0, 12).map(item => `
-      <article class="news-item">
+    const grouped = groupNews(state.news.items);
+    const itemMarkup = item => `
+      <article class="news-item${item.malagaCf ? " news-malaga" : ""}">
         <a href="${escapeHtml(item.url)}" target="_blank" rel="noopener noreferrer">
-          <strong>${escapeHtml(item.title)}</strong>
+          <strong>${item.malagaCf ? "💙🤍 " : ""}${escapeHtml(item.title)}</strong>
           <small>${escapeHtml(item.source)}${item.publishedAt ? " · " + escapeHtml(formatDate(item.publishedAt, { time: true })) : ""}</small>
         </a>
-      </article>`).join("");
+      </article>`;
+    const tabs = NEWS_SPORTS.map(sport =>
+      `<button class="agenda-tab ${state.newsTab === sport ? "active" : ""}" type="button" data-news-tab="${sport}">${escapeHtml(NEWS_SPORT_LABELS[sport])} (${grouped.porDeporte[sport].length})</button>`).join("");
+    const malaga = grouped.destacadosMalaga.length
+      ? `<div class="news-malaga-block"><h3>💙🤍 Málaga CF</h3>${grouped.destacadosMalaga.slice(0, 5).map(itemMarkup).join("")}</div>` : "";
+    const list = grouped.porDeporte[state.newsTab] || [];
+    body = `${malaga}<div class="agenda-tabs news-tabs" role="tablist" aria-label="Noticias por deporte">${tabs}</div>`
+      + (list.length ? list.slice(0, 12).map(itemMarkup).join("")
+        : `<p class="sports-hint">Sin titulares de ${escapeHtml(NEWS_SPORT_LABELS[state.newsTab].toLowerCase())} en la última actualización. La clasificación por deporte es automática; los ambiguos van a «Otros».</p>`);
   }
   const errors = state.news?.sourceErrors?.length
     ? `<p class="sports-hint">Fuentes que no respondieron en la última actualización: ${escapeHtml(state.news.sourceErrors.join(", "))}.</p>` : "";
@@ -293,6 +320,121 @@ function newsSectionMarkup() {
       <p class="agenda-disclaimer">Titulares de Marca, AS, Mundo Deportivo, Diario Sur y Málaga Hoy vía sus RSS públicos. Mi TV solo muestra el titular y enlaza al medio.</p>
     </section>`;
 }
+function eventShareMarkup(event) {
+  const key = event.providerId + ":" + event.id;
+  const editor = state.shareEventKey === key ? `
+    <div class="share-editor">
+      <label for="share-text">Texto para WhatsApp (revísalo y edítalo antes de enviar)
+        <textarea id="share-text" rows="7">${escapeHtml(state.shareText)}</textarea>
+      </label>
+      <div class="share-actions">
+        <a class="secondary-button" id="share-whatsapp-send" href="${escapeHtml(buildWhatsAppUrl(state.shareText || " "))}" target="_blank" rel="noopener noreferrer">Enviar por WhatsApp ↗</a>
+        <button class="secondary-button" type="button" data-share-cancel>Cancelar</button>
+      </div>
+    </div>` : "";
+  return `<div class="event-share">
+    <button class="secondary-button" type="button" data-ics="${escapeHtml(key)}" ${event.startTime ? "" : "disabled"}>📅 Añadir a Apple Calendar</button>
+    <button class="secondary-button" type="button" data-whatsapp="${escapeHtml(key)}">Compartir por WhatsApp</button>
+    ${event.startTime ? '<small>Se genera un archivo .ics con aviso 30 min antes; una app web no puede escribir directamente en Calendario, iOS te pedirá confirmarlo.</small>' : "<small>Sin hora confirmada por la fuente no se puede crear el evento de calendario.</small>"}
+    ${state.shareError && state.shareEventKey === key ? `<p class="sports-error">${escapeHtml(state.shareError)}</p>` : ""}
+    ${editor}
+  </div>`;
+}
+function findEventByKey(key) {
+  return (state.sportsResult?.events || []).find(event => event.providerId + ":" + event.id === key) || null;
+}
+function agendaTabsMarkup() {
+  const tabs = [["proximos", "Próximos"], ["hoy", "Hoy"], ["ayer", "Ayer y resultados"], ["clasificaciones", "Clasificaciones"]];
+  return `<div class="agenda-tabs" role="tablist" aria-label="Vistas de la agenda">${tabs.map(([id, label]) =>
+    `<button class="agenda-tab ${state.agendaTab === id ? "active" : ""}" type="button" role="tab" aria-selected="${state.agendaTab === id}" data-agenda-tab="${id}">${label}</button>`).join("")}</div>`;
+}
+function todayMarkup() {
+  const events = state.sportsResult?.events || [];
+  const todayEvents = eventsForDay(events, localDayISO());
+  let shown = todayEvents;
+  let freeNote = "";
+  if (state.todayFreeOnly) {
+    const result = filterFreeInSpain(todayEvents, event => getWatchOptions(event));
+    shown = result.events;
+    freeNote = `<p class="sports-hint">Solo gratis <strong>confirmado</strong> en España: ${shown.length} de ${result.totalCount}. Hay ${result.checkExcludedCount} evento(s) que podrían ser gratis pero están «a comprobar» y no se prometen como gratuitos.</p>`;
+  }
+  const body = shown.length
+    ? shown.map(eventMarkup).join("")
+    : `<div class="empty-state compact"><h2>${state.todayFreeOnly ? "Sin gratis confirmado hoy" : "Sin eventos hoy en las fuentes"}</h2><p>${state.todayFreeOnly ? "Ningún evento de hoy tiene una opción gratuita confirmada en España según los datos de «Dónde verlo»." : "Las fuentes no han devuelto eventos para hoy. No significa que no haya partidos."}</p></div>`;
+  return `<section class="section-block agenda-list">
+    <div class="section-heading"><h2>Hoy, por hora</h2><span class="section-note">${shown.length} EVENTOS</span></div>
+    <label class="free-filter"><input type="checkbox" id="today-free-only" ${state.todayFreeOnly ? "checked" : ""}> Solo gratis en España (confirmado)</label>
+    ${freeNote}
+    <div class="sports-results">${body}</div>
+    ${providerStatusMarkup()}
+  </section>`;
+}
+function yesterdayMarkup() {
+  const events = state.sportsResult?.events || [];
+  const yesterday = yesterdayResults(events);
+  const rounds = lastRoundByCompetition(events, { perCompetition: 6 });
+  const yesterdayBody = yesterday.length
+    ? yesterday.map(eventMarkup).join("")
+    : '<div class="empty-state compact"><h2>Sin resultados de ayer en la ventana cargada</h2><p>Las fuentes no han devuelto partidos finalizados de ayer. En deportes de TheSportsDB (ACB, Euroliga, motor) el pasado puede no venir; no se inventan resultados.</p></div>';
+  const roundsBody = rounds.length
+    ? rounds.map(group => `<div class="agenda-competition-group"><h3 class="agenda-competition-heading">${escapeHtml(group.competition)}</h3>${group.events.map(eventMarkup).join("")}</div>`).join("")
+    : '<p class="sports-hint">Todavía no hay resultados finalizados en los datos cargados.</p>';
+  return `<section class="section-block agenda-list">
+    <div class="section-heading"><h2>Resultados de ayer</h2><span class="section-note">${yesterday.length}</span></div>
+    <div class="sports-results">${yesterdayBody}</div>
+  </section>
+  <section class="section-block agenda-list">
+    <div class="section-heading"><h2>Últimos resultados por competición</h2></div>
+    <p class="sports-hint">Últimos partidos finalizados que trae la ventana cargada; no es necesariamente la jornada oficial completa.</p>
+    <div class="sports-results">${roundsBody}</div>
+    ${providerStatusMarkup()}
+  </section>`;
+}
+function leadersTableMarkup(title, rows, emptyMessage) {
+  if (!rows?.length) return `<div class="leaders-block"><h3>${escapeHtml(title)}</h3><p class="sports-hint">${escapeHtml(emptyMessage)}</p></div>`;
+  return `<div class="leaders-block"><h3>${escapeHtml(title)}</h3><ol class="leaders-list">${rows.slice(0, 10).map(row =>
+    `<li><span class="leaders-pos">${escapeHtml(row.position ?? "")}</span><span class="leaders-player">${escapeHtml(row.player)}<small>${escapeHtml(row.team || "")}</small></span><strong>${escapeHtml(row.value)}</strong></li>`).join("")}</ol></div>`;
+}
+function statsMarkup() {
+  const options = ESPN_STATS_COMPETITIONS.map(item =>
+    `<option value="${escapeHtml(item.code)}" ${state.statsCompetition === item.code ? "selected" : ""}>${escapeHtml(item.name)}</option>`).join("");
+  let body = "";
+  if (state.statsLoading) {
+    body = '<div class="empty-state compact"><div class="loader"></div><h2>Consultando clasificación…</h2></div>';
+  } else if (state.statsStandings || state.statsLeaders) {
+    const standings = state.statsStandings;
+    const leaders = state.statsLeaders;
+    const table = standings?.status === "ok" && standings.rows?.length
+      ? `<div class="competition-table-wrap"><table class="competition-table"><thead><tr><th>#</th><th>Equipo</th><th>PJ</th><th>G</th><th>E</th><th>P</th><th>GF</th><th>GC</th><th>DG</th><th>Pts</th></tr></thead><tbody>${standings.rows.map(row =>
+          `<tr><td>${escapeHtml(row.position ?? "–")}</td><td>${escapeHtml(row.team?.name || "")}${row.zone ? ` <small class="zone-note">${escapeHtml(row.zone)}</small>` : ""}</td><td>${escapeHtml(row.played ?? "–")}</td><td>${escapeHtml(row.won ?? "–")}</td><td>${escapeHtml(row.drawn ?? "–")}</td><td>${escapeHtml(row.lost ?? "–")}</td><td>${escapeHtml(row.gf ?? "–")}</td><td>${escapeHtml(row.ga ?? "–")}</td><td>${escapeHtml(row.gd ?? "–")}</td><td><strong>${escapeHtml(row.points ?? "–")}</strong></td></tr>`).join("")}</tbody></table></div>`
+      : `<p class="sports-hint">${escapeHtml(standings?.message || "La fuente no ha devuelto clasificación para esta competición.")}</p>`;
+    body = `${table}
+      <div class="leaders-grid">
+        ${leadersTableMarkup("⚽ Goleadores", leaders?.goals, leaders?.message || "La fuente no publica goleadores para esta competición.")}
+        ${leadersTableMarkup("🎯 Asistencias", leaders?.assists, leaders?.message || "La fuente no publica asistencias para esta competición.")}
+        ${leadersTableMarkup("🧤 Porterías a cero", leaders?.cleanSheets, "ESPN no publica porterías a cero en esta competición (verificado); no se deducen del marcador.")}
+      </div>
+      <p class="agenda-disclaimer">Clasificación y líderes de ESPN (marcador público no oficial), verificados el 19-12-2026. La ACB no está en ESPN: su clasificación no se muestra aquí para no inventarla. Una tabla vacía significa que la fuente no ha devuelto datos.</p>`;
+  } else {
+    body = '<p class="sports-hint">Elige una competición para ver su clasificación y sus goleadores.</p>';
+  }
+  return `<section class="section-block agenda-list">
+    <div class="section-heading"><h2>Clasificaciones y goleadores</h2></div>
+    <label class="filter-label">Competición<select id="stats-competition">${options}</select></label>
+    ${body}
+  </section>`;
+}
+async function loadStats() {
+  const code = state.statsCompetition;
+  state.statsLoading = true;
+  render();
+  const [standings, leaders] = await Promise.all([fetchEspnStandings(code), fetchEspnLeaders(code)]);
+  if (state.statsCompetition !== code) return;
+  state.statsStandings = standings;
+  state.statsLeaders = leaders;
+  state.statsLoading = false;
+  render();
+}
 function agendaView() {
   const competitions = competitionsPresent(state.sportsResult?.events || []);
   const modeOptions = [
@@ -303,8 +445,14 @@ function agendaView() {
   ].join("");
   const filtered = rangeEvents().length;
   const total = allRangeCount();
-  return `
+  const header = `
     <section class="welcome-row"><div><p class="eyebrow">TU CALENDARIO DEPORTIVO</p><h1>Agenda</h1></div><span class="section-note">MI TV</span></section>
+    ${agendaTabsMarkup()}`;
+  if (state.agendaTab === "hoy") return header + providerBannerMarkup() + todayMarkup();
+  if (state.agendaTab === "ayer") return header + providerBannerMarkup() + yesterdayMarkup();
+  if (state.agendaTab === "clasificaciones") return header + statsMarkup();
+  return `
+    ${header}
     <section class="agenda-toolbar">
       <div class="date-navigation">
         <button class="date-arrow" id="agenda-prev" aria-label="Día anterior">‹</button>
@@ -560,6 +708,12 @@ function moreView(){
  "<section class=\"section-block\"><div class=\"section-heading\"><h2>Eventos relacionados</h2><span class=\"section-note\">"+matched.length+" EN ESTA CONSULTA</span></div>"+
  (matched.map(event=>"<div class=\"favorite-row\"><strong>"+escapeHtml(event.title)+"</strong><small>"+escapeHtml(event.startTime?formatDate(event.startTime,{time:true}):"Hora no disponible")+"</small></div>").join("")||"<p class=\"sports-hint\">Todavía no hay eventos de tus equipos en los datos consultados.</p>")+
  "<button class=\"secondary-button\" id=\"refresh-alert-events\" type=\"button\">Actualizar agenda ↻</button></section>"+
+ "<section class=\"section-block\"><div class=\"section-heading\"><h2>Apariencia</h2></div>"+
+ "<p class=\"sports-hint\">Tema y tamaño de texto se guardan en este dispositivo.</p>"+
+ "<div class=\"share-actions\"><button class=\"secondary-button\" type=\"button\" data-theme=\"dark\" aria-pressed=\""+(state.theme==="dark")+"\">🌙 Oscuro</button>"+
+ "<button class=\"secondary-button\" type=\"button\" data-theme=\"light\" aria-pressed=\""+(state.theme==="light")+"\">☀️ Claro</button>"+
+ "<button class=\"secondary-button\" type=\"button\" data-text-size=\"normal\" aria-pressed=\""+(state.textSize==="normal")+"\">Texto normal</button>"+
+ "<button class=\"secondary-button\" type=\"button\" data-text-size=\"large\" aria-pressed=\""+(state.textSize==="large")+"\">Texto grande</button></div></section>"+
  "<section class=\"section-block\"><div class=\"section-heading\"><h2>Privacidad</h2></div><p class=\"sports-hint\">Tus equipos favoritos y preferencias de alertas se guardan en este dispositivo. Mi TV no los envía a un servidor.</p></section>";
 }
 
@@ -856,6 +1010,8 @@ function homeView() {
     </section>`;
 }
 function render() {
+  document.documentElement.dataset.theme = state.theme;
+  document.documentElement.dataset.text = state.textSize;
   const app = document.querySelector("#app");
   const content = state.active === "home" ? homeView()
     : state.active === "agenda" ? agendaView()
@@ -1328,6 +1484,76 @@ app.querySelector('[data-playback-action="resync-radio"]')?.addEventListener("cl
     state.expandedEvent = null;
     render();
   });
+  app.querySelectorAll("[data-agenda-tab]").forEach(button => button.addEventListener("click", () => {
+    state.agendaTab = button.dataset.agendaTab;
+    state.expandedEvent = null;
+    render();
+    if (state.agendaTab === "clasificaciones" && !state.statsStandings && !state.statsLoading) loadStats();
+    if (state.agendaTab !== "clasificaciones" && !state.sportsResult) refreshSports();
+  }));
+  app.querySelector("#today-free-only")?.addEventListener("change", event => {
+    state.todayFreeOnly = event.target.checked;
+    render();
+  });
+  app.querySelector("#stats-competition")?.addEventListener("change", event => {
+    state.statsCompetition = event.target.value;
+    state.statsStandings = null;
+    state.statsLeaders = null;
+    loadStats();
+  });
+  app.querySelectorAll("[data-news-tab]").forEach(button => button.addEventListener("click", () => {
+    state.newsTab = button.dataset.newsTab;
+    render();
+  }));
+  app.querySelectorAll("[data-theme]").forEach(button => button.addEventListener("click", () => {
+    state.theme = button.dataset.theme;
+    try { localStorage.setItem("mi-tv-theme", state.theme); } catch { /* preferencia no guardada: se declara en Más */ }
+    render();
+  }));
+  app.querySelectorAll("[data-text-size]").forEach(button => button.addEventListener("click", () => {
+    state.textSize = button.dataset.textSize;
+    try { localStorage.setItem("mi-tv-text-size", state.textSize); } catch { /* idem */ }
+    render();
+  }));
+  app.querySelectorAll("[data-ics]").forEach(button => button.addEventListener("click", () => {
+    const event = findEventByKey(button.dataset.ics);
+    if (!event) return;
+    try {
+      const ics = buildEventIcs(event, { watchOptions: getWatchOptions(event) });
+      const blob = new Blob([ics], { type: "text/calendar;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "mi-tv-evento.ics";
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 4000);
+      state.shareError = null;
+    } catch (error) {
+      state.shareEventKey = button.dataset.ics;
+      state.shareError = "No se pudo crear el archivo de calendario: " + (error.message || "error desconocido");
+      render();
+    }
+  }));
+  app.querySelectorAll("[data-whatsapp]").forEach(button => button.addEventListener("click", () => {
+    const event = findEventByKey(button.dataset.whatsapp);
+    if (!event) return;
+    state.shareEventKey = button.dataset.whatsapp;
+    state.shareText = buildWhatsAppText(event, getWatchOptions(event));
+    state.shareError = null;
+    render();
+  }));
+  app.querySelector("#share-text")?.addEventListener("input", event => {
+    state.shareText = event.target.value;
+    const send = app.querySelector("#share-whatsapp-send");
+    if (send) send.href = state.shareText.trim() ? buildWhatsAppUrl(state.shareText) : "#";
+  });
+  app.querySelector("[data-share-cancel]")?.addEventListener("click", () => {
+    state.shareEventKey = null;
+    state.shareText = "";
+    render();
+  });
 }
 async function refreshSports() {
   const requestId = ++agendaRequestId;
@@ -1336,7 +1562,10 @@ async function refreshSports() {
   render();
   try {
     const result = await sportsServices.sports.getAgenda({
-      from: state.selectedDate,
+      // Desde ayer para que «Ayer y resultados» tenga datos también el
+      // día 1 de mes y en TheSportsDB; la agenda sigue mostrando desde
+      // el día seleccionado.
+      from: addDays(state.selectedDate, -1),
       to: addDays(state.selectedDate, 29),
       sport: "all",
       onPartial: partial => {

@@ -22,7 +22,7 @@ npm run build
 npm run preview
 ```
 
-## Current implementation (0.3.0)
+## Current implementation (0.4.0)
 
 The application contains a responsive five-section PWA shell (Inicio, Agenda, Buscar, Ver and Más), a normalized multi-provider sports agenda, team/player/competition search, local favorites, and browser notifications for followed teams while the app is open and permitted to run.
 
@@ -34,6 +34,8 @@ Data sources, verified live on 2026-12-19:
 - **TheSportsDB** per league, not the generic daily list: Liga ACB (4408) and EuroLeague (4546) day by day for the next 12 days; next event only for MotoGP, Moto2, Moto3, WorldSBK and UCI World Tour (which includes Vuelta/Tour stages). The free key caps every response at 3 events, so a EuroLeague round may be incomplete; this is declared in the app. Timestamps are UTC without a `Z` suffix and are parsed as such.
 - **Jolpica** (Ergast successor) for the Formula 1 calendar with sessions; CORS verified from the GitHub Pages origin. If the season calendar is not published yet, the app says so instead of inventing races. **OpenF1** remains as meeting-calendar detail. **OpenLigaDB** is a Bundesliga backup only (its Champions/Europa feeds returned empty).
 - **Press headlines**: a GitHub Actions robot (`scripts/fetch-news.mjs`, workflow in `.github/workflows/fetch-news.yml`) downloads public RSS from MARCA, AS (football/motor/basketball/tennis), Mundo Deportivo, Diario Sur and Málaga Hoy, and publishes a same-origin `news.json` with attribution and links. No scraping, no proxies in the CSP. If fewer than 3 sources or 10 headlines survive, the workflow fails visibly and the previous version stays published. Until the workflow is uploaded, the news section shows a visible "robot pending" notice.
+
+New in 0.4.0: Agenda tabs **Hoy** (today by kick-off time, with a "solo gratis en España" filter that only counts free options confirmed in Spain; "a comprobar" options are counted and declared, never promised), **Ayer y resultados** (yesterday's finished matches plus latest results per competition from the loaded window, declared as not necessarily the official round), and **Clasificaciones** (ESPN standings plus top scorers and assists for LaLiga, Hypermotion, Premier, Champions, Europa, Conference, Serie A, Bundesliga, Ligue 1 and Copa del Rey leaders, verified live 2026-12-19; ESPN does not publish clean sheets in any of them and does not offer the ACB league, both declared in the app instead of invented). Event detail can add the match to Apple Calendar via a generated .ics with a 30-minute alarm (a PWA cannot write directly to Calendar; iOS confirms) and share it by WhatsApp with editable text including kick-off time and legal "Dónde verlo". Favourite teams' upcoming matches show a countdown. Press headlines are grouped by sport tabs (fútbol/baloncesto/motor/tenis/otros, heuristic classification declared) with Málaga CF headlines highlighted. Light theme and large-text options live in Más and are stored on-device.
 
 Important: ESPN's public scoreboard endpoint is undocumented and has no service-level guarantee. It may change or become unavailable. Automated tests validate mapping and failure handling, not live availability.
 

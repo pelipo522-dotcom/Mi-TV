@@ -19,12 +19,16 @@ const USER_AGENT = "Mozilla/5.0 (compatible; MiTVNewsRobot/1.0; GitHub Actions) 
 // en Mi Todo son feeds generalistas: aquí se prueba primero su sección
 // deportiva y, si no existe, se cae al generalista filtrando por ruta.
 // El JSON declara qué URL se usó en cada fuente (usedUrl/status).
+// `section` solo donde el feed es de un único deporte (las secciones de
+// AS): la PWA la usa para las pestañas por deporte sin adivinar. Los feeds
+// de portada mezclan deportes y van sin sección (null en cada titular);
+// la PWA clasifica esos por palabras clave y declara la heurística.
 export const FEEDS = [
   { name: "MARCA", cap: 20, urls: ["https://www.marca.com/rss/googlenews/portada.xml"] },
-  { name: "AS · Fútbol", cap: 20, urls: ["https://feeds.as.com/mrss-s/pages/as/site/as.com/section/futbol/portada/"] },
-  { name: "AS · Motor", cap: 10, urls: ["https://feeds.as.com/mrss-s/pages/as/site/as.com/section/motor/portada/"] },
-  { name: "AS · Baloncesto", cap: 10, urls: ["https://feeds.as.com/mrss-s/pages/as/site/as.com/section/baloncesto/portada/"] },
-  { name: "AS · Tenis", cap: 10, urls: ["https://feeds.as.com/mrss-s/pages/as/site/as.com/section/tenis/portada/"] },
+  { name: "AS · Fútbol", section: "futbol", cap: 20, urls: ["https://feeds.as.com/mrss-s/pages/as/site/as.com/section/futbol/portada/"] },
+  { name: "AS · Motor", section: "motor", cap: 10, urls: ["https://feeds.as.com/mrss-s/pages/as/site/as.com/section/motor/portada/"] },
+  { name: "AS · Baloncesto", section: "baloncesto", cap: 10, urls: ["https://feeds.as.com/mrss-s/pages/as/site/as.com/section/baloncesto/portada/"] },
+  { name: "AS · Tenis", section: "tenis", cap: 10, urls: ["https://feeds.as.com/mrss-s/pages/as/site/as.com/section/tenis/portada/"] },
   { name: "Mundo Deportivo", cap: 20, urls: ["https://www.mundodeportivo.com/feed/rss/home/"] },
   { name: "Diario Sur", cap: 15, filterPath: /\/(deportes|malagacf)\//, urls: [
     "https://www.diariosur.es/rss/2.0/?section=malagacf",
@@ -133,6 +137,7 @@ export function buildNews(feedResults, nowMs = Date.now()) {
           title: item.title,
           url: item.url,
           source: entry.feed.name,
+          section: entry.feed.section || null,
           publishedAt: Number.isFinite(published) ? new Date(published).toISOString() : null,
           summary: item.description ? item.description.slice(0, 200) : null,
           imageUrl: item.image || null

@@ -15,6 +15,11 @@ export function parseNews(data) {
       title: item.title.trim(),
       url: item.url,
       source: item.source.trim(),
+      // Sección deportiva declarada por el robot (solo feeds de un deporte,
+      // p. ej. AS Motor). Un news.json antiguo no la trae: queda null y la
+      // clasificación cae a la fuente y las palabras clave, sin romperse.
+      section: ["futbol", "baloncesto", "motor", "tenis"].includes(item.section)
+        ? item.section : null,
       publishedAt: item.publishedAt && !Number.isNaN(Date.parse(item.publishedAt))
         ? new Date(item.publishedAt).toISOString() : null,
       summary: typeof item.summary === "string" ? item.summary.trim().slice(0, 280) : null,
