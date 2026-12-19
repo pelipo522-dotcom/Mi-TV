@@ -1,0 +1,8 @@
+function map(item,type){const name=item.strTeam||item.strPlayer||item.strLeague||item.strCountry;if(!name)return null;return{id:String(item.idTeam||item.idPlayer||item.idLeague||name),type,name,sport:item.strSport||null,country:item.strCountry||null,description:item.strDescriptionEN||item.strPosition||null,provider:"TheSportsDB"};}
+export class SportsSearchService{
+ constructor(provider){if(!provider?.searchEntities)throw new TypeError("Proveedor de búsqueda no válido.");this.provider=provider;}
+ async details({type,id,signal}={}){if(!["team","player"].includes(type))throw new TypeError("Solo hay perfiles de equipos y deportistas.");if(!this.provider.getEntityDetails)throw new Error("El proveedor no ofrece fichas detalladas.");return this.provider.getEntityDetails({type,id,signal})};
+ async compare({teamA,teamB,signal}={}){if(!this.provider.getHeadToHead)throw new Error("El proveedor no ofrece enfrentamientos directos.");return this.provider.getHeadToHead({teamA,teamB,signal});}
+ async competition({id,season,signal}={}){if(!/^\d+$/.test(String(id||"")))throw new TypeError("Identificador de competición no válido.");if(!this.provider.getCompetitionDetails)throw new Error("El proveedor no ofrece el centro de competiciones.");return this.provider.getCompetitionDetails({id,season,signal})};
+ async search({type,query,sport="all",signal}={}){const q=String(query||"").trim();if(q.length<2)throw new TypeError("Escribe al menos dos caracteres para buscar.");const r=await this.provider.searchEntities({type,query:q,sport,signal});return{query:q,type,results:(r.items||[]).map(x=>map(x,type)).filter(Boolean),checkedAt:r.checkedAt,provider:r.provider,limitation:r.limitation||null};}
+}

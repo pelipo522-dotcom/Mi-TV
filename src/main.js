@@ -1,4 +1,22 @@
 import "./styles.css";
+import { createSportsServices } from "./data/providers/index.js";
+import { eventLocalDay as getEventLocalDay } from "./domain/sports.js";
+import { SportsSearchService } from "./features/search/search-service.js";
+import { theSportsDbProvider } from "./data/providers/thesportsdb.js";
+import { detectFavoriteEventUpdates, mergeEventSnapshot } from "./features/alerts/alert-service.js";
+import { searchWatchSources, searchRadioSources } from "./features/watch/source-catalog.js";
+import { searchIptvPlaylists } from "./features/watch/iptv-playlists.js";
+import { parseM3U } from "./features/watch/m3u-parser.js";
+import { watchOptionsMarkup } from "./features/watch/watch-options-view.js";
+import { addDays, escapeHtml, formatDate, localDate, sportLabel, statusLabel } from "./ui/format.js";
+import {
+  RADIO_FAVORITES_KEY, RADIO_RECENTS_KEY, VIDEO_VOLUME_KEY, RADIO_VOLUME_KEY,
+  readPlaybackMode, savePlaybackMode, readLastRadioId, readRadioDelay, saveRadioDelay,
+  readStoredVolume, writeStoredVolume, readLocalList, writeLocalList,
+  rememberRadioSource, radioSourceIsFavorite, getFavorites, setFavorites,
+  getAlertSetting, saveAlertSetting, getAlerted, saveAlerted,
+  getAlertSnapshot, saveAlertSnapshot, getMatchToasted, saveMatchToasted
+} from "./core/local-storage.js";
 
 const navigation = [
   { id: "home", label: "Inicio", icon: "⌂" },
@@ -7,113 +25,1205 @@ const navigation = [
   { id: "watch", label: "Ver", icon: "▷" },
   { id: "more", label: "Más", icon: "•••" }
 ];
+const sportsServices = createSportsServices();
+const searchService = new SportsSearchService(theSportsDbProvider);
 
-const state = { active: "home" };
+let alertPoller=null;
+let playerMatchPoller=null;
+let playerMatchPolling=false;
+let radioStartTimer=null;
+const today = localDate(new Date());
+let agendaRequestId = 0;
+const state = {
+  active: "home",
+  loadingSports: false,
+  sportsResult: null,
+  sportsError: null,
+  selectedDate: today,
+  selectedSport: "all",
+  expandedEvent:null,searchType:"team",searchQuery:"",searchSport:"all",searchLoading:false,searchError:null,searchResult:null,profileResult:null,profileLoading:false,profileError:null,competitionResult:null,competitionLoading:false,competitionError:null,competitionAnalyticsTeamId:null,comparisonSelection:[],comparisonResult:null,comparisonLoading:false,comparisonError:null,favorites:getFavorites(),alertsEnabled:getAlertSetting(),alertedEventKeys:getAlerted(),alertSnapshot:getAlertSnapshot(),matchToastedKeys:getMatchToasted(),matchToasts:[],alertError:null,watchQuery:"",watchSport:"all",watchTab:"video",iptvImportedChannels:[],iptvImportError:"",iptvRejectedCount:0,iptvLoadingId:"",iptvLoadedName:"",playbackMode:readPlaybackMode(),videoUrl:"",radioUrl:"",radioDelaySeconds:readRadioDelay(),selectedRadioSource:null,showRadioPortal:false,playbackError:"",playerEventKey:"",playerMatchCheckedAt:null,playerMatchRefreshState:"idle"
+};
+const restoredRadioId=readLastRadioId();
+state.selectedRadioSource=restoredRadioId?searchRadioSources("").find(source=>source.id===restoredRadioId)||null:null;
 
+function eventLocalDay(event) {
+  return getEventLocalDay(event);
+}
+function currentEvents() {
+  const events = state.sportsResult?.events || [];
+  return events.filter(event => eventLocalDay(event) === state.selectedDate
+    && (state.selectedSport === "all" || event.sport === state.selectedSport));
+}
+function rangeEvents() {
+  const end = addDays(state.selectedDate, 29);
+  return (state.sportsResult?.events || []).filter(event => {
+    const day = eventLocalDay(event);
+    return day && day >= state.selectedDate && day <= end
+      && (state.selectedSport === "all" || event.sport === state.selectedSport);
+  }).sort((a,b) => (eventLocalDay(a)||"").localeCompare(eventLocalDay(b)||"")
+    || (a.startTime||"").localeCompare(b.startTime||""));
+}
+function agendaRangeMarkup() {
+  if (state.loadingSports) return resultsMarkup();
+  if (state.sportsError) return resultsMarkup();
+  if (!state.sportsResult) return resultsMarkup();
+  const events = rangeEvents();
+  if (!events.length) return '<div class="empty-state compact"><div class="empty-icon">◷</div><h2>No hay eventos disponibles</h2><p>Las fuentes no han devuelto eventos para los próximos 30 días con este filtro. Esto no confirma que no haya competiciones.</p></div>';
+  const groups = new Map();
+  for (const event of events) {
+    const day = eventLocalDay(event);
+    if (!groups.has(day)) groups.set(day, []);
+    groups.get(day).push(event);
+  }
+  return [...groups.entries()].map(([day, items]) => `
+    <section class="agenda-day-group">
+      <button class="agenda-day-heading" type="button" data-agenda-day="${escapeHtml(day)}">
+        <strong>${escapeHtml(formatDate(day + "T12:00:00"))}</strong>
+        <span>${items.length} ${items.length === 1 ? "evento" : "eventos"} · Ver día →</span>
+      </button>
+      ${items.map(eventMarkup).join("")}
+    </section>`).join("");
+}
+function eventAnalysisMarkup(event){
+ const statistics=Array.isArray(event.statistics)?event.statistics:[];
+ const stats=statistics.length
+  ?'<section class="player-match-statistics event-analysis-block"><h3>Estadísticas disponibles</h3><div class="player-stat-head"><span>'+escapeHtml(event.home?.shortName||event.home?.name||"Local")+'</span><span>Dato</span><span>'+escapeHtml(event.away?.shortName||event.away?.name||"Visitante")+'</span></div>'+statistics.map(item=>'<div class="player-stat-row"><strong>'+escapeHtml(item.home??"–")+(item.unit||"")+'</strong><span>'+escapeHtml(item.label||"Estadística")+'</span><strong>'+escapeHtml(item.away??"–")+(item.unit||"")+'</strong></div>').join("")+'</section>'
+  :'<section class="player-match-statistics player-match-statistics-empty event-analysis-block"><h3>Estadísticas</h3><p>La fuente no ha facilitado estadísticas para este encuentro.</p><small>No se estiman ni se generan valores.</small></section>';
+ const incidentLabels={"goal":"Gol","yellow-card":"Amarilla","red-card":"Roja","substitution":"Sustitución","period":"Periodo","var":"VAR","other":"Incidencia"};
+ const incidents=Array.isArray(event.incidents)?event.incidents:[];
+ const timeline=incidents.length
+  ?'<section class="player-match-timeline event-analysis-block"><h3>Incidencias</h3>'+incidents.map(item=>'<p><b>'+(item.minute!==null?escapeHtml(item.minute)+"′":"—")+'</b> · '+escapeHtml(incidentLabels[item.type]||"Incidencia")+' · '+escapeHtml(item.player||item.team||item.detail||"Detalle no disponible")+'</p>').join("")+'</section>'
+  :'';
+ const lineups=event.lineups;
+ const lineupsMarkup=lineups
+  ?'<section class="player-match-lineups event-analysis-block"><h3>Alineaciones disponibles</h3><div class="player-lineup-columns">'+["home","away"].map(side=>'<div><b>'+escapeHtml(event[side]?.name||side)+'</b><ul>'+(lineups[side]||[]).map(player=>'<li>'+escapeHtml(player.name)+(player.number!==null?' · #'+escapeHtml(player.number):"")+(player.position?' <small>('+escapeHtml(player.position)+')</small>':"")+'</li>').join("")+'</ul></div>').join("")+'</div></section>'
+  :'';
+ return '<div class="event-analysis">'+stats+timeline+lineupsMarkup+'</div>';
+}
+function eventMarkup(event) {
+  const isExpanded = state.expandedEvent === event.providerId + ":" + event.id;
+  const hasTeams = event.home?.name && event.away?.name;
+  const title = hasTeams
+    ? `${escapeHtml(event.home.name)} <span class="versus">vs</span> ${escapeHtml(event.away.name)}`
+    : escapeHtml(event.title);
+  const score = event.score && (event.score.home !== null || event.score.away !== null)
+    ? `<strong class="event-score">${escapeHtml(event.score.home ?? "–")} : ${escapeHtml(event.score.away ?? "–")}</strong>`
+    : "";
+  const detail = isExpanded ? `
+    <div class="event-detail">
+      <div><span>Deporte</span><strong>${escapeHtml(sportLabel(event.sport))}</strong></div>
+      <div><span>Competición</span><strong>${escapeHtml(event.competition || "No disponible")}</strong></div>
+      <div><span>País</span><strong>${escapeHtml(event.country || "No disponible")}</strong></div>
+      <div><span>Lugar</span><strong>${escapeHtml(event.venue || "No disponible")}</strong></div>
+      <div><span>Fuente</span><strong>${escapeHtml((event.providerIds||[event.providerId]).join(" + "))}</strong></div>
+      <div><span>Última modificación del evento</span><strong>${event.updatedAt ? escapeHtml(formatDate(event.updatedAt,{time:true})) : "No indicada por la fuente"}</strong></div>
+      ${event.sourceUrl ? `<a href="${escapeHtml(event.sourceUrl)}" target="_blank" rel="noopener noreferrer">Consultar fuente del evento ↗</a>` : ""}
+    </div>
+    ${watchOptionsMarkup(event)}
+    ${eventAnalysisMarkup(event)}` : "";
+  return `
+    <article class="event-card">
+      <button class="event-toggle" type="button" data-event="${escapeHtml(event.providerId + ":" + event.id)}" aria-expanded="${isExpanded}">
+        <div class="event-main">
+          <div class="event-competition">${escapeHtml(event.competition || sportLabel(event.sport))}</div>
+          <div class="event-teams">${title}</div>
+          <div class="event-meta">${escapeHtml(event.startTime ? formatDate(event.startTime, {time:true}) : event.eventDate ? formatDate(event.eventDate + "T12:00:00") + " · Hora no disponible" : "Fecha pendiente")} · ${escapeHtml(statusLabel(event.status))}</div>
+        </div>
+        <div class="event-trailing">${score}<span class="expand-chevron">${isExpanded ? "−" : "+"}</span></div>
+      </button>
+      ${detail}
+    </article>`;
+}
+function providerStatusMarkup() {
+  const providers = state.sportsResult?.providers || [];
+  if (!providers.length) return "";
+  const details = providers.map(provider => {
+    const note = provider.attribution?.limitation;
+    return `<span class="provider-pill ${provider.status === "ok" ? "ok" : "error"}">${escapeHtml(provider.id)} · ${provider.status === "ok" ? "disponible" : "sin conexión"}</span>`
+      + (note ? `<small class="provider-note">${escapeHtml(provider.attribution?.name || provider.id)}: ${escapeHtml(note)}</small>` : "");
+  }).join("");
+  return `<div class="provider-status">Fuentes consultadas: ${details}</div>`;
+}
+function resultsMarkup(limit = Infinity) {
+  if (state.loadingSports) return '<div class="empty-state compact"><div class="loader"></div><h2>Consultando la agenda…</h2><p>Estamos solicitando información a las fuentes deportivas.</p></div>';
+  if (state.sportsError) return `<div class="empty-state compact"><h2>No se pudo actualizar</h2><p>${escapeHtml(state.sportsError)}</p><button class="secondary-button" id="retry-agenda" type="button">Reintentar</button></div>`;
+  if (!state.sportsResult) return '<p class="sports-hint">Todavía no se ha consultado ninguna fuente.</p>';
+  const events = currentEvents();
+  if (!events.length) return '<div class="empty-state compact"><div class="empty-icon">◷</div><h2>No hay eventos disponibles</h2><p>Las fuentes consultadas no han devuelto eventos para este día y filtro. No significa necesariamente que no haya competiciones.</p></div>';
+  return events.slice(0, limit).map(eventMarkup).join("");
+}
+function sportsPanelMarkup() {
+  const events = currentEvents();
+  return `
+    <section class="section-block sports-panel" aria-labelledby="sports-panel-title">
+      <div class="section-heading">
+        <div><p class="eyebrow">DATOS DEPORTIVOS</p><h2 id="sports-panel-title">Agenda del día</h2></div>
+        <button class="refresh-button" id="refresh-sports" type="button" ${state.loadingSports ? "disabled" : ""}>${state.loadingSports ? "…" : "Actualizar ↻"}</button>
+      </div>
+      <div class="date-strip">
+        <button class="date-arrow" id="home-prev" aria-label="Día anterior">‹</button>
+        <div><strong>${escapeHtml(formatDate(state.selectedDate + "T12:00:00"))}</strong><small>${state.selectedDate === today ? "HOY" : state.selectedDate}</small></div>
+        <button class="date-arrow" id="home-next" aria-label="Día siguiente">›</button>
+      </div>
+      <div class="sports-results">${state.loadingSports ? resultsMarkup(4) : events.length ? events.slice(0,4).map(eventMarkup).join("") : resultsMarkup(4)}</div>
+      ${providerStatusMarkup()}
+      <button class="text-link" type="button" data-go="agenda">Abrir agenda completa →</button>
+      <div class="provider-attributions">
+        <a href="https://site.api.espn.com/" target="_blank" rel="noopener noreferrer">ESPN · marcador público no oficial</a>
+        <a href="https://www.thesportsdb.com/" target="_blank" rel="noopener noreferrer">TheSportsDB</a>
+        <a href="https://www.openligadb.de/en/license" target="_blank" rel="noopener noreferrer">OpenLigaDB · ODbL 1.0</a>
+        <a href="https://openf1.org/" target="_blank" rel="noopener noreferrer">OpenF1</a>
+      </div>
+    </section>`;
+}
+function agendaView() {
+  return `
+    <section class="welcome-row"><div><p class="eyebrow">TU CALENDARIO DEPORTIVO</p><h1>Agenda</h1></div><span class="section-note">MI TV</span></section>
+    <section class="agenda-toolbar">
+      <div class="date-navigation">
+        <button class="date-arrow" id="agenda-prev" aria-label="Día anterior">‹</button>
+        <label class="date-picker-label">Selecciona el día<input id="agenda-date" type="date" value="${escapeHtml(state.selectedDate)}"></label>
+        <button class="date-arrow" id="agenda-next" aria-label="Día siguiente">›</button>
+      </div>
+      <button class="today-button" id="agenda-today" type="button">Hoy</button>
+      <label class="filter-label">Deporte
+        <select id="sport-filter">
+          <option value="all" ${state.selectedSport === "all" ? "selected" : ""}>Todos los deportes</option>
+          <option value="football" ${state.selectedSport === "football" ? "selected" : ""}>Fútbol</option>
+          <option value="basketball" ${state.selectedSport === "basketball" ? "selected" : ""}>Baloncesto</option>
+          <option value="tennis" ${state.selectedSport === "tennis" ? "selected" : ""}>Tenis</option>
+          <option value="formula1" ${state.selectedSport === "formula1" ? "selected" : ""}>Fórmula 1</option>
+          <option value="motogp" ${state.selectedSport === "motogp" ? "selected" : ""}>MotoGP</option>
+          <option value="cycling" ${state.selectedSport === "cycling" ? "selected" : ""}>Ciclismo</option>
+          <option value="other" ${state.selectedSport === "other" ? "selected" : ""}>Otros</option>
+        </select>
+      </label>
+    </section>
+    <section class="agenda-summary">
+      <div><p class="eyebrow">EVENTOS ENCONTRADOS</p><strong>${rangeEvents().length}</strong><span>en los próximos 30 días</span></div>
+      <button class="refresh-button" id="refresh-sports" type="button" ${state.loadingSports ? "disabled" : ""}>${state.loadingSports ? "Consultando…" : "Actualizar fuentes ↻"}</button>
+    </section>
+    <section class="section-block agenda-list">
+      <div class="section-heading"><h2>Próximos 30 días</h2><span class="section-note">${escapeHtml(sportLabel(state.selectedSport))}</span></div>
+      <div class="sports-results agenda-range-results">${agendaRangeMarkup()}</div>
+      ${providerStatusMarkup()}
+    </section>
+    <p class="agenda-disclaimer">La disponibilidad depende de la cobertura de cada proveedor. Los horarios se muestran en hora peninsular española cuando la fuente proporciona una hora válida. Un estado desconocido no se interpreta como partido en directo.</p>
+    <div class="provider-attributions">
+      <a href="https://site.api.espn.com/" target="_blank" rel="noopener noreferrer">ESPN · marcador público no oficial</a>
+      <a href="https://www.thesportsdb.com/" target="_blank" rel="noopener noreferrer">TheSportsDB</a>
+      <a href="https://www.openligadb.de/en/license" target="_blank" rel="noopener noreferrer">OpenLigaDB · ODbL 1.0</a>
+      <a href="https://openf1.org/" target="_blank" rel="noopener noreferrer">OpenF1</a>
+    </div>`;
+}
+
+function profileMarkup(){
+ const p=state.profileResult?.profile;
+ if(state.profileLoading)return '<section class="profile-panel"><p>Consultando ficha…</p></section>';
+ if(state.profileError)return '<section class="profile-panel"><p class="sports-error">'+escapeHtml(state.profileError)+'</p><button class="secondary-button" data-profile-close>Cerrar ficha</button></section>';
+ if(!p)return "";
+ const image=p.image&&/^https?:\/\//i.test(p.image)?'<img class="sports-profile-image" src="'+escapeHtml(p.image)+'" alt="" loading="lazy">':"";
+ const fields=p.type==="team"?[["Deporte",p.sport],["País",p.country],["Fundado",p.formed],["Competición",p.league],["Estadio",p.stadium]]:[["Deporte",p.sport],["Nacionalidad",p.country],["Equipo",p.team],["Posición",p.position],["Dorsal",p.number],["Lugar de nacimiento",p.birthLocation]];
+ const profileResult=state.profileResult||{};
+ const performance=profileResult.recentPerformance;
+ const performanceMarkup=p.type==="team"&&performance?'<section class="team-performance"><div class="team-performance-head"><div><p class="eyebrow">RENDIMIENTO RECIENTE</p><h3>Balance de resultados</h3></div><span class="team-performance-sample">'+escapeHtml(performance.matches)+' partidos con marcador</span></div><div class="team-performance-grid">'+[[performance.wins,"Victorias"],[performance.draws,"Empates"],[performance.losses,"Derrotas"],[performance.goalsFor,"Goles a favor"],[performance.goalsAgainst,"Goles en contra"],[performance.goalDifference>0?"+"+performance.goalDifference:performance.goalDifference,"Diferencia"]].map(item=>'<div><strong>'+escapeHtml(item[0])+'</strong><small>'+escapeHtml(item[1])+'</small></div>').join("")+'</div><div class="team-form-row"><span>Racha disponible</span><strong>'+escapeHtml(performance.form.join(" · "))+'</strong></div><p class="search-disclaimer">Cálculo propio a partir de los últimos marcadores que devuelve el proveedor; no representa necesariamente toda la temporada.</p></section>':(p.type==="team"?'<section class="team-performance"><h3>Rendimiento reciente</h3><p class="competition-empty">No hay suficientes marcadores verificables para calcular estadísticas. No se estiman resultados.</p></section>':"");
+ const eventList=(items,empty)=>items?.length?'<div class="team-fixture-list">'+items.map(event=>'<article class="team-fixture"><span>'+escapeHtml(event.startTime?formatDate(event.startTime,{short:true,time:true}):event.eventDate?formatDate(event.eventDate+"T12:00:00",{short:true}):"Fecha pendiente")+'</span><strong>'+escapeHtml(event.home?.name&&event.away?.name?event.home.name+" vs "+event.away.name:event.title)+'</strong><small>'+escapeHtml(event.status==="finished"&&event.score?event.score.home+" - "+event.score.away:statusLabel(event.status))+'</small></article>').join("")+'</div>':'<p class="competition-empty">'+empty+'</p>';
+ const teamSchedule=p.type==="team"?'<div class="team-schedule"><section class="competition-section"><h3>Próximos encuentros</h3>'+eventList(profileResult.upcomingEvents,"La fuente no ha facilitado próximos encuentros.")+'</section><section class="competition-section"><h3>Últimos resultados</h3>'+eventList(profileResult.recentEvents,"La fuente no ha facilitado resultados anteriores.")+'</section><p class="search-disclaimer">La API gratuita de TheSportsDB limita el calendario de equipo y puede mostrar solo partidos como local. La lista puede estar incompleta.</p></div>':"";
+ return '<section class="profile-panel"><div class="profile-panel-head">'+image+'<div><p class="eyebrow">'+(p.type==="team"?"FICHA DEL EQUIPO":"FICHA DEL DEPORTISTA")+'</p><h2>'+escapeHtml(p.name||"Perfil sin nombre")+'</h2></div><button class="secondary-button" data-profile-close>Cerrar</button></div><div class="profile-fields">'+fields.filter(x=>x[1]).map(x=>'<div><small>'+escapeHtml(x[0])+'</small><strong>'+escapeHtml(x[1])+'</strong></div>').join("")+'</div>'+performanceMarkup+(p.description?'<div class="profile-description"><h3>Información</h3><p>'+escapeHtml(p.description)+'</p></div>':'<p class="search-disclaimer">El proveedor no facilita una descripción biográfica.</p>')+(p.website&&/^https?:\/\//i.test(p.website)?'<a class="watch-open-link" href="'+escapeHtml(p.website)+'" target="_blank" rel="noopener noreferrer">Web oficial ↗</a>':"")+teamSchedule+'<p class="search-disclaimer">Fuente: TheSportsDB · Datos sujetos a disponibilidad del catálogo.</p></section>';
+}
+function competitionAnalyticsMarkup(rows){
+ if(!rows.length)return "";
+ const selected=rows.find(row=>String(row.teamId||row.team)===String(state.competitionAnalyticsTeamId))||rows[0];
+ const m=selected.seasonMetrics||{};
+ const options=rows.map(row=>'<option value="'+escapeHtml(row.teamId||row.team)+'" '+(row===selected?"selected":"")+'>'+escapeHtml(row.team)+'</option>').join("");
+ const pct=v=>v===null||v===undefined?"—":v.toFixed(1)+" %";
+ const avg=v=>v===null||v===undefined?"—":v.toFixed(2);
+ const cards=[[m.played,"Partidos"],[m.points,"Puntos"],[avg(m.pointsPerGame),"Puntos / partido"],[avg(m.goalsForPerGame),"Goles a favor / partido"],[avg(m.goalsAgainstPerGame),"Goles en contra / partido"],[avg(m.goalDifferencePerGame),"Diferencia / partido"]];
+ const bars=[["Victorias",m.winRate],["Empates",m.drawRate],["Derrotas",m.lossRate]];
+ return '<section class="competition-analytics"><div class="competition-analytics-head"><div><p class="eyebrow">ANÁLISIS DE TEMPORADA</p><h3>Rendimiento por equipo</h3></div><label>Equipo<select id="competition-team-analytics">'+options+'</select></label></div><div class="competition-analytics-grid">'+cards.map(x=>'<div><strong>'+escapeHtml(x[0]??"—")+'</strong><small>'+escapeHtml(x[1])+'</small></div>').join("")+'</div><div class="competition-rate-list">'+bars.map(([label,value])=>'<div class="competition-rate"><div><span>'+label+'</span><b>'+pct(value)+'</b></div><div class="competition-rate-track"><span data-bar-width="'+Math.max(0,Math.min(100,value||0))+'"></span></div></div>').join("")+'</div><p class="search-disclaimer">Cálculos derivados de la clasificación devuelta por TheSportsDB. Los porcentajes usan partidos jugados como denominador.</p></section>';
+}
+function competitionEvolutionMarkup(result,rows){
+ if(!rows.length)return "";
+ const selected=rows.find(row=>String(row.teamId||row.team)===String(state.competitionAnalyticsTeamId))||rows[0];
+ const key=String(selected.teamId||selected.team);
+ const team=(result.evolution?.teams||[]).find(item=>String(item.teamId||item.team)===key);
+ const snapshots=(team?.snapshots||[]).slice(-6);
+ if(!snapshots.length)return '<section class="competition-evolution"><p class="eyebrow">EVOLUCIÓN POR JORNADAS</p><h3>'+escapeHtml(selected.team)+'</h3><p class="competition-empty">No hay suficientes resultados completos y verificables para construir una evolución. No se estiman jornadas ni puntos.</p></section>';
+ const max=Math.max(1,...snapshots.map(item=>item.points));
+ const first=snapshots[0],last=snapshots[snapshots.length-1];
+ const delta=last.points-first.points;
+ const trend=snapshots.length>1?(delta>0?"+":"")+delta+" puntos en el tramo mostrado":"Solo hay una jornada verificable";
+ const rowsMarkup=snapshots.map(item=>'<div class="evolution-row"><span>'+escapeHtml(item.label)+'</span><div class="evolution-track"><i data-bar-width="'+Math.max(0,Math.min(100,(item.points/max)*100))+'"></i></div><strong>'+escapeHtml(item.points)+' pt</strong><small>'+escapeHtml(item.played)+' PJ</small></div>').join("");
+ return '<section class="competition-evolution"><div class="competition-evolution-head"><div><p class="eyebrow">EVOLUCIÓN POR JORNADAS</p><h3>'+escapeHtml(selected.team)+'</h3></div><strong class="evolution-trend">'+escapeHtml(trend)+'</strong></div><div class="evolution-list">'+rowsMarkup+'</div><p class="search-disclaimer">Últimas '+escapeHtml(snapshots.length)+' jornadas con marcador completo · '+escapeHtml(result.evolution?.matches||0)+' partidos procesados en '+escapeHtml(result.evolution?.rounds||0)+' jornadas verificables. Puntos acumulados calculados desde los resultados disponibles; no es una clasificación oficial ni garantiza cobertura completa.</p></section>';
+}
+function competitionMarkup(){
+ if(state.competitionLoading)return '<section class="competition-panel"><p>Preparando el centro de competición…</p></section>';
+ if(state.competitionError)return '<section class="competition-panel"><p class="sports-error">'+escapeHtml(state.competitionError)+'</p><button class="secondary-button" data-competition-close>Cerrar</button></section>';
+ const result=state.competitionResult;
+ if(!result)return "";
+ const league=result.competition||{};
+ const logo=league.image&&/^https?:\/\//i.test(league.image)?'<img class="competition-logo" src="'+escapeHtml(league.image)+'" alt="" loading="lazy">':"";
+ const seasonOptions=(result.seasons||[]).map(season=>'<option value="'+escapeHtml(season)+'" '+(season===result.selectedSeason?"selected":"")+'>'+escapeHtml(season)+'</option>').join("");
+ const table=result.standings||[];
+ const standings=table.length?'<div class="competition-table-wrap"><table class="competition-table"><thead><tr><th>#</th><th>Equipo</th><th>PJ</th><th>G</th><th>E</th><th>P</th><th>GF</th><th>GC</th><th>DG</th><th>Pts</th></tr></thead><tbody>'+table.map(row=>'<tr><td>'+escapeHtml(row.position)+'</td><td>'+(row.teamId?'<button class="competition-team-link" data-team-profile="'+escapeHtml(row.teamId)+'">'+escapeHtml(row.team)+'</button>':escapeHtml(row.team))+'</td><td>'+escapeHtml(row.played)+'</td><td>'+escapeHtml(row.won)+'</td><td>'+escapeHtml(row.drawn)+'</td><td>'+escapeHtml(row.lost)+'</td><td>'+escapeHtml(row.goalsFor)+'</td><td>'+escapeHtml(row.goalsAgainst)+'</td><td>'+escapeHtml(row.goalDifference)+'</td><td><strong>'+escapeHtml(row.points)+'</strong></td></tr>').join("")+'</tbody></table></div>':'<p class="competition-empty">Esta competición no ofrece una clasificación en el nivel gratuito o el proveedor no ha devuelto una tabla para esta temporada. No se muestran posiciones estimadas.</p>';
+ const analytics=table.length?competitionAnalyticsMarkup(table):'';
+ const evolution=table.length?competitionEvolutionMarkup(result,table):'';
+ const events=result.events||[];
+ const fixtures=events.length?'<div class="competition-fixtures">'+events.map(event=>'<article class="competition-fixture"><span>'+escapeHtml(event.startTime?formatDate(event.startTime,{short:true,time:true}):event.eventDate?formatDate(event.eventDate+"T12:00:00",{short:true}):"Fecha pendiente")+'</span><strong>'+escapeHtml(event.home?.name&&event.away?.name?event.home.name+" vs "+event.away.name:event.title)+'</strong><small>'+escapeHtml(event.status==="finished"&&event.score?event.score.home+" - "+event.score.away:statusLabel(event.status))+'</small></article>').join("")+'</div>':'<p class="competition-empty">El proveedor no ha facilitado partidos de esta temporada. Puede que el calendario esté incompleto o no esté disponible para esta competición.</p>';
+ return '<section class="competition-panel"><div class="competition-head">'+logo+'<div><p class="eyebrow">CENTRO DE COMPETICIÓN</p><h2>'+escapeHtml(league.name||"Competición")+'</h2><p>'+escapeHtml([league.country,league.sport].filter(Boolean).join(" · "))+'</p></div><button class="secondary-button" data-competition-close>Cerrar</button></div><div class="competition-season-row"><label>Temporada<select id="competition-season" '+(result.seasons?.length?"":"disabled")+'>'+seasonOptions+'</select></label><span>Fuente: TheSportsDB</span></div><section class="competition-section"><h3>Clasificación</h3>'+standings+'</section>'+analytics+evolution+'<section class="competition-section"><h3>Calendario y resultados</h3>'+fixtures+'</section>'+(league.description?'<details class="competition-description"><summary>Información de la competición</summary><p>'+escapeHtml(league.description)+'</p></details>':"")+'<p class="search-disclaimer">Cobertura sujeta al catálogo gratuito. La tabla está disponible solo para determinadas ligas de fútbol; no se generan datos cuando la fuente no los facilita.</p></section>';
+}
+function comparisonMarkup(){
+ const selected=state.comparisonSelection||[];
+ const selectedMarkup=selected.map((team,index)=>'<div class="comparison-selected-team"><span>'+escapeHtml(index===0?"A":"B")+'</span><strong>'+escapeHtml(team.name)+'</strong></div>').join("");
+ if(state.comparisonLoading)return '<section class="comparison-panel"><p>Consultando enfrentamientos directos…</p></section>';
+ if(state.comparisonError)return '<section class="comparison-panel"><p class="sports-error">'+escapeHtml(state.comparisonError)+'</p><button class="secondary-button" data-compare-clear>Limpiar comparador</button></section>';
+ if(!selected.length)return '<section class="comparison-panel"><div class="section-heading"><div><p class="eyebrow">CARA A CARA</p><h2>Comparador de equipos</h2></div></div><p class="sports-hint">Selecciona dos equipos desde los resultados de búsqueda para comparar sus enfrentamientos directos.</p></section>';
+ const result=state.comparisonResult;
+ const summary=result?.summary;
+ const metrics=summary?.played?[[summary.winsA,"Victorias · "+result.teams.a.name],[summary.draws,"Empates"],[summary.winsB,"Victorias · "+result.teams.b.name],[summary.goalsA,"Goles · "+result.teams.a.name],[summary.goalsB,"Goles · "+result.teams.b.name]]:[];
+ const coverageNote=result&&(!result.coverage.teamA||!result.coverage.teamB)?"No se pudo consultar el historial de uno o ambos equipos. Los datos pueden estar incompletos.":"";
+ const matches=result?.matches||[];
+ const matchMarkup=matches.length?'<div class="comparison-matches">'+matches.map(match=>'<article class="comparison-match"><span>'+escapeHtml(match.startTime?formatDate(match.startTime,{short:true}):"Fecha no disponible")+'</span><strong>'+escapeHtml(match.home?.name||"Equipo local")+' '+escapeHtml(match.score?.home??"–")+' - '+escapeHtml(match.score?.away??"–")+' '+escapeHtml(match.away?.name||"Equipo visitante")+'</strong><small>'+escapeHtml(match.competition||"Competición no indicada")+'</small></article>').join("")+'</div>':'<p class="competition-empty">No se han encontrado enfrentamientos con marcador verificable en la muestra gratuita consultada. No significa que nunca se hayan enfrentado.</p>';
+ return '<section class="comparison-panel"><div class="section-heading"><div><p class="eyebrow">CARA A CARA</p><h2>Comparador de equipos</h2></div><button class="secondary-button" data-compare-clear>Limpiar</button></div><div class="comparison-selected">'+selectedMarkup+'</div>'+(summary?.played?'<div class="comparison-metrics">'+metrics.map(item=>'<div><strong>'+escapeHtml(item[0])+'</strong><small>'+escapeHtml(item[1])+'</small></div>').join("")+'</div>':'')+(result?'<section class="competition-section"><h3>Enfrentamientos encontrados · '+escapeHtml(matches.length)+'</h3>'+matchMarkup+'</section>'+(coverageNote?'<p class="search-disclaimer">'+escapeHtml(coverageNote)+'</p>':"")+'<p class="search-disclaimer">Fuente: TheSportsDB. La modalidad gratuita limita el historial por equipo y puede mostrar solo su último partido como local; esta comparación es parcial, no un historial completo. Última consulta: '+escapeHtml(formatDate(result.checkedAt))+'</p>': '<p class="sports-hint">Selecciona un segundo equipo para iniciar la comparación.</p>')+'</section>';
+}
+function searchView(){
+ const tabs=[["team","Equipos"],["player","Deportistas"],["league","Competiciones"],["country","Países"]];
+ const r=state.searchResult;
+ const cards=(r?.results||[]).map(x=>{
+  const key=x.type+":"+x.id,saved=state.favorites.some(f=>f.key===key);
+  const compareSelected=state.comparisonSelection.some(team=>team.id===String(x.id));
+  const compareAction=x.type==="team"&&/^\d+$/.test(String(x.id))?'<button class="profile-open-button" data-compare-team="'+escapeHtml(x.id)+'" data-compare-name="'+escapeHtml(x.name)+'" '+(state.comparisonSelection.length>=2&&!compareSelected?"disabled":"")+'>'+(compareSelected?"Seleccionado para comparar":"Seleccionar para comparar")+'</button>':"";
+  const action=["team","player"].includes(x.type)&&/^\d+$/.test(String(x.id))?'<button class="profile-open-button" data-profile-type="'+escapeHtml(x.type)+'" data-profile-id="'+escapeHtml(x.id)+'">Ver ficha completa →</button>'+compareAction:x.type==="league"&&/^\d+$/.test(String(x.id))?'<button class="profile-open-button" data-competition-id="'+escapeHtml(x.id)+'">Abrir centro de competición →</button>':"";
+  return '<article class="search-result-card"><div class="search-result-mark">'+(x.type==="team"?"⚽":x.type==="player"?"★":x.type==="league"?"🏆":"◎")+'</div><div class="search-result-info"><strong>'+escapeHtml(x.name)+'</strong><small>'+escapeHtml([x.sport,x.country].filter(Boolean).join(" · ")||x.type)+'</small>'+(x.description?'<p>'+escapeHtml(x.description)+'</p>':"")+'<span>Fuente: TheSportsDB</span>'+action+'</div><button class="favorite-toggle" data-favorite="'+escapeHtml(key)+'">'+(saved?"★":"☆")+'</button></article>';
+ }).join("");
+ const placeholder=state.searchType==="team"?"Ej. Real Madrid":state.searchType==="player"?"Ej. Carlos Alcaraz":state.searchType==="league"?"País, ej. Spain":"País, ej. Spain";
+ return '<section class="welcome-row"><div><p class="eyebrow">DESCUBRE EL DEPORTE</p><h1>Buscar</h1></div></section><section class="search-panel"><div class="search-tabs">'+tabs.map(([id,label])=>'<button data-search-type="'+id+'" class="'+(state.searchType===id?"selected":"")+'">'+label+'</button>').join("")+'</div><form id="sports-search-form" class="sports-search-form"><label class="search-input-wrap">¿Qué quieres encontrar?<input id="sports-search-query" value="'+escapeHtml(state.searchQuery)+'" minlength="2" placeholder="'+placeholder+'" required></label>'+(state.searchType==="league"?'<label class="filter-label">Deporte<select id="search-sport"><option value="all">Todos</option><option value="football" '+(state.searchSport==="football"?"selected":"")+' >Fútbol</option><option value="basketball" '+(state.searchSport==="basketball"?"selected":"")+' >Baloncesto</option><option value="tennis" '+(state.searchSport==="tennis"?"selected":"")+' >Tenis</option></select></label>':"")+'<button class="primary-button search-submit" type="submit" '+(state.searchLoading?"disabled":"")+'>'+(state.searchLoading?"Buscando…":"Buscar →")+'</button></form><p class="search-disclaimer">Para competiciones, introduce el país asociado (por ejemplo, Spain, England o Germany). Resultados sujetos al catálogo gratuito de TheSportsDB.</p></section>'+comparisonMarkup()+profileMarkup()+competitionMarkup()+'<section class="section-block"><div class="section-heading"><h2>'+(r?"Resultados: "+escapeHtml(r.query):"Explora el catálogo")+'</h2></div>'+(state.searchLoading?'<p>Consultando…</p>':state.searchError?'<p class="sports-error">'+escapeHtml(state.searchError)+'</p>':r?(cards||"<p>No hay coincidencias disponibles.</p>"):'<p class="sports-hint">Busca equipos, deportistas, competiciones por país o países.</p>')+(r?.limitation?'<p class="search-limitation">'+escapeHtml(r.limitation)+'</p>':"")+'</section><section class="section-block"><div class="section-heading"><h2>Tus favoritos</h2><span class="section-note">EN ESTE DISPOSITIVO</span></div>'+(state.favorites.map(x=>'<div class="favorite-row"><strong>'+escapeHtml(x.name)+'</strong><small>'+escapeHtml(x.type)+'</small><button data-favorite="'+escapeHtml(x.key)+'">×</button></div>').join("")||'<p class="sports-hint">Aún no tienes favoritos guardados.</p>')+'</section><div class="provider-attributions"><a href="https://www.thesportsdb.com/docs/api" target="_blank" rel="noopener noreferrer">Documentación de TheSportsDB ↗</a></div>';
+}
+async function compareSelectedTeams(){
+ const [teamA,teamB]=state.comparisonSelection;
+ if(!teamA||!teamB)return;
+ state.comparisonLoading=true;state.comparisonError=null;state.comparisonResult=null;render();
+ try{state.comparisonResult=await searchService.compare({teamA,teamB});}
+ catch(error){state.comparisonError=error.message||"No se pudieron consultar los enfrentamientos.";}
+ finally{state.comparisonLoading=false;render();}
+}
+async function openProfile(type,id){state.profileResult=null;state.profileLoading=true;state.profileError=null;render();try{state.profileResult=await searchService.details({type,id});if(!state.profileResult.profile)state.profileError="No hay una ficha disponible para este elemento."; }catch(e){state.profileError=e.message||"No se pudo cargar la ficha.";}finally{state.profileLoading=false;render();}}
+async function doSearch(){state.competitionResult=null;state.competitionError=null;state.searchLoading=true;state.searchError=null;render();try{state.searchResult=await searchService.search({type:state.searchType,query:state.searchQuery,sport:state.searchSport});}catch(e){state.searchError=e.message||"Error de búsqueda";}finally{state.searchLoading=false;render();}}
+async function openCompetition(id,season){
+ state.competitionResult=null;state.competitionLoading=true;state.competitionError=null;render();
+ try{state.competitionResult=await searchService.competition({id,season});state.competitionAnalyticsTeamId=state.competitionResult.standings?.[0]?.teamId||state.competitionResult.standings?.[0]?.team||null;if(!state.competitionResult.competition)state.competitionError="No hay una ficha de competición disponible para este identificador.";}
+ catch(error){state.competitionError=error.message||"No se pudo consultar la competición.";}
+ finally{state.competitionLoading=false;render();}
+}
+function favoriteClick(key){const item=state.searchResult?.results.find(x=>x.type+":"+x.id===key),exists=state.favorites.some(x=>x.key===key);state.favorites=exists?state.favorites.filter(x=>x.key!==key):item?[...state.favorites,{key,id:item.id,type:item.type,name:item.name}]:state.favorites;setFavorites(state.favorites);render();}
+
+
+function normalizedName(value){return String(value||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim();}
+function eventMatchesFavorite(event){
+ const followed=state.favorites.filter(item=>item.type==="team").map(item=>normalizedName(item.name));
+ return [event.home?.name,event.away?.name].some(name=>name&&followed.includes(normalizedName(name)));
+}
+async function deliverAlert(title,body,tag){
+ if(!("Notification" in window)||Notification.permission!=="granted")return false;
+ try{const options={body,tag};if("serviceWorker" in navigator){const registration=await navigator.serviceWorker.ready;await registration.showNotification(title,options);}else{new Notification(title,options);}return true;}catch(error){console.warn("No se pudo mostrar el aviso:",error);return false;}
+}
+function matchToastMarkup(toast){
+ const icon=toast.type==="started"?"▶":toast.type==="finished"?"✓":"↗";
+ return '<article class="match-toast match-toast-'+escapeHtml(toast.type)+'" role="status">'+
+  '<span class="match-toast-icon" aria-hidden="true">'+icon+'</span>'+
+  '<div class="match-toast-copy"><strong>'+escapeHtml(toast.title)+'</strong><span>'+escapeHtml(toast.body)+'</span></div>'+
+  '<button type="button" class="match-toast-close" data-dismiss-match-toast="'+escapeHtml(toast.id)+'" aria-label="Cerrar aviso">×</button></article>';
+}
+function renderMatchToasts(){
+ const host=document.querySelector("#match-toast-region");
+ if(!host)return;
+ host.innerHTML=state.matchToasts.map(matchToastMarkup).join("");
+ host.querySelectorAll("[data-dismiss-match-toast]").forEach(button=>button.addEventListener("click",()=>{
+  state.matchToasts=state.matchToasts.filter(item=>item.id!==button.dataset.dismissMatchToast);
+  renderMatchToasts();
+ }));
+}
+function pushMatchToast(update){
+ const title=update.type==="started"?"Encuentro iniciado":update.type==="finished"?"Encuentro finalizado":"Marcador actualizado";
+ const teams=update.home&&update.away?update.home+" – "+update.away:update.title;
+ const score=update.score&&update.score.home!==null&&update.score.away!==null?" · "+update.score.home+"-"+update.score.away:"";
+ const toast={id:update.dedupeKey,title,body:teams+score+(update.competition?" · "+update.competition:""),type:update.type};
+ state.matchToasts=[toast,...state.matchToasts.filter(item=>item.id!==toast.id)].slice(0,3);
+ renderMatchToasts();
+ window.setTimeout(()=>{
+  state.matchToasts=state.matchToasts.filter(item=>item.id!==toast.id);
+  renderMatchToasts();
+ },9000);
+}
+async function checkFavoriteAlerts(){
+ const current=state.sportsResult?.events||[];
+ const updates=detectFavoriteEventUpdates(state.alertSnapshot,current,state.favorites);
+ const toasted=new Set(state.matchToastedKeys);
+ for(const update of updates){if(!toasted.has(update.dedupeKey)){pushMatchToast(update);toasted.add(update.dedupeKey);}}
+ state.matchToastedKeys=[...toasted];saveMatchToasted(state.matchToastedKeys);
+ if(state.alertsEnabled){
+  const notified=new Set(state.alertedEventKeys);
+  for(const update of updates){
+   if(notified.has(update.dedupeKey))continue;
+   const teams=update.home&&update.away?update.home+" vs "+update.away:update.title;
+   const score=update.score&&update.score.home!==null&&update.score.away!==null?" · "+update.score.home+"-"+update.score.away:"";
+   const title=update.type==="started"?"Mi TV · empieza el partido":update.type==="finished"?"Mi TV · resultado final":"Mi TV · cambia el marcador";
+   const body=teams+score+(update.competition?" · "+update.competition:"");
+   if(await deliverAlert(title,body,update.dedupeKey))notified.add(update.dedupeKey);
+  }
+  state.alertedEventKeys=[...notified];saveAlerted(state.alertedEventKeys);
+  const now=Date.now();
+  for(const event of current){
+   if(!event.startTime||event.status!=="scheduled"||!eventMatchesFavorite(event))continue;
+   const key=event.providerId+":"+event.id+":starting",start=Date.parse(event.startTime);
+   if(!Number.isFinite(start)||start<now||start-now>10*60*1000||notified.has(key))continue;
+   const teams=event.home?.name&&event.away?.name?event.home.name+" vs "+event.away.name:event.title;
+   if(await deliverAlert("Mi TV · empieza en breve",teams+" · "+(event.competition||sportLabel(event.sport)),key))notified.add(key);
+  }
+  state.alertedEventKeys=[...notified];saveAlerted(state.alertedEventKeys);
+ }
+ state.alertSnapshot=mergeEventSnapshot(state.alertSnapshot,current);
+ saveAlertSnapshot(state.alertSnapshot);
+}
+async function toggleAlerts(){
+ if(!("Notification" in window)){state.alertError="Este navegador no permite notificaciones web.";render();return;}
+ if(!state.alertsEnabled){
+  const permission=await Notification.requestPermission();
+  if(permission!=="granted"){state.alertError=permission==="denied"?"Has bloqueado las notificaciones en el navegador. Habilítalas en los ajustes del sitio.":"No se ha concedido permiso para notificaciones.";render();return;}
+  state.alertsEnabled=true;state.alertError=null;saveAlertSetting(true);
+  if(alertPoller)clearInterval(alertPoller);
+  alertPoller=setInterval(()=>{if(document.visibilityState==="visible")refreshSports();},60000);
+  await refreshSports();
+ }else{
+  state.alertsEnabled=false;saveAlertSetting(false);if(alertPoller)clearInterval(alertPoller);alertPoller=null;render();
+ }
+}
+function moreView(){
+ const permission=("Notification" in window)?Notification.permission:"unsupported";
+ const teams=state.favorites.filter(item=>item.type==="team");
+ const matched=(state.sportsResult?.events||[]).filter(eventMatchesFavorite);
+ return "<section class=\"welcome-row\"><div><p class=\"eyebrow\">PERSONALIZA TU EXPERIENCIA</p><h1>Más</h1></div></section>"+
+ "<section class=\"section-block alert-settings-card\"><div class=\"section-heading\"><div><p class=\"eyebrow\">AVISOS DEPORTIVOS</p><h2>Alertas de tus equipos</h2></div><span class=\"section-note\">"+(state.alertsEnabled?"ACTIVAS":"DESACTIVADAS")+"</span></div>"+
+ "<p class=\"sports-hint\">Puedes recibir avisos de inicio, cambios de marcador y resultado final de los equipos que sigues, si el proveedor entrega esos cambios. También se avisa hasta 10 minutos antes del inicio cuando hay hora confirmada.</p>"+
+ "<button class=\"primary-button alert-toggle\" id=\"toggle-alerts\" type=\"button\">"+(state.alertsEnabled?"Desactivar alertas":"Activar notificaciones")+"</button>"+
+ "<p class=\"search-disclaimer\">Permiso del navegador: "+(permission==="unsupported"?"no compatible":permission==="granted"?"concedido":permission==="denied"?"bloqueado":"pendiente")+".</p>"+
+ (state.alertError?"<p class=\"sports-error\">"+escapeHtml(state.alertError)+"</p>":"")+
+ "<p class=\"search-disclaimer\">Importante: el control periódico funciona mientras Mi TV está abierta y el navegador permite ejecutar la página. iOS puede suspenderla al salir; no garantiza avisos con la app cerrada.</p></section>"+
+ "<section class=\"section-block\"><div class=\"section-heading\"><h2>Equipos que sigues</h2><span class=\"section-note\">"+teams.length+" EQUIPOS</span></div>"+
+ (teams.map(item=>"<div class=\"favorite-row\"><strong>"+escapeHtml(item.name)+"</strong><small>Equipo</small></div>").join("")||"<p class=\"sports-hint\">Añade equipos desde Buscar para recibir avisos relacionados.</p>")+"</section>"+
+ "<section class=\"section-block\"><div class=\"section-heading\"><h2>Eventos relacionados</h2><span class=\"section-note\">"+matched.length+" EN ESTA CONSULTA</span></div>"+
+ (matched.map(event=>"<div class=\"favorite-row\"><strong>"+escapeHtml(event.title)+"</strong><small>"+escapeHtml(event.startTime?formatDate(event.startTime,{time:true}):"Hora no disponible")+"</small></div>").join("")||"<p class=\"sports-hint\">Todavía no hay eventos de tus equipos en los datos consultados.</p>")+
+ "<button class=\"secondary-button\" id=\"refresh-alert-events\" type=\"button\">Actualizar agenda ↻</button></section>"+
+ "<section class=\"section-block\"><div class=\"section-heading\"><h2>Privacidad</h2></div><p class=\"sports-hint\">Tus equipos favoritos y preferencias de alertas se guardan en este dispositivo. Mi TV no los envía a un servidor.</p></section>";
+}
+
+
+function playerEventKey(event){return event?event.providerId+":"+event.id:"";}
+function playerMatchFreshnessMarkup(){
+  const checkedAt=state.playerMatchCheckedAt;
+  if(!checkedAt)return '<span class="player-match-freshness is-unknown">Sin actualización automática todavía</span>';
+  const parsed=Date.parse(checkedAt);
+  if(!Number.isFinite(parsed))return '<span class="player-match-freshness is-unknown">Hora de actualización no disponible</span>';
+  const age=Math.max(0,Date.now()-parsed);
+  const seconds=Math.floor(age/1000);
+  const freshness=age<=90000?"fresh":age<=180000?"delayed":"stale";
+  const label=freshness==="fresh"?"Actualizado hace "+seconds+" s":freshness==="delayed"?"Datos posiblemente retrasados · "+seconds+" s":"Datos antiguos · "+Math.floor(seconds/60)+" min";
+  return '<span class="player-match-freshness is-'+freshness+'">'+escapeHtml(label)+'</span>';
+}
+function playerMatchOverlayMarkup(event){
+  if(!event)return '<div class="player-match-empty">Elige un encuentro de la agenda para mostrar su información.</div>';
+  const live=event.status==="live";
+  const score=event.score&&(event.score.home!==null&&event.score.home!==undefined||event.score.away!==null&&event.score.away!==undefined)
+    ? '<div class="player-match-score">'+escapeHtml(event.score.home??"–")+' <span>–</span> '+escapeHtml(event.score.away??"–")+'</div>'
+    : '<div class="player-match-score player-match-score-pending">Marcador no disponible</div>';
+  const statistics=Array.isArray(event.statistics)?event.statistics:[];
+  const statisticsMarkup=statistics.length
+    ? '<section class="player-match-statistics" aria-label="Estadísticas del encuentro"><h3>Estadísticas</h3><div class="player-stat-head"><span>'+escapeHtml(event.home?.shortName||event.home?.name||"Local")+'</span><span>Dato</span><span>'+escapeHtml(event.away?.shortName||event.away?.name||"Visitante")+'</span></div>'+statistics.map(item=>'<div class="player-stat-row"><strong>'+escapeHtml(item.home??"–")+(item.unit||"")+'</strong><span>'+escapeHtml(item.label||"Estadística")+'</span><strong>'+escapeHtml(item.away??"–")+(item.unit||"")+'</strong></div>').join("")+'</section>'
+    : '<section class="player-match-statistics player-match-statistics-empty"><h3>Estadísticas</h3><p>Esta fuente todavía no facilita estadísticas detalladas para este encuentro.</p><small>No se muestran estimaciones ni datos inventados.</small></section>';
+  const incidents=Array.isArray(event.incidents)?event.incidents:[];
+  const incidentsMarkup=incidents.length?'<section class="player-match-timeline"><h3>Cronología</h3>'+incidents.map(item=>'<p><b>'+(item.minute!==null?escapeHtml(item.minute)+"′":"—")+'</b> · '+escapeHtml(item.type)+' · '+escapeHtml(item.player||item.team||item.detail||'Detalle no disponible')+'</p>').join('')+'</section>':'<section class="player-match-timeline player-match-statistics-empty"><h3>Cronología</h3><p>La fuente no facilita acontecimientos detallados.</p></section>';
+  const lineups=event.lineups;
+  const lineupsMarkup=lineups?'<section class="player-match-lineups"><h3>Alineaciones</h3>'+['home','away'].map(side=>'<p><b>'+escapeHtml(event[side]?.name||side)+'</b></p><ul>'+(lineups[side]||[]).map(player=>'<li>'+escapeHtml(player.name)+'</li>').join('')+'</ul>').join('')+'</section>':'<section class="player-match-lineups player-match-statistics-empty"><h3>Alineaciones y banquillo</h3><p>La fuente no facilita esta información.</p></section>';
+  return '<div class="player-match-card '+(live?"is-live":"")+'">'+
+    '<div class="player-match-top"><span class="player-match-state">'+(live?'<i></i> EN DIRECTO':escapeHtml(statusLabel(event.status)).toUpperCase())+'</span><span class="player-match-sport">'+escapeHtml(sportLabel(event.sport))+'</span></div>'+
+    '<div class="player-match-competition">'+escapeHtml(event.competition||"Competición no disponible")+'</div>'+
+    '<div class="player-match-contest">'+
+      '<div class="player-match-team">'+(event.home?.logoUrl?'<img src="'+escapeHtml(event.home.logoUrl)+'" alt="" loading="lazy">':"")+'<strong>'+escapeHtml(event.home?.name||event.title)+'</strong></div>'+
+      score+
+      '<div class="player-match-team">'+(event.away?.logoUrl?'<img src="'+escapeHtml(event.away.logoUrl)+'" alt="" loading="lazy">':"")+'<strong>'+escapeHtml(event.away?.name||"")+'</strong></div>'+
+    '</div>'+
+    '<div class="player-match-foot"><span>'+escapeHtml(event.startTime?formatDate(event.startTime,{time:true}):"Hora no disponible")+'</span><span>'+escapeHtml(event.providerId||"Fuente no disponible")+'</span></div>'+
+    (live?'<div class="player-match-clock-note">En directo · el proveedor no facilita cronómetro de partido.</div>':"")+
+    statisticsMarkup+
+    incidentsMarkup+
+    lineupsMarkup+
+    '<div class="player-match-update-row">'+playerMatchFreshnessMarkup()+'<button type="button" class="player-match-refresh" data-player-match-refresh>Actualizar</button></div>'+
+  '</div>';
+}
+function iptvImportMarkup(){
+  const channels=state.iptvImportedChannels||[];
+  const groups=new Map();
+  channels.forEach((channel,index)=>{
+    const name=String(channel.group||"Sin categoría").trim()||"Sin categoría";
+    if(!groups.has(name))groups.set(name,[]);
+    groups.get(name).push({channel,index});
+  });
+  const groupMarkup=[...groups.entries()].map(([group,items],groupIndex)=>{
+    const channelRows=items.map(({channel,index})=>'<button type="button" class="iptv-channel-row" data-iptv-channel="'+index+'" aria-label="Seleccionar '+escapeHtml(channel.name)+'">'+
+      (channel.logo?'<img class="iptv-channel-logo" src="'+escapeHtml(channel.logo)+'" alt="" loading="lazy" referrerpolicy="no-referrer" data-hide-on-error="true">':'<span class="iptv-channel-logo-placeholder">▶</span>')+
+      '<span class="iptv-channel-info"><strong>'+escapeHtml(channel.name)+'</strong></span>'+
+      '<span class="iptv-channel-action">Seleccionar</span></button>').join("");
+    return '<details class="iptv-channel-group" '+(groupIndex===0?"open":"")+'><summary><span>'+escapeHtml(group)+'</span><small>'+items.length+' '+(items.length===1?"canal":"canales")+'</small></summary><div class="iptv-channel-list" role="list">'+channelRows+'</div></details>';
+  }).join("");
+  return '<section class="section-block iptv-import-panel"><div class="section-heading"><div><p class="eyebrow">CANALES DISPONIBLES</p><h2>Canales por grupo</h2></div><span class="section-note">LOCAL · PRIVADO</span></div>'+
+    '<p class="sports-hint">Carga una lista del directorio o selecciona un archivo M3U. Los canales se ordenan por el grupo indicado por la lista; abre cada grupo para ver sus canales y elegir uno. Ningún canal se reproduce automáticamente.</p>'+
+    '<label class="iptv-file-label">Seleccionar archivo M3U<input id="iptv-m3u-file" type="file" accept=".m3u,.m3u8,audio/x-mpegurl,application/vnd.apple.mpegurl"></label>'+
+    (state.iptvLoadingId?'<p class="player-status" role="status">Cargando '+escapeHtml(state.iptvLoadedName||"lista de canales")+'…</p>':"")+
+    (state.iptvImportError?'<p class="player-error" role="alert">'+escapeHtml(state.iptvImportError)+'</p>':"")+
+    (channels.length?'<p class="sports-hint"><strong>'+escapeHtml(state.iptvLoadedName||"Lista cargada")+'</strong> · '+channels.length+' canales en '+groups.size+' grupos. Abre un grupo para consultar sus canales.</p><div class="iptv-channel-groups">'+groupMarkup+'</div><p class="search-disclaimer">Se han omitido '+state.iptvRejectedCount+' direcciones no HTTPS. La reproducción depende del stream, territorio y compatibilidad del dispositivo. Tras seleccionar un canal, tendrás que pulsar ▶ en el reproductor.</p><button type="button" class="secondary-button" data-iptv-clear>Vaciar lista</button>': '<p class="search-disclaimer">Todavía no has cargado ninguna lista. Al cargarla, sus canales aparecerán agrupados aquí para que puedas elegirlos.</p>')+
+    '</section>';
+}
+function playbackView() {
+  const availablePlayerEvents=(state.sportsResult?.events||[]).filter(event=>["live","scheduled","finished"].includes(event.status)).slice(0,100);
+  const selectedPlayerEvent=availablePlayerEvents.find(event=>playerEventKey(event)===state.playerEventKey)||null;
+  const mode = state.playbackMode;
+  const showVideo = mode !== "radio";
+  const showRadio = mode === "video-radio" || mode === "radio";
+  const videoMuted = mode === "video-radio" || mode === "video-muted";
+  return `
+    <div class="watch-mode-tabs" role="tablist" aria-label="Tipo de fuente"><button type="button" data-watch-tab="video">▶ Vídeo</button><button type="button" data-watch-tab="radio">♫ Radio española</button><button type="button" data-watch-tab="player" class="selected" aria-selected="true">▣ Reproductor</button></div>
+    <section class="welcome-row"><div><p class="eyebrow">REPRODUCTOR MULTIMEDIA</p><h1>Mi reproductor</h1></div><span class="section-note">FUENTES AUTORIZADAS</span></section>
+    ${state.selectedRadioSource ? `<section class="watch-safety-note selected-radio-notice"><strong>Emisora seleccionada: ${escapeHtml(state.selectedRadioSource.name)}</strong><p>Puedes intentar cargar el portal oficial dentro de Mi TV. Algunos medios bloquean la reproducción integrada; en ese caso, utiliza el acceso externo. Esto no es una señal directa propia de Mi TV.</p><button class="secondary-button radio-portal-toggle" type="button" data-radio-portal-toggle>${state.showRadioPortal?"Cerrar visor oficial":"Abrir portal dentro de Mi TV"}</button><a class="watch-open-link" href="${escapeHtml(state.selectedRadioSource.url)}" target="_blank" rel="noopener noreferrer">Abrir ${escapeHtml(state.selectedRadioSource.provider)} fuera de Mi TV <span>↗</span></a>${state.selectedRadioSource.sportsProgramUrl ? `<a class="watch-open-link radio-program-link" href="${escapeHtml(state.selectedRadioSource.sportsProgramUrl)}" target="_blank" rel="noopener noreferrer">${escapeHtml(state.selectedRadioSource.sportsProgramLabel || "Abrir programa deportivo")} <span>↗</span></a>` : ""}</section>` : ""}
+    <section class="watch-safety-note player-notice"><strong>Cómo funciona</strong><p>Introduce direcciones directas de vídeo o audio que tengas autorización para reproducir. Las páginas normales de emisoras o plataformas no son enlaces multimedia directos. Mi TV no extrae señales ni evita DRM, suscripciones o restricciones territoriales.</p></section>
+    <section class="player-stage">
+      ${showVideo ? (state.videoUrl ? `<div class="player-media-block"><div class="player-media-label"><span>VÍDEO ${videoMuted?"· SILENCIADO":""}</span><button type="button" class="player-fullscreen-button" data-player-cinema aria-pressed="false" aria-label="Activar modo cine">▣ Modo cine</button><button type="button" class="player-fullscreen-button" data-player-fullscreen aria-label="Ver vídeo a pantalla completa">⛶ Pantalla completa</button></div><video id="mi-tv-video" controls playsinline webkit-playsinline preload="none" ${videoMuted?"muted":""} src="${escapeHtml(state.videoUrl)}"></video></div>` : `<div class="player-placeholder"><span>▶</span><strong>Vídeo pendiente</strong><small>Añade una dirección directa autorizada para reproducirlo.</small></div>`) : ""}
+      ${showRadio ? (state.radioUrl ? `<div class="player-media-block"><div class="player-media-label">RADIO DEPORTIVA</div><audio id="mi-tv-audio" controls preload="none" src="${escapeHtml(state.radioUrl)}"></audio></div>` : state.selectedRadioSource && state.showRadioPortal ? `<div class="official-radio-frame-wrap"><div class="player-media-label">PORTAL OFICIAL · ${escapeHtml(state.selectedRadioSource.provider)}</div><iframe class="official-radio-frame" src="${escapeHtml(state.selectedRadioSource.sportsProgramUrl || state.selectedRadioSource.url)}" title="Portal oficial de ${escapeHtml(state.selectedRadioSource.name)}" loading="lazy" sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox" allow="autoplay; fullscreen; picture-in-picture" referrerpolicy="strict-origin-when-cross-origin"></iframe><p class="search-disclaimer">Este visor muestra una web de terceros. Mi TV no puede confirmar si el audio ha empezado ni controlar el reproductor del medio. Si no carga o no se oye, abre la emisión fuera de Mi TV.</p></div>` : `<div class="player-placeholder radio-placeholder"><span>♫</span><strong>${state.selectedRadioSource?"Emisora seleccionada":"Radio pendiente"}</strong><small>${state.selectedRadioSource?"Pulsa «Abrir portal dentro de Mi TV» para intentar cargar su reproductor oficial.":"Selecciona una emisora del directorio o añade una dirección directa autorizada de audio."}</small></div>`) : ""}
+    </section>
+    <section class="player-match-overlay" aria-label="Marcador del encuentro">
+      <div class="player-match-overlay-heading"><strong>Marcador en pantalla</strong><span>Auto: 60 s · app visible</span></div>
+      <label class="player-match-picker">Encuentro
+        <select id="player-match-pick"><option value="">Sin encuentro seleccionado</option>${availablePlayerEvents.map(event=>`<option value="${escapeHtml(playerEventKey(event))}" ${playerEventKey(event)===state.playerEventKey?"selected":""}>${escapeHtml((event.home?.name&&event.away?.name?event.home.name+" – "+event.away.name:event.title)+" · "+(event.competition||sportLabel(event.sport)))}</option>`).join("")}</select>
+      </label>
+      <div id="player-match-card" aria-live="polite">${playerMatchOverlayMarkup(selectedPlayerEvent)}</div>
+      <p class="search-disclaimer">El marcador y el estado proceden de la fuente deportiva disponible. No se inventa el cronómetro: si el proveedor no lo facilita, se indica expresamente.</p>
+    </section>
+    <section class="player-quick-switch" aria-label="Cambio rápido de fuentes">
+      <div class="player-quick-switch-heading"><div><p class="eyebrow">ACCESO RÁPIDO</p><h2>Cambiar fuente</h2></div><button type="button" class="secondary-button" data-player-browse-radio>Directorio de radio</button></div>
+      <label for="player-radio-pick">Emisora de radio
+        <select id="player-radio-pick">
+          <option value="">${state.selectedRadioSource?"Elegir otra emisora…":"Seleccionar emisora…"}</option>
+          ${(()=>{
+            const all=searchRadioSources("");
+            const favorites=readLocalList(RADIO_FAVORITES_KEY);
+            const recents=readLocalList(RADIO_RECENTS_KEY);
+            const renderOptions=ids=>all.filter(source=>ids.includes(source.id)).map(source=>`<option value="${escapeHtml(source.id)}" ${state.selectedRadioSource?.id===source.id?"selected":""}>${escapeHtml(source.name)} · ${escapeHtml(source.scope)}</option>`).join("");
+            return (favorites.length?`<optgroup label="★ Favoritas">${renderOptions(favorites)}</optgroup>`:"")+(recents.length?`<optgroup label="Últimas utilizadas">${renderOptions(recents)}</optgroup>`:"")+ `<optgroup label="Todas las emisoras">${all.map(source=>`<option value="${escapeHtml(source.id)}" ${state.selectedRadioSource?.id===source.id?"selected":""}>${escapeHtml(source.name)} · ${escapeHtml(source.scope)}</option>`).join("")}</optgroup>`;
+          })()}
+        </select>
+      </label>
+      <div class="player-radio-favorite-row">
+        <span class="player-radio-current">${state.selectedRadioSource?escapeHtml(state.selectedRadioSource.name):"Ninguna emisora seleccionada"}</span>
+        <button type="button" class="secondary-button player-radio-favorite" data-player-radio-favorite ${state.selectedRadioSource?"":"disabled"} aria-pressed="${state.selectedRadioSource&&radioSourceIsFavorite(state.selectedRadioSource.id)?"true":"false"}">${state.selectedRadioSource&&radioSourceIsFavorite(state.selectedRadioSource.id)?"★ En favoritas":"☆ Añadir a favoritas"}</button>
+      </div>
+      <div class="player-quick-actions">
+        <button type="button" class="secondary-button" data-player-clear-radio ${state.selectedRadioSource?"":"disabled"}>Quitar emisora</button>
+        <button type="button" class="secondary-button" data-player-browse-video>Explorar vídeo</button>
+      </div>
+      <p class="search-disclaimer">Cambiar de emisora selecciona su portal oficial; no crea una señal directa de audio ni garantiza que el medio permita reproducirlo integrado.</p>
+    </section>
+    <section class="player-mode-panel">
+      <h2>Modo de reproducción</h2>
+      <div class="player-mode-grid">
+        <button type="button" data-playback-mode="radio" class="${mode==="radio"?"selected":""}">♫ <span>Solo radio</span></button>
+        <button type="button" data-playback-mode="video-radio" class="${mode==="video-radio"?"selected":""}">▣♫ <span>Vídeo + radio</span></button>
+        <button type="button" data-playback-mode="video-original" class="${mode==="video-original"?"selected":""}">▣ <span>Vídeo y sonido original</span></button>
+        <button type="button" data-playback-mode="video-muted" class="${mode==="video-muted"?"selected":""}">▣̸ <span>Vídeo sin sonido</span></button>
+      </div>
+    </section>
+    <form id="playback-source-form" class="player-source-form">
+      <label>Enlace directo de vídeo (HTTPS)
+        <input id="player-video-url" type="url" inputmode="url" placeholder="https://…/directo.m3u8 o .mp4" value="${escapeHtml(state.videoUrl)}" autocomplete="off">
+      </label>
+      <label>Enlace directo de radio (HTTPS)
+        <input id="player-radio-url" type="url" inputmode="url" placeholder="https://…/radio.mp3 o .aac" value="${escapeHtml(state.radioUrl)}" autocomplete="off">
+      </label>
+      <button class="primary-button" type="submit">Cargar fuentes</button>
+    </form>
+    ${iptvImportMarkup()}
+    ${state.playbackError ? `<p class="player-error" role="alert">${escapeHtml(state.playbackError)}</p>` : ""}
+    <p id="player-status" class="player-status" role="status" aria-live="polite">Listo para cargar una fuente multimedia.</p>
+    ${(state.videoUrl||state.radioUrl)?`<div class="player-retry-actions" aria-label="Herramientas de fuentes">${state.videoUrl?`<button type="button" class="secondary-button" data-player-retry="video">↻ Reintentar vídeo</button><button type="button" class="secondary-button" data-player-diagnose="video">ⓘ Diagnosticar vídeo</button>`:""}${state.radioUrl?`<button type="button" class="secondary-button" data-player-retry="radio">↻ Reintentar radio</button><button type="button" class="secondary-button" data-player-diagnose="radio">ⓘ Diagnosticar radio</button>`:""}</div>`:""}
+    <section id="player-diagnostic" class="player-diagnostic" aria-live="polite" hidden></section>
+    ${mode==="video-radio" && state.videoUrl && state.radioUrl ? `<div class="player-sync-actions"><label class="radio-delay-control">Retrasar la radio respecto al vídeo<select id="radio-delay"><option value="0" ${state.radioDelaySeconds===0?"selected":""}>Sin retraso</option><option value="3" ${state.radioDelaySeconds===3?"selected":""}>3 segundos</option><option value="5" ${state.radioDelaySeconds===5?"selected":""}>5 segundos</option><option value="10" ${state.radioDelaySeconds===10?"selected":""}>10 segundos</option><option value="15" ${state.radioDelaySeconds===15?"selected":""}>15 segundos</option><option value="20" ${state.radioDelaySeconds===20?"selected":""}>20 segundos</option><option value="30" ${state.radioDelaySeconds===30?"selected":""}>30 segundos</option></select></label><button type="button" class="primary-button" data-playback-action="play-both">▶ Iniciar vídeo + radio</button><button type="button" class="secondary-button" data-playback-action="pause-both">Ⅱ Pausar ambos</button><button type="button" class="secondary-button" data-playback-action="resync-radio">↻ Reajustar radio</button><p class="player-sync-hint">Retraso añadido: <strong>${state.radioDelaySeconds} s</strong>. El ajuste retrasa el inicio de la radio; no mide ni corrige automáticamente el desfase real de la emisión.</p></div>` : ""}
+
+    <section class="player-bottom-dock" id="player-bottom-dock" aria-label="Controles rápidos del reproductor">
+      <div class="player-dock-expanded" id="player-dock-expanded" hidden>
+        <div class="player-dock-section player-dock-transport">
+          <h3>Controles inmediatos</h3>
+          <div class="player-dock-transport-grid">
+            ${state.videoUrl?`<button type="button" class="secondary-button" data-dock-media="play-video">▶ Vídeo</button><button type="button" class="secondary-button" data-dock-media="pause-video">Ⅱ Vídeo</button>`:""}
+            ${state.radioUrl?`<button type="button" class="secondary-button" data-dock-media="play-radio">▶ Radio</button><button type="button" class="secondary-button" data-dock-media="pause-radio">Ⅱ Radio</button>`:""}
+            ${state.videoUrl&&state.radioUrl?`<button type="button" class="primary-button" data-dock-media="play-both">▶ Iniciar ambos</button><button type="button" class="secondary-button" data-dock-media="pause-both">Ⅱ Pausar ambos</button><button type="button" class="secondary-button" data-dock-media="resync-radio">↻ Reajustar radio</button>`:""}
+          </div>
+          <p class="search-disclaimer">Puedes controlar cada señal por separado sin salir de la pantalla del partido.</p>
+        </div>
+        <div class="player-dock-section">
+          <h3>Modo de reproducción</h3>
+          <div class="player-dock-modes">
+            <button type="button" data-playback-mode="radio" class="${mode==="radio"?"selected":""}">♫ Radio</button>
+            <button type="button" data-playback-mode="video-radio" class="${mode==="video-radio"?"selected":""}">▣ + ♫</button>
+            <button type="button" data-playback-mode="video-original" class="${mode==="video-original"?"selected":""}">▣ Sonido</button>
+            <button type="button" data-playback-mode="video-muted" class="${mode==="video-muted"?"selected":""}">▣ Mudo</button>
+          </div>
+        </div>
+        <div class="player-dock-section">
+          <h3>Emisoras favoritas</h3>
+          <select id="player-dock-favorite" aria-label="Elegir emisora favorita">
+            <option value="">${readLocalList(RADIO_FAVORITES_KEY).length?"Seleccionar favorita…":"Aún no tienes favoritas"}</option>
+            ${searchRadioSources("").filter(source=>readLocalList(RADIO_FAVORITES_KEY).includes(source.id)).map(source=>`<option value="${escapeHtml(source.id)}" ${state.selectedRadioSource?.id===source.id?"selected":""}>${escapeHtml(source.name)}</option>`).join("")}
+          </select>
+        </div>
+        <div class="player-dock-volumes">
+          <label>Vídeo <input id="player-video-volume" type="range" min="0" max="1" step="0.05" value="${readStoredVolume(VIDEO_VOLUME_KEY)}"></label>
+          <label>Radio <input id="player-radio-volume" type="range" min="0" max="1" step="0.05" value="${readStoredVolume(RADIO_VOLUME_KEY)}"></label>
+        </div>
+        <div class="player-dock-actions">
+          <button type="button" class="secondary-button" data-player-dock-directory>Buscar emisoras</button>
+          <button type="button" class="secondary-button" data-player-dock-close>Cerrar panel</button>
+        </div>
+        <p class="search-disclaimer">Los controles de volumen afectan únicamente a las señales directas reproducidas por Mi TV. No controlan el sonido dentro de portales externos.</p>
+      </div>
+      <button type="button" class="player-dock-toggle" id="player-dock-toggle" aria-expanded="false" aria-controls="player-dock-expanded">
+        <span><strong>Controles del partido</strong><small>${mode==="radio"?"Solo radio":mode==="video-radio"?"Vídeo + radio":mode==="video-muted"?"Vídeo sin sonido":"Vídeo original"}</small></span>
+        <span class="player-dock-chevron" aria-hidden="true">⌃</span>
+      </button>
+    </section>
+    <p class="player-footnote">La reproducción depende de que el proveedor permita el acceso directo desde Safari/iOS y de los formatos admitidos. HLS puede funcionar de forma nativa en Safari; otros formatos o emisiones protegidas pueden no ser compatibles. La sincronización automática aún no está implementada.</p>
+  `;
+}
+
+function watchView() {
+  if (state.watchTab === "player") return playbackView();
+  const videoMode = state.watchTab === "video";
+  const sources = videoMode ? searchWatchSources({ query: state.watchQuery, sport: state.watchSport }) : searchRadioSources(state.watchQuery);
+  const cards = videoMode ? sources.map(source => `
+    <article class="watch-source-card">
+      <div class="watch-source-top"><span class="watch-source-icon">▶</span><span class="watch-official">✓ Portal oficial</span></div>
+      <h2>${escapeHtml(source.name)}</h2>
+      <p class="watch-source-meta">${escapeHtml(source.provider)} · ${escapeHtml(source.country)} · ${escapeHtml(source.language)}</p>
+      <p class="watch-source-description">${escapeHtml(source.description)}</p>
+      <p class="watch-source-access"><strong>Acceso:</strong> ${escapeHtml(source.access)}</p>
+      <p class="watch-source-limit"><strong>Disponibilidad:</strong> ${escapeHtml(source.limitation)}</p>
+      <a class="watch-open-link" href="${escapeHtml(source.url)}" target="_blank" rel="noopener noreferrer">Abrir fuente oficial <span>↗</span></a>
+      <small class="watch-source-foot">Portal oficial identificado · no confirma la emisión de un partido concreto</small>
+    </article>`).join("") : sources.map(source => `
+    <article class="watch-source-card radio-source-card">
+      <div class="watch-source-top"><span class="watch-source-icon">♫</span><span class="watch-official">✓ Emisora oficial</span></div>
+      <h2>${escapeHtml(source.name)}</h2>
+      <p class="watch-source-meta">${escapeHtml(source.provider)} · ${escapeHtml(source.scope)} · ${escapeHtml(source.language)}</p>
+      <p class="watch-source-description">${escapeHtml(source.description)}</p>
+      <p class="watch-source-limit"><strong>Disponibilidad:</strong> ${escapeHtml(source.limitation)}</p>
+      <button class="watch-open-link radio-select-player" type="button" data-radio-source="${escapeHtml(source.id)}">Ver opciones de escucha <span>▣</span></button>
+      <a class="watch-open-link" href="${escapeHtml(source.url)}" target="_blank" rel="noopener noreferrer">Abrir portal oficial <span>↗</span></a>
+      ${source.sportsProgramUrl ? `<a class="watch-open-link radio-program-link" href="${escapeHtml(source.sportsProgramUrl)}" target="_blank" rel="noopener noreferrer">${escapeHtml(source.sportsProgramLabel || "Abrir programa deportivo")} <span>↗</span></a>` : ""}
+      <small class="watch-source-foot">Portal oficial identificado · no hay una URL directa de audio autorizada y verificada para insertar en Mi TV.</small>
+    </article>`).join("");
+  return `
+    <section class="welcome-row"><div><p class="eyebrow">RETRANSMISIONES Y FUENTES</p><h1>Ver</h1></div><span class="section-note">CATÁLOGO SEGURO</span></section>
+    <div class="watch-mode-tabs" role="tablist" aria-label="Tipo de fuente">
+      <button type="button" data-watch-tab="video" class="${videoMode?"selected":""}" aria-selected="${videoMode}">▶ Vídeo</button>
+      <button type="button" data-watch-tab="radio" class="${state.watchTab==="radio"?"selected":""}" aria-selected="${state.watchTab==="radio"}">♫ Radio española</button>
+      <button type="button" data-watch-tab="player" class="player-tab">▣ Reproductor</button>
+    </div>
+    <section class="watch-intro"><div class="watch-intro-mark">${videoMode?"▶":"♫"}</div><div><h2>${videoMode?"Encuentra dónde verlo":"Escucha la narración deportiva"}</h2><p>${videoMode?"Directorio de portales oficiales y opciones deportivas. Mi TV te lleva al titular; no suplanta su reproductor ni promete que un partido esté disponible.":"Emisoras nacionales, autonómicas y locales. Abrimos la web oficial de cada medio; no simulamos una señal de audio propia."}</p></div></section>
+    <form id="watch-search-form" class="watch-filters">
+      <label class="search-input-wrap">${videoMode?"Buscar fuente, canal o deporte":"Buscar emisora, zona o programa"}
+        <input id="watch-query" value="${escapeHtml(state.watchQuery)}" placeholder="${videoMode?"Ej. Teledeporte, tenis, fútbol":"Ej. Marbella, Andalucía, RNE"}">
+      </label>
+      ${videoMode?`<label class="filter-label">Deporte
+        <select id="watch-sport">
+          <option value="all" ${state.watchSport==="all"?"selected":""}>Todos los deportes</option>
+          <option value="football" ${state.watchSport==="football"?"selected":""}>Fútbol</option>
+          <option value="basketball" ${state.watchSport==="basketball"?"selected":""}>Baloncesto</option>
+          <option value="tennis" ${state.watchSport==="tennis"?"selected":""}>Tenis</option>
+          <option value="cycling" ${state.watchSport==="cycling"?"selected":""}>Ciclismo</option>
+          <option value="other" ${state.watchSport==="other"?"selected":""}>Otros deportes</option>
+        </select>
+      </label>`:""}
+      <button class="primary-button search-submit" type="submit">Aplicar filtros</button>
+    </form>
+    <section class="section-block"><div class="section-heading"><h2>${videoMode?"Fuentes de vídeo":"Emisoras deportivas"}</h2><span class="section-note">${sources.length} RESULTADOS</span></div>
+      <div class="watch-source-list">${cards || '<p class="sports-hint">No hay resultados que coincidan. Prueba con otro término.</p>'}</div>
+    </section>
+
+    ${videoMode ? `
+    <section class="section-block iptv-playlists-section">
+      <div class="section-heading"><div><p class="eyebrow">CANALES EN ABIERTO</p><h2>TDTChannels</h2></div><span class="section-note">SIN SUSCRIPCIÓN</span></div>
+      <p class="sports-hint">Carga la lista de TDTChannels y Mi TV mostrará sus canales en abierto para que elijas uno. Si Safari bloquea la lectura desde el origen (CORS), importa el archivo M3U desde Archivos. No se inicia la reproducción automáticamente.</p>
+      <div class="iptv-playlist-list">${searchIptvPlaylists(state.watchQuery).map(playlist => `
+        <article class="watch-source-card iptv-playlist-card">
+          <div class="watch-source-top"><span class="watch-source-icon">▤</span><span class="watch-official">✓ Canales en abierto</span></div>
+          <h3>${escapeHtml(playlist.name)}</h3>
+          <p class="watch-source-meta">${escapeHtml(playlist.provider)} · ${escapeHtml(playlist.region)} · ${escapeHtml(playlist.language)}</p>
+          <p class="watch-source-description">${escapeHtml(playlist.description)}</p>
+          <p class="watch-source-limit"><strong>Importante:</strong> ${escapeHtml(playlist.note)}</p>
+          <button class="watch-open-link iptv-load-playlist" type="button" data-iptv-load="${escapeHtml(playlist.id)}" ${state.iptvLoadingId===playlist.id?"disabled":""}>${state.iptvLoadingId===playlist.id?"Cargando canales…":"▶ Cargar canales en Mi TV"}</button>
+          <a class="watch-playlist-catalog" href="${escapeHtml(playlist.catalogUrl)}" target="_blank" rel="noopener noreferrer">Ver catálogo y proyecto de origen</a>
+        </article>`).join("") || '<p class="sports-hint">No hay listas en abierto que coincidan con la búsqueda.</p>'}</div>
+      <p class="search-disclaimer">Mi TV enlaza el archivo original de TDTChannels: no aloja canales, no convierte emisiones privadas y no garantiza que cada stream esté activo en España.</p>
+    </section>` : ""}
+    <section class="watch-safety-note"><strong>Información importante</strong><p>${videoMode?"“Portal oficial” identifica al titular o distribuidor legítimo, no confirma que una competición concreta esté emitiéndose ahora. Los derechos y territorios pueden cambiar.":"Las emisoras pueden emitir programación general cuando no hay partidos. La disponibilidad de cada narración depende de la parrilla, los derechos y posibles restricciones territoriales."} Mi TV no extrae enlaces privados ni sortea bloqueos, DRM o suscripciones.</p></section>`;
+}
+function placeholderView(id) {
+  const content = { more: ["Más de Mi TV", "Aquí estarán favoritos, alertas, ajustes, privacidad y Mi TV AI."] }[id] || ["Mi TV", "Estamos preparando esta sección."];
+  return `
+    <section class="welcome-row"><div><p class="eyebrow">MI TV</p><h1>${content[0]}</h1></div></section>
+    <section class="empty-state"><div class="empty-icon">✦</div><h2>Estamos preparando esta sección</h2><p>${content[1]}</p><button class="secondary-button" type="button" data-go="home">Volver a Inicio</button></section>`;
+}
+function homeView() {
+  return `
+    <section class="welcome-row">
+      <div><p class="eyebrow">TU CENTRO DEPORTIVO</p><h1>Todo el deporte.<br><span class="muted-heading">En un solo lugar.</span></h1></div>
+      <span class="live-indicator"><i></i> FUENTES PÚBLICAS</span>
+    </section>
+    <section class="feature-card" aria-labelledby="feature-title">
+      <div class="feature-glow"></div><div class="feature-content">
+        <span class="feature-kicker">MI TV · DEPORTE Y ACTUALIDAD</span>
+        <h2 id="feature-title">Tu próxima emoción<br>empieza aquí.</h2>
+        <p>Consulta eventos deportivos, fechas y fuentes de información en un solo sitio.</p>
+        <button class="primary-button" type="button" data-go="agenda">Explorar agenda <span>→</span></button>
+      </div><div class="feature-ball" aria-hidden="true">⚽</div>
+    </section>
+    ${sportsPanelMarkup()}
+    <section class="section-block"><div class="section-heading"><div><p class="eyebrow">A TU MANERA</p><h2>Tu deporte, tu centro</h2></div><span class="section-note">MI TV</span></div>
+      <div class="quick-grid">
+        <button class="quick-card" data-go="agenda"><span class="quick-icon green">▦</span><strong>Agenda</strong><small>Próximos eventos</small></button>
+        <button class="quick-card" data-go="search"><span class="quick-icon blue">⌕</span><strong>Buscar</strong><small>Equipos y deportes</small></button>
+        <button class="quick-card" data-go="watch"><span class="quick-icon purple">▷</span><strong>Ver</strong><small>Opciones autorizadas</small></button>
+        <button class="quick-card" data-go="more"><span class="quick-icon orange">✦</span><strong>Alertas</strong><small>Avisos de tus equipos</small></button>
+      </div>
+    </section>
+    <section class="section-block coming-section"><div class="section-heading"><div><p class="eyebrow">EN DESARROLLO</p><h2>La experiencia Mi TV</h2></div></div>
+      <p class="muted-copy">Estamos ampliando competiciones, perfiles, alertas, búsqueda de retransmisiones autorizadas y radio española.</p>
+      <div class="status-line"><span class="status-dot"></span> Agenda conectada a fuentes deportivas públicas</div>
+    </section>`;
+}
 function render() {
   const app = document.querySelector("#app");
+  const content = state.active === "home" ? homeView()
+    : state.active === "agenda" ? agendaView()
+    : state.active === "search" ? searchView()
+    : state.active === "more" ? moreView()
+    : state.active === "watch" ? watchView()
+    : placeholderView(state.active);
   app.innerHTML = `
     <div class="app-shell">
       <header class="topbar">
-        <a class="brand" href="#" aria-label="Mi TV, inicio">
-          <span class="brand-mark">M</span>
-          <span>mi<span class="brand-accent">TV</span></span>
-        </a>
-        <div class="topbar-actions">
-          <button class="icon-button" type="button" aria-label="Buscar" data-go="search">⌕</button>
-          <button class="avatar-button" type="button" aria-label="Mi perfil">JT</button>
-        </div>
+        <a class="brand" href="#" aria-label="Mi TV, inicio" data-go="home"><span class="brand-mark">M</span><span>mi<span class="brand-accent">TV</span></span></a>
+        <div class="topbar-actions"><button class="icon-button" type="button" aria-label="Buscar" data-go="search">⌕</button><button class="avatar-button" type="button" aria-label="Mi perfil" data-go="more">JT</button></div>
       </header>
-
-      <main class="main-content">
-        <section class="welcome-row">
-          <div>
-            <p class="eyebrow">TU CENTRO DEPORTIVO</p>
-            <h1>Todo el deporte.<br><span class="muted-heading">En un solo lugar.</span></h1>
-          </div>
-          <span class="live-indicator"><i></i> EN DIRECTO</span>
-        </section>
-
-        <section class="feature-card" aria-labelledby="feature-title">
-          <div class="feature-glow"></div>
-          <div class="feature-content">
-            <span class="feature-kicker">MI TV · DEPORTE EN VIVO</span>
-            <h2 id="feature-title">Tu próxima emoción<br>empieza aquí.</h2>
-            <p>Partidos, competiciones y eventos deportivos con información clara y fuentes verificadas.</p>
-            <button class="primary-button" type="button" data-go="agenda">Explorar agenda <span>→</span></button>
-          </div>
-          <div class="feature-ball" aria-hidden="true">⚽</div>
-        </section>
-
-        <section class="section-block">
-          <div class="section-heading">
-            <div>
-              <p class="eyebrow">A TU MANERA</p>
-              <h2>Tu deporte, tu centro</h2>
-            </div>
-            <span class="section-note">MI TV</span>
-          </div>
-          <div class="quick-grid">
-            <button class="quick-card" data-go="agenda"><span class="quick-icon green">▦</span><strong>Agenda</strong><small>Próximos eventos</small></button>
-            <button class="quick-card" data-go="search"><span class="quick-icon blue">⌕</span><strong>Buscar</strong><small>Equipos y deportes</small></button>
-            <button class="quick-card" data-go="watch"><span class="quick-icon purple">▷</span><strong>Ver</strong><small>Opciones disponibles</small></button>
-            <button class="quick-card" data-go="more"><span class="quick-icon orange">✦</span><strong>Mi TV AI</strong><small>Asistente deportivo</small></button>
-          </div>
-        </section>
-
-        <section class="section-block coming-section">
-          <div class="section-heading">
-            <div>
-              <p class="eyebrow">EN CONSTRUCCIÓN</p>
-              <h2>La experiencia Mi TV</h2>
-            </div>
-          </div>
-          <p class="muted-copy">Estamos preparando una plataforma deportiva con calendario, resultados, seguimiento de eventos, búsqueda de retransmisiones autorizadas y radio española.</p>
-          <div class="status-line"><span class="status-dot"></span> Base de la aplicación iniciada</div>
-        </section>
-      </main>
-
+      <main class="main-content">${content}</main>
+      <div id="match-toast-region" class="match-toast-region" aria-live="polite" aria-relevant="additions"></div>
       <nav class="bottom-nav" aria-label="Navegación principal">
-        ${navigation.map(item => `
-          <button class="nav-item ${state.active === item.id ? "active" : ""}" type="button" data-go="${item.id}" ${state.active === item.id ? 'aria-current="page"' : ""}>
-            <span class="nav-icon">${item.icon}</span>
-            <span>${item.label}</span>
-          </button>
-        `).join("")}
+        ${navigation.map(item => `<button class="nav-item ${state.active === item.id ? "active" : ""}" type="button" data-go="${item.id}" ${state.active === item.id ? 'aria-current="page"' : ""}><span class="nav-icon">${item.icon}</span><span>${item.label}</span></button>`).join("")}
       </nav>
-    </div>
-  `;
-
-  app.querySelectorAll("[data-go]").forEach(button => {
-    button.addEventListener("click", () => {
-      state.active = button.dataset.go;
-      if (state.active !== "home") {
-        const labels = { agenda: "Agenda deportiva", search: "Buscar deporte", watch: "Ver eventos", more: "Más de Mi TV" };
-        const title = labels[state.active] || "Mi TV";
-        const main = app.querySelector(".main-content");
-        main.innerHTML = `
-          <section class="welcome-row"><div><p class="eyebrow">MI TV</p><h1>${title}</h1></div></section>
-          <section class="empty-state"><div class="empty-icon">✦</div><h2>Estamos preparando esta sección</h2><p>La estructura está creada. Aquí incorporaremos funciones reales y datos contrastados, sin inventar eventos ni retransmisiones.</p><button class="secondary-button" type="button" data-home>Volver a Inicio</button></section>
-        `;
-        main.querySelector("[data-home]").addEventListener("click", () => { state.active = "home"; render(); });
-      } else {
-        render();
+    </div>`;
+  renderMatchToasts();
+  app.querySelectorAll("[data-bar-width]").forEach(bar => {
+    const width = Number(bar.dataset.barWidth);
+    bar.style.width = `${Number.isFinite(width) ? Math.max(0, Math.min(100, width)) : 0}%`;
+  });
+  app.querySelectorAll("img[data-hide-on-error]").forEach(image => {
+    image.addEventListener("error", () => { image.hidden = true; }, { once: true });
+  });
+  app.querySelector("#toggle-alerts")?.addEventListener("click",toggleAlerts);
+  app.querySelectorAll("[data-watch-tab]").forEach(button=>button.addEventListener("click",()=>{state.watchTab=button.dataset.watchTab;state.watchQuery="";render();}));
+  app.querySelector("#watch-search-form")?.addEventListener("submit",event=>{event.preventDefault();state.watchQuery=app.querySelector("#watch-query")?.value||"";state.watchSport=app.querySelector("#watch-sport")?.value||state.watchSport;render();});
+  app.querySelectorAll("[data-iptv-load]").forEach(button=>button.addEventListener("click",async()=>{
+    const playlist=searchIptvPlaylists("").find(item=>item.id===button.dataset.iptvLoad);
+    if(!playlist)return;
+    state.iptvLoadingId=playlist.id;state.iptvLoadedName=playlist.name;state.iptvImportError="";render();
+    try{
+      const response=await fetch(playlist.url,{headers:{Accept:"application/x-mpegURL, application/vnd.apple.mpegurl, text/plain"}});
+      if(!response.ok)throw new Error("La lista no está disponible ahora (HTTP "+response.status+").");
+      const text=await response.text();
+      if(text.length>10*1024*1024)throw new Error("La lista supera el límite de 10 MB para proteger el iPhone.");
+      const parsed=parseM3U(text);
+      if(!parsed.channels.length)throw new Error("La lista respondió, pero no contiene canales HTTPS reproducibles o el servidor impide leerla desde Safari.");
+      state.iptvImportedChannels=parsed.channels;state.iptvRejectedCount=parsed.rejected;state.iptvImportError="";
+      state.watchTab="player";state.playbackMode="video";savePlaybackMode(state.playbackMode);
+    }catch(error){state.iptvImportError=(error.message||"No se pudo cargar la lista.")+" Si el servidor bloquea el acceso desde Safari (CORS), prueba otra lista o impórtala desde Archivos.";}
+    finally{state.iptvLoadingId="";render();}
+  }));
+  app.querySelector("#iptv-m3u-file")?.addEventListener("change",async event=>{
+    const file=event.target.files?.[0];
+    if(!file)return;
+    try{
+      if(file.size>10*1024*1024)throw new Error("El archivo supera el límite local de 10 MB.");
+      const parsed=parseM3U(await file.text());
+      if(!parsed.channels.length)throw new Error("No se encontraron canales con direcciones HTTPS reproducibles en el archivo.");
+      state.iptvImportedChannels=parsed.channels;
+      state.iptvRejectedCount=parsed.rejected;
+      state.iptvImportError="";
+    }catch(error){state.iptvImportError=error.message||"No se pudo leer la lista M3U.";}
+    render();
+  });
+  app.querySelectorAll("[data-iptv-channel]").forEach(button=>button.addEventListener("click",()=>{
+    const channel=state.iptvImportedChannels[Number(button.dataset.iptvChannel)];
+    if(!channel)return;
+    state.videoUrl=channel.url;
+    state.playbackMode="video";savePlaybackMode(state.playbackMode);
+    state.playbackError="";
+    render();
+  }));
+  app.querySelector("[data-iptv-clear]")?.addEventListener("click",()=>{
+    state.iptvImportedChannels=[];state.iptvRejectedCount=0;state.iptvImportError="";render();
+  });
+  app.querySelectorAll("[data-radio-source]").forEach(button=>button.addEventListener("click",()=>{
+    const source=searchRadioSources("").find(item=>item.id===button.dataset.radioSource);
+    if(!source)return;
+    state.selectedRadioSource=source;state.radioUrl="";
+    rememberRadioSource(source.id);
+    state.showRadioPortal=false;
+    state.watchTab="player";
+    state.playbackMode="radio";savePlaybackMode(state.playbackMode);
+    state.playbackError="";
+    render();
+  }));
+  app.querySelector("[data-radio-portal-toggle]")?.addEventListener("click",()=>{state.showRadioPortal=!state.showRadioPortal;render();});
+  const updatePlayerMatchCard=()=>{
+    const event=(state.sportsResult?.events||[]).find(item=>playerEventKey(item)===state.playerEventKey)||null;
+    const card=app.querySelector("#player-match-card");
+    if(card)card.innerHTML=playerMatchOverlayMarkup(event);
+    const picker=app.querySelector("#player-match-pick");
+    if(picker)picker.value=state.playerEventKey;
+  };
+  const refreshPlayerMatch=async()=>{
+    if(playerMatchPolling||document.visibilityState!=="visible"||state.active!=="watch"||state.watchTab!=="player"||!state.playerEventKey)return;
+    const selected=(state.sportsResult?.events||[]).find(item=>playerEventKey(item)===state.playerEventKey);
+    if(!selected||!["live","scheduled"].includes(selected.status))return;
+    playerMatchPolling=true;
+    try{
+      const result=await sportsServices.sports.getAgenda({from:state.selectedDate,to:addDays(state.selectedDate,29),sport:state.selectedSport});
+      const latest=result.events.find(item=>playerEventKey(item)===state.playerEventKey);
+      const providerStatus=result.providers.find(provider=>provider.id===state.playerEventKey.split(":")[0]);
+      if(providerStatus?.status==="ok")state.playerMatchCheckedAt=providerStatus.checkedAt||result.checkedAt||state.playerMatchCheckedAt;
+      if(latest){
+        state.sportsResult={...state.sportsResult,events:[...state.sportsResult.events.filter(item=>playerEventKey(item)!==state.playerEventKey),latest],providers:result.providers,checkedAt:result.checkedAt,warnings:result.warnings};
+        updatePlayerMatchCard();
+        await checkFavoriteAlerts();
+      }else{
+        const card=app.querySelector("#player-match-card");
+        if(card)card.insertAdjacentHTML("beforeend",'<p class="player-match-warning">La fuente no ha devuelto este encuentro en la última consulta. Conservamos el último dato conocido.</p>');
       }
-      app.querySelectorAll(".nav-item").forEach(item => {
-        item.classList.toggle("active", item.dataset.go === state.active);
-        if (item.dataset.go === state.active) item.setAttribute("aria-current", "page");
-        else item.removeAttribute("aria-current");
-      });
-    });
+    }catch(error){
+      const card=app.querySelector("#player-match-card");
+      if(card)card.insertAdjacentHTML("beforeend",'<p class="player-match-warning">No se pudo actualizar. Se conserva el último dato disponible.</p>');
+      console.warn("No se pudo actualizar el marcador:",error);
+    }finally{playerMatchPolling=false;}
+  };
+  app.querySelector("#player-match-card")?.addEventListener("click",event=>{if(event.target.closest("[data-player-match-refresh]"))refreshPlayerMatch();});
+  if(playerMatchPoller)clearInterval(playerMatchPoller);
+  playerMatchPoller=setInterval(refreshPlayerMatch,60000);
+  const playerMatchPick=app.querySelector("#player-match-pick");
+  playerMatchPick?.addEventListener("change",()=>{
+    state.playerEventKey=playerMatchPick.value;
+    const event=(state.sportsResult?.events||[]).find(item=>playerEventKey(item)===state.playerEventKey)||null;
+    state.playerMatchCheckedAt=state.sportsResult?.providers?.find(provider=>provider.id===event?.providerId)?.checkedAt||state.sportsResult?.checkedAt||null;
+    const card=app.querySelector("#player-match-card");
+    if(card)card.innerHTML=playerMatchOverlayMarkup(event);
+  });
+  const playerDock=app.querySelector("#player-bottom-dock");
+  const dockToggle=app.querySelector("#player-dock-toggle");
+  const dockPanel=app.querySelector("#player-dock-expanded");
+  let dockHideTimer=null;
+  const clearDockHideTimer=()=>{
+    if(dockHideTimer){clearTimeout(dockHideTimer);dockHideTimer=null;}
+  };
+  const revealPlayerDock=()=>{
+    if(!playerDock)return;
+    clearDockHideTimer();
+    playerDock.classList.remove("is-auto-hidden");
+    playerDock.setAttribute("aria-hidden","false");
+    playerDock.removeAttribute("inert");
+  };
+  const schedulePlayerDockHide=()=>{
+    clearDockHideTimer();
+    if(!playerDock||!dockToggle||!dockPanel)return;
+    const video=app.querySelector("#mi-tv-video");
+    if(!video||video.paused||video.ended||dockToggle.getAttribute("aria-expanded")==="true")return;
+    if(playerDock.contains(document.activeElement))return;
+    dockHideTimer=setTimeout(()=>{
+      if(video.paused||video.ended||dockToggle.getAttribute("aria-expanded")==="true"||playerDock.contains(document.activeElement))return;
+      playerDock.classList.add("is-auto-hidden");
+      playerDock.setAttribute("aria-hidden","true");
+      playerDock.setAttribute("inert","");
+    },3500);
+  };
+  const setDockOpen=open=>{
+    if(!playerDock||!dockToggle||!dockPanel)return;
+    playerDock.classList.toggle("is-open",open);
+    dockPanel.hidden=!open;
+    dockToggle.setAttribute("aria-expanded",String(open));
+    if(open)revealPlayerDock();
+    else schedulePlayerDockHide();
+  };
+  dockToggle?.addEventListener("click",()=>setDockOpen(dockToggle.getAttribute("aria-expanded")!=="true"));
+  const playerStage=app.querySelector(".player-stage");
+  const cinemaButton=app.querySelector("[data-player-cinema]");
+  const setCinemaMode=enabled=>{
+    if(!playerStage||!cinemaButton)return;
+    playerStage.classList.toggle("player-cinema-mode",enabled);
+    cinemaButton.setAttribute("aria-pressed",String(enabled));
+    cinemaButton.textContent=enabled?"✕ Salir de cine":"▣ Modo cine";
+    cinemaButton.setAttribute("aria-label",enabled?"Salir del modo cine":"Activar modo cine");
+    if(enabled){revealPlayerDock();schedulePlayerDockHide();}
+    else{revealPlayerDock();clearDockHideTimer();}
+  };
+  cinemaButton?.addEventListener("click",()=>setCinemaMode(!playerStage?.classList.contains("player-cinema-mode")));
+  playerStage?.addEventListener("pointerdown",()=>{
+    revealPlayerDock();
+    const video=app.querySelector("#mi-tv-video");
+    if(video&&!video.paused&&!video.ended)schedulePlayerDockHide();
+  });
+  const playerStatus=app.querySelector("#player-status");
+  const setPlayerStatus=(message,tone="info")=>{
+    if(!playerStatus)return;
+    playerStatus.textContent=message;
+    playerStatus.dataset.state=tone;
+  };
+  const mediaErrorMessage=media=>{
+    const code=media?.error?.code;
+    if(code===1)return "Reproducción cancelada.";
+    if(code===2)return "Error de red al recibir la emisión. Comprueba tu conexión o la dirección.";
+    if(code===3)return "No se puede decodificar este formato multimedia en Safari.";
+    if(code===4)return "Fuente no compatible o formato no admitido por el navegador.";
+    return "No se ha podido reproducir la fuente. Comprueba el enlace y su disponibilidad.";
+  };
+  const bindMediaStatus=(media,label)=>{
+    if(!media)return;
+    media.addEventListener("loadstart",()=>setPlayerStatus(label+": conectando con la fuente…","loading"));
+    media.addEventListener("loadedmetadata",()=>setPlayerStatus(label+": fuente detectada; esperando reproducción.","ready"));
+    media.addEventListener("canplay",()=>setPlayerStatus(label+": lista para reproducir.","ready"));
+    media.addEventListener("playing",()=>setPlayerStatus(label+": reproduciendo.","playing"));
+    media.addEventListener("waiting",()=>setPlayerStatus(label+": esperando datos de la emisión…","loading"));
+    media.addEventListener("stalled",()=>setPlayerStatus(label+": la recepción se ha detenido temporalmente.","loading"));
+    media.addEventListener("pause",()=>{if(!media.ended)setPlayerStatus(label+": pausada.","paused");});
+    media.addEventListener("ended",()=>setPlayerStatus(label+": reproducción finalizada.","ended"));
+    media.addEventListener("error",()=>setPlayerStatus(mediaErrorMessage(media),"error"));
+  };
+  app.querySelectorAll("[data-player-diagnose]").forEach(button=>button.addEventListener("click",()=>{
+    const kind=button.dataset.playerDiagnose;
+    const label=kind==="video"?"Vídeo":"Radio";
+    const media=app.querySelector(kind==="video"?"#mi-tv-video":"#mi-tv-audio");
+    const url=kind==="video"?state.videoUrl:state.radioUrl;
+    const panel=app.querySelector("#player-diagnostic");
+    if(!panel||!media||!url)return;
+    let parsed=null;
+    try{parsed=new URL(url);}catch{}
+    const extension=parsed?.pathname.match(/\.([a-z0-9]+)$/i)?.[1]?.toLowerCase()||"sin extensión reconocible";
+    const formats={mp4:"Vídeo MP4",m3u8:"Lista HLS",mp3:"Audio MP3",aac:"Audio AAC",m4a:"Audio M4A",ogg:"Audio OGG",webm:"WebM"};
+    const code=media.error?.code||0;
+    const errors={1:"La reproducción fue cancelada.",2:"El navegador informa de un error de red.",3:"El navegador no pudo decodificar los datos.",4:"El recurso o formato no es compatible."};
+    const network=["Sin solicitud","En espera","Descargando","No hay más datos disponibles"];
+    const ready=["Sin datos","Metadatos disponibles","Datos actuales disponibles","Se pueden reproducir algunos datos","Se puede reproducir hasta el final sin interrupción"];
+    const findings=[];
+    if(!parsed)findings.push("La dirección no se puede interpretar como URL.");
+    else if(parsed.protocol!=="https:")findings.push("La dirección no usa HTTPS.");
+    else findings.push("La dirección tiene sintaxis HTTPS válida.");
+    findings.push("Formato detectado: "+(formats[extension]||extension)+".");
+    if(!navigator.onLine)findings.push("El dispositivo indica que no tiene conexión a Internet.");
+    else findings.push("El dispositivo indica que está conectado a Internet; esto no garantiza acceso al servidor.");
+    findings.push("Estado de red del reproductor: "+(network[media.networkState]||"desconocido")+".");
+    findings.push("Datos multimedia: "+(ready[media.readyState]||"estado desconocido")+".");
+    if(code)findings.push("Error del navegador: "+(errors[code]||"código "+code));
+    else if(media.readyState>=2)findings.push("El navegador ha recibido datos multimedia.");
+    else findings.push("Todavía no hay datos suficientes para confirmar la reproducción.");
+    findings.push("No se puede confirmar desde aquí si el servidor exige permisos, bloquea el acceso, aplica restricciones territoriales o rechaza solicitudes externas.");
+    panel.hidden=false;
+    panel.innerHTML="<strong>Diagnóstico de "+label+"</strong><ul>"+findings.map(item=>"<li>"+escapeHtml(item)+"</li>").join("")+"</ul>";
+    panel.scrollIntoView({behavior:"smooth",block:"nearest"});
+  }));
+  app.querySelectorAll("[data-player-retry]").forEach(button=>button.addEventListener("click",async()=>{
+    const kind=button.dataset.playerRetry;
+    const media=app.querySelector(kind==="video"?"#mi-tv-video":"#mi-tv-audio");
+    if(!media)return;
+    setPlayerStatus((kind==="video"?"Vídeo":"Radio")+": reintentando conexión…","loading");
+    try{
+      media.pause();
+      media.load();
+      await media.play();
+      setPlayerStatus((kind==="video"?"Vídeo":"Radio")+": reproduciendo.","playing");
+    }catch(error){
+      if(error?.name==="NotAllowedError")setPlayerStatus("El navegador ha bloqueado el inicio automático. Pulsa reproducir en los controles multimedia.","ready");
+      else setPlayerStatus("No se ha podido iniciar la fuente. Comprueba la conexión y vuelve a intentarlo.","error");
+    }
+  }));
+  const playerVideo=app.querySelector("#mi-tv-video");
+  if(playerVideo)playerVideo.volume=readStoredVolume(VIDEO_VOLUME_KEY);
+  const playerAudio=app.querySelector("#mi-tv-audio");
+  if(playerAudio)playerAudio.volume=readStoredVolume(RADIO_VOLUME_KEY);
+  bindMediaStatus(playerVideo,"Vídeo");
+  bindMediaStatus(playerAudio,"Radio");
+  playerVideo?.addEventListener("playing",schedulePlayerDockHide);
+  playerVideo?.addEventListener("pause",revealPlayerDock);
+  playerVideo?.addEventListener("ended",revealPlayerDock);
+  playerVideo?.addEventListener("error",revealPlayerDock);
+  app.querySelectorAll("[data-dock-media]").forEach(button=>button.addEventListener("click",async()=>{
+    const action=button.dataset.dockMedia;
+    const video=app.querySelector("#mi-tv-video");
+    const audio=app.querySelector("#mi-tv-audio");
+    const status=app.querySelector("#player-status");
+    const media=action.endsWith("video")?video:action.endsWith("radio")?audio:null;
+    const label=action.endsWith("video")?"Vídeo":"Radio";
+    if(action==="play-video"||action==="play-radio"){
+      if(!media)return;
+      try{await media.play();setPlayerStatus(label+": reproduciendo.","playing");}
+      catch(error){setPlayerStatus(error?.name==="NotAllowedError"?"Safari necesita que pulses reproducir en los controles de la señal.":label+": no se ha podido iniciar; revisa la fuente.","error");}
+      return;
+    }
+    if(action==="pause-video"||action==="pause-radio"){
+      if(!media)return;media.pause();setPlayerStatus(label+": pausada.","paused");return;
+    }
+    if(action==="pause-both"){
+      if(radioStartTimer){clearTimeout(radioStartTimer);radioStartTimer=null;}
+      video?.pause();audio?.pause();setPlayerStatus("Vídeo y radio pausados.","paused");return;
+    }
+    if(action==="resync-radio"){
+      if(!audio){setPlayerStatus("No hay una señal directa de radio cargada.","ready");return;}
+      if(radioStartTimer){clearTimeout(radioStartTimer);radioStartTimer=null;}
+      audio.pause();
+      const resume=async()=>{radioStartTimer=null;try{await audio.play();setPlayerStatus("Radio reanudada. Comprueba la sincronía; Mi TV no mide el desfase real.","playing");}catch{setPlayerStatus("Pulsa reproducir en los controles de radio para reanudarla.","ready");}};
+      if(state.radioDelaySeconds){setPlayerStatus("Radio pausada; reanudación en "+state.radioDelaySeconds+" segundos.","loading");radioStartTimer=setTimeout(resume,state.radioDelaySeconds*1000);}else await resume();
+      return;
+    }
+    if(action==="play-both"){
+      if(radioStartTimer){clearTimeout(radioStartTimer);radioStartTimer=null;}
+      if(!video||!audio){setPlayerStatus("Falta cargar el vídeo o la radio.","error");return;}
+      try{await video.play();}catch{setPlayerStatus("No se ha podido iniciar el vídeo. Comprueba sus controles.","error");return;}
+      if(state.radioDelaySeconds){setPlayerStatus("Vídeo iniciado; radio en "+state.radioDelaySeconds+" segundos.","loading");radioStartTimer=setTimeout(async()=>{radioStartTimer=null;try{await audio.play();setPlayerStatus("Ambas señales iniciadas. El retraso es orientativo, no una sincronización automática.","playing");}catch{setPlayerStatus("Pulsa reproducir en los controles de radio para iniciar el audio.","ready");}},state.radioDelaySeconds*1000);}
+      else{try{await audio.play();setPlayerStatus("Vídeo y radio iniciados sin retraso añadido.","playing");}catch{setPlayerStatus("Vídeo iniciado; Safari requiere iniciar la radio manualmente.","ready");}}
+    }
+  }));
+  app.querySelector("[data-player-dock-close]")?.addEventListener("click",()=>setDockOpen(false));
+  app.querySelector("[data-player-dock-directory]")?.addEventListener("click",()=>{
+    state.watchTab="radio";state.watchQuery="";render();
+  });
+  app.querySelector("#player-dock-favorite")?.addEventListener("change",event=>{
+    const source=searchRadioSources("").find(item=>item.id===event.target.value);
+    if(!source)return;
+    state.selectedRadioSource=source;state.radioUrl="";rememberRadioSource(source.id);state.showRadioPortal=false;state.playbackMode="radio";savePlaybackMode(state.playbackMode);render();
+  });
+  app.querySelector("#player-video-volume")?.addEventListener("input",event=>{
+    const media=app.querySelector("#mi-tv-video");if(media)media.volume=Number(event.target.value);writeStoredVolume(VIDEO_VOLUME_KEY,event.target.value);
+  });
+  app.querySelector("#player-radio-volume")?.addEventListener("input",event=>{
+    const media=app.querySelector("#mi-tv-audio");if(media)media.volume=Number(event.target.value);writeStoredVolume(RADIO_VOLUME_KEY,event.target.value);
+  });
+
+  app.querySelector("#player-radio-pick")?.addEventListener("change",event=>{
+    const source=searchRadioSources("").find(item=>item.id===event.target.value);
+    if(!source)return;
+    state.selectedRadioSource=source;state.radioUrl="";
+    state.showRadioPortal=false;
+    state.playbackMode="radio";savePlaybackMode(state.playbackMode);
+    state.playbackError="";
+    render();
+  });
+  app.querySelector("[data-player-radio-favorite]")?.addEventListener("click",()=>{
+    const source=state.selectedRadioSource;
+    if(!source)return;
+    const favorites=readLocalList(RADIO_FAVORITES_KEY);
+    writeLocalList(RADIO_FAVORITES_KEY,favorites.includes(source.id)?favorites.filter(id=>id!==source.id):[...favorites,source.id]);
+    render();
+  });
+  app.querySelector("[data-player-clear-radio]")?.addEventListener("click",()=>{
+    state.selectedRadioSource=null;state.showRadioPortal=false;render();
+  });
+  app.querySelector("[data-player-browse-radio]")?.addEventListener("click",()=>{
+    state.watchTab="radio";state.watchQuery="";render();
+  });
+  app.querySelector("[data-player-browse-video]")?.addEventListener("click",()=>{
+    state.watchTab="video";state.watchQuery="";render();
+  });
+
+  app.querySelectorAll("[data-playback-mode]").forEach(button=>button.addEventListener("click",()=>{state.playbackMode=button.dataset.playbackMode;savePlaybackMode(state.playbackMode);state.playbackError="";render();}));
+  app.querySelector("#radio-delay")?.addEventListener("change",event=>{state.radioDelaySeconds=Number(event.target.value)||0;saveRadioDelay(state.radioDelaySeconds);const hint=app.querySelector(".player-sync-hint");if(hint)hint.innerHTML=`Retraso añadido: <strong>${state.radioDelaySeconds} s</strong>. El ajuste retrasa el inicio de la radio; no mide ni corrige automáticamente el desfase real de la emisión.`;});
+  app.querySelector('[data-playback-action="play-both"]')?.addEventListener("click",()=>{
+    if(radioStartTimer)clearTimeout(radioStartTimer);
+    const video=app.querySelector("#mi-tv-video");
+    const audio=app.querySelector("#mi-tv-audio");
+    const status=app.querySelector("#player-status");
+    const videoPlay=video?.play();
+    if(state.radioDelaySeconds>0){
+      if(status)status.textContent="Vídeo iniciado. La radio comenzará dentro de "+state.radioDelaySeconds+" segundos.";
+      radioStartTimer=setTimeout(()=>{
+        radioStartTimer=null;
+        audio?.play().then(()=>{if(status)status.textContent="Vídeo y radio iniciados. El retraso aplicado es orientativo; comprueba la sincronía y reajusta si hace falta.";}).catch(()=>{if(status)status.textContent="Safari ha bloqueado el inicio retardado de la radio. Pulsa reproducir en sus controles.";});
+      },state.radioDelaySeconds*1000);
+      Promise.resolve(videoPlay).catch(()=>{if(status)status.textContent="No se pudo iniciar el vídeo. Comprueba el enlace.";});
+    }else{
+      const audioPlay=audio?.play();
+      Promise.all([videoPlay,audioPlay].filter(Boolean)).then(()=>{if(status)status.textContent="Vídeo y radio reproduciéndose sin retraso añadido.";}).catch(()=>{if(status)status.textContent="Safari ha bloqueado una de las reproducciones o la fuente no está disponible. Prueba los controles de cada señal.";});
+    }
+  });
+app.querySelector('[data-playback-action="resync-radio"]')?.addEventListener("click",()=>{
+    if(radioStartTimer){clearTimeout(radioStartTimer);radioStartTimer=null;}
+    const audio=app.querySelector("#mi-tv-audio");
+    const status=app.querySelector("#player-status");
+    if(!audio){if(status)status.textContent="No hay una señal directa de radio cargada para reajustar.";return;}
+    audio.pause();
+    const delay=state.radioDelaySeconds;
+    if(status)status.textContent=delay?`Radio pausada. Se reanudará en ${delay} segundos; el vídeo seguirá reproduciéndose.`:"Radio pausada. Reanudando ahora; el vídeo seguirá reproduciéndose.";
+    const resume=()=>{radioStartTimer=null;audio.play().then(()=>{if(status)status.textContent="Radio reanudada. Comprueba si la narración queda sincronizada; Mi TV no puede medir el desfase real.";}).catch(()=>{if(status)status.textContent="El navegador ha bloqueado la reanudación automática. Pulsa reproducir en los controles de radio.";});};
+    if(delay)radioStartTimer=setTimeout(resume,delay*1000);else resume();
+  });
+  app.querySelector('[data-playback-action="pause-both"]')?.addEventListener("click",()=>{
+    if(radioStartTimer){clearTimeout(radioStartTimer);radioStartTimer=null;}
+    app.querySelector("#mi-tv-video")?.pause();
+    app.querySelector("#mi-tv-audio")?.pause();
+    const status=app.querySelector("#player-status");if(status)status.textContent="Vídeo y radio pausados.";
+  });
+  app.querySelector("[data-player-fullscreen]")?.addEventListener("click",()=>{
+    const video=app.querySelector("#mi-tv-video");
+    const status=app.querySelector("#player-status");
+    if(!video){if(status)status.textContent="No hay ningún vídeo cargado.";return;}
+    try{
+      if(typeof video.webkitEnterFullscreen==="function"){video.webkitEnterFullscreen();return;}
+      if(typeof video.requestFullscreen==="function"){video.requestFullscreen().catch(()=>{if(status)status.textContent="No se pudo activar la pantalla completa en este navegador.";});return;}
+      if(status)status.textContent="Este navegador no ofrece pantalla completa integrada. Usa el control del propio vídeo.";
+    }catch{if(status)status.textContent="No se pudo activar la pantalla completa. Usa el control del propio vídeo.";}
+  });
+  app.querySelector("#playback-source-form")?.addEventListener("submit",event=>{
+    event.preventDefault();
+    const video=app.querySelector("#player-video-url")?.value.trim()||"";
+    const radio=app.querySelector("#player-radio-url")?.value.trim()||"";
+    const valid=url=>{if(!url)return true;try{return new URL(url).protocol==="https:";}catch{return false;}};
+    if(!valid(video)||!valid(radio)){state.playbackError="Por seguridad, utiliza enlaces HTTPS válidos. No se admiten direcciones locales ni protocolos ejecutables.";render();return;}
+    state.videoUrl=video;state.radioUrl=radio;state.playbackError="";
+    if(video||radio){state.watchTab="player";}
+    render();
+  });
+  app.querySelector("#refresh-alert-events")?.addEventListener("click",refreshSports);
+  app.querySelectorAll("[data-go]").forEach(button => button.addEventListener("click", () => {
+    state.active = button.dataset.go;
+    render();
+    if (state.active === "agenda" && !state.sportsResult) refreshSports();
+  }));
+  app.querySelectorAll("[data-search-type]").forEach(b=>b.addEventListener("click",()=>{state.searchType=b.dataset.searchType;state.searchResult=null;state.searchError=null;state.competitionResult=null;state.competitionError=null;render();}));
+  app.querySelector("#sports-search-form")?.addEventListener("submit",e=>{e.preventDefault();state.searchQuery=app.querySelector("#sports-search-query")?.value||"";state.searchSport=app.querySelector("#search-sport")?.value||"all";doSearch();});
+  app.querySelectorAll("[data-favorite]").forEach(b=>b.addEventListener("click",()=>favoriteClick(b.dataset.favorite)));
+  app.querySelectorAll("[data-profile-type]").forEach(b=>b.addEventListener("click",()=>openProfile(b.dataset.profileType,b.dataset.profileId)));
+  app.querySelectorAll("[data-compare-team]").forEach(b=>b.addEventListener("click",()=>{
+   const id=String(b.dataset.compareTeam),name=b.dataset.compareName;
+   if(state.comparisonSelection.some(team=>team.id===id)){state.comparisonSelection=state.comparisonSelection.filter(team=>team.id!==id);state.comparisonResult=null;state.comparisonError=null;render();return;}
+   if(state.comparisonSelection.length>=2)return;
+   state.comparisonSelection=[...state.comparisonSelection,{id,name}];
+   state.comparisonResult=null;state.comparisonError=null;
+   if(state.comparisonSelection.length===2)compareSelectedTeams();else render();
+  }));
+  app.querySelector("[data-compare-clear]")?.addEventListener("click",()=>{state.comparisonSelection=[];state.comparisonResult=null;state.comparisonError=null;render();});
+  app.querySelectorAll("[data-team-profile]").forEach(b=>b.addEventListener("click",()=>openProfile("team",b.dataset.teamProfile)));
+  app.querySelectorAll("[data-competition-id]").forEach(b=>b.addEventListener("click",()=>openCompetition(b.dataset.competitionId)));
+  app.querySelector("[data-competition-close]")?.addEventListener("click",()=>{state.competitionResult=null;state.competitionError=null;render();});
+  app.querySelector("#competition-season")?.addEventListener("change",event=>openCompetition(state.competitionResult?.competition?.id,event.target.value));
+  app.querySelector("#competition-team-analytics")?.addEventListener("change",event=>{state.competitionAnalyticsTeamId=event.target.value;render();});
+  app.querySelector("[data-profile-close]")?.addEventListener("click",()=>{state.profileResult=null;state.profileError=null;render();});
+  app.querySelectorAll("[data-event]").forEach(button => button.addEventListener("click", () => {
+    state.expandedEvent = state.expandedEvent === button.dataset.event ? null : button.dataset.event;
+    render();
+  }));
+  app.querySelector("#refresh-sports")?.addEventListener("click", refreshSports);
+  app.querySelector("#retry-agenda")?.addEventListener("click", refreshSports);
+  const changeDate = value => {
+    if (!value) return;
+    state.selectedDate = value;
+    state.expandedEvent = null;
+    render();
+    refreshSports();
+  };
+  app.querySelectorAll("[data-agenda-day]").forEach(button => button.addEventListener("click", () => changeDate(button.dataset.agendaDay)));
+  app.querySelector("#agenda-date")?.addEventListener("change", event => changeDate(event.target.value));
+  app.querySelector("#agenda-prev")?.addEventListener("click", () => changeDate(addDays(state.selectedDate, -1)));
+  app.querySelector("#agenda-next")?.addEventListener("click", () => changeDate(addDays(state.selectedDate, 1)));
+  app.querySelector("#agenda-today")?.addEventListener("click", () => changeDate(today));
+  app.querySelector("#home-prev")?.addEventListener("click", () => changeDate(addDays(state.selectedDate, -1)));
+  app.querySelector("#home-next")?.addEventListener("click", () => changeDate(addDays(state.selectedDate, 1)));
+  app.querySelector("#sport-filter")?.addEventListener("change", event => {
+    state.selectedSport = event.target.value;
+    state.expandedEvent = null;
+    render();
+    refreshSports();
   });
 }
-
-render();
-
-if ("serviceWorker" in navigator && import.meta.env.PROD) {
-  window.addEventListener("load", () => {
-    navigator.serviceWorker.register("/sw.js").catch(error => {
-      console.warn("No se pudo registrar el modo offline:", error);
+async function refreshSports() {
+  const requestId = ++agendaRequestId;
+  state.loadingSports = true;
+  state.sportsError = null;
+  render();
+  try {
+    const result = await sportsServices.sports.getAgenda({
+      from: state.selectedDate,
+      to: addDays(state.selectedDate, 29),
+      sport: state.selectedSport
     });
-  });
+    if (requestId !== agendaRequestId) return;
+    state.sportsResult = result;
+    await checkFavoriteAlerts();
+  } catch (error) {
+    if (requestId !== agendaRequestId) return;
+    state.sportsError = "No se han podido consultar las fuentes. Comprueba la conexión e inténtalo de nuevo.";
+    console.warn("Sports providers unavailable:", error);
+  } finally {
+    if (requestId === agendaRequestId) {
+      state.loadingSports = false;
+      render();
+    }
+  }
+}
+render();
+refreshSports();
+
+// Refresco periódico de datos y comprobación de nuevas versiones.
+// En iOS solo puede ejecutarse mientras la PWA está activa; al volver a primer plano
+// se comprueba si han pasado 15 minutos desde la última consulta.
+const AUTO_REFRESH_MS = 15 * 60 * 1000;
+let lastAutomaticRefresh = Date.now();
+let serviceWorkerRegistration = null;
+async function checkApplicationUpdate() {
+  if (!("serviceWorker" in navigator) || !import.meta.env.PROD) return;
+  try {
+    serviceWorkerRegistration = serviceWorkerRegistration || await navigator.serviceWorker.ready;
+    await serviceWorkerRegistration.update();
+  } catch (error) {
+    console.warn("No se pudo comprobar si hay una versión nueva:", error);
+  }
+}
+function runAutomaticRefresh() {
+  if (document.visibilityState !== "visible") return;
+  if (state.loadingSports) return;
+  lastAutomaticRefresh = Date.now();
+  refreshSports();
+  checkApplicationUpdate();
+}
+setInterval(runAutomaticRefresh, AUTO_REFRESH_MS);
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible" && Date.now() - lastAutomaticRefresh >= AUTO_REFRESH_MS) {
+    runAutomaticRefresh();
+  }
+});
+
+if(state.alertsEnabled && "Notification" in window && Notification.permission==="granted"){alertPoller=setInterval(()=>{if(document.visibilityState==="visible")refreshSports();},60000);}
+if ("serviceWorker" in navigator && import.meta.env.PROD) {
+  window.addEventListener("load", () => navigator.serviceWorker.register(new URL("./sw.js", document.baseURI)).then(async registration => {
+    let hadController = Boolean(navigator.serviceWorker.controller);
+    navigator.serviceWorker.addEventListener("controllerchange", () => {
+      if (hadController) window.location.reload();
+      hadController = true;
+    });
+    serviceWorkerRegistration = registration;
+    await checkApplicationUpdate();
+  }).catch(error => {
+    console.warn("No se pudo registrar o actualizar la aplicación:", error);
+  }));
 }

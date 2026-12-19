@@ -5,8 +5,21 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#090d16" />
     <meta name="description" content="Mi TV: tu centro deportivo." />
-    <link rel="manifest" href="/manifest.webmanifest" />
-    <link rel="icon" href="/icons/icon.svg" type="image/svg+xml" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Mi TV" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <!--
+      CSP: scripts solo propios. connect-src permite los proveedores deportivos
+      y la lista TDTChannels; media/img/frame permiten HTTPS porque el usuario
+      puede reproducir medios directos autorizados y abrir portales oficiales
+      de radio. No se permiten objetos, plugins ni scripts inline.
+    -->
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob: https:; media-src 'self' blob: https:; connect-src 'self' https://site.api.espn.com https://www.thesportsdb.com https://api.openf1.org https://api.openligadb.de https://www.tdtchannels.com; frame-src https:; worker-src 'self'; manifest-src 'self'; font-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="icon" href="./icons/icon.svg" type="image/svg+xml" />
+    <link rel="icon" href="./icons/icon-192.png" sizes="192x192" type="image/png" />
+    <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" sizes="180x180" />
     <title>Mi TV</title>
   </head>
   <body>

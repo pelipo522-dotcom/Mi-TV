@@ -5,33 +5,71 @@ const BASE = "https://site.api.espn.com/apis/site/v2/sports";
 const TTL = 60_000;
 
 // ESPN's public site scoreboard endpoints are undocumented and may change.
-// This adapter is therefore best-effort: it is not an official SLA-backed API.
+// This adapter is best-effort, not an official SLA-backed API.
 const LEAGUES = {
   football: [
     ["soccer", "esp.1", "LaLiga", "España"],
+    ["soccer", "esp.2", "LaLiga Hypermotion", "España"],
+    ["soccer", "esp.copa_del_rey", "Copa del Rey", "España"],
+    ["soccer", "esp.super_cup", "Supercopa de España", "España"],
+    ["soccer", "esp.w.1", "Liga F", "España"],
     ["soccer", "eng.1", "Premier League", "Inglaterra"],
+    ["soccer", "eng.2", "Championship", "Inglaterra"],
+    ["soccer", "eng.fa", "FA Cup", "Inglaterra"],
+    ["soccer", "eng.w.1", "Women's Super League", "Inglaterra"],
     ["soccer", "ger.1", "Bundesliga", "Alemania"],
     ["soccer", "ita.1", "Serie A", "Italia"],
     ["soccer", "fra.1", "Ligue 1", "Francia"],
+    ["soccer", "ned.1", "Eredivisie", "Países Bajos"],
+    ["soccer", "por.1", "Primeira Liga", "Portugal"],
+    ["soccer", "bel.1", "Belgian Pro League", "Bélgica"],
+    ["soccer", "sco.1", "Scottish Premiership", "Escocia"],
+    ["soccer", "tur.1", "Süper Lig", "Turquía"],
+    ["soccer", "sau.1", "Saudi Pro League", "Arabia Saudí"],
     ["soccer", "uefa.champions", "UEFA Champions League", "Europa"],
     ["soccer", "uefa.europa", "UEFA Europa League", "Europa"],
     ["soccer", "uefa.europa.conf", "UEFA Conference League", "Europa"],
+    ["soccer", "uefa.wchampions", "UEFA Women's Champions League", "Europa"],
+    ["soccer", "uefa.nations", "UEFA Nations League", "Europa"],
+    ["soccer", "uefa.euro", "UEFA Euro", "Europa"],
+    ["soccer", "fifa.world", "FIFA World Cup", "Mundial"],
+    ["soccer", "fifa.wwc", "FIFA Women's World Cup", "Mundial"],
+    ["soccer", "fifa.cwc", "FIFA Club World Cup", "Mundial"],
     ["soccer", "usa.1", "MLS", "Estados Unidos"],
     ["soccer", "mex.1", "Liga MX", "México"],
     ["soccer", "bra.1", "Brasileirão", "Brasil"],
     ["soccer", "arg.1", "Liga Profesional", "Argentina"],
-    ["soccer", "conmebol.libertadores", "Copa Libertadores", "Sudamérica"]
+    ["soccer", "conmebol.libertadores", "Copa Libertadores", "Sudamérica"],
+    ["soccer", "conmebol.sudamericana", "Copa Sudamericana", "Sudamérica"],
+    ["soccer", "conmebol.america", "Copa América", "Sudamérica"],
+    ["soccer", "concacaf.champions", "Concacaf Champions Cup", "Norteamérica"],
+    ["soccer", "concacaf.gold", "Copa Oro", "Norteamérica"]
   ],
   basketball: [
     ["basketball", "nba", "NBA", "Estados Unidos"],
-    ["basketball", "wnba", "WNBA", "Estados Unidos"]
+    ["basketball", "wnba", "WNBA", "Estados Unidos"],
+    ["basketball", "mens-college-basketball", "NCAA masculina", "Estados Unidos"],
+    ["basketball", "womens-college-basketball", "NCAA femenina", "Estados Unidos"]
   ]
 };
 
-function dateKey(value) {
-  const date = value ? new Date(value) : new Date();
-  const valid = Number.isNaN(date.getTime()) ? new Date() : date;
-  return valid.toISOString().slice(0, 10).replaceAll("-", "");
+function dateOnly(value, fallback = new Date()) {
+  if (typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value)) return value;
+  const date = value ? new Date(value) : fallback;
+  return Number.isNaN(date.getTime()) ? fallback.toISOString().slice(0, 10) : date.toISOString().slice(0, 10);
+}
+
+function dateRange(from, to) {
+  const start = dateOnly(from);
+  const end = dateOnly(to, new Date(start + "T12:00:00Z"));
+  const startDate = new Date(start + "T12:00:00Z");
+  const endDate = new Date(end + "T12:00:00Z");
+  if (endDate < startDate) return { start, end: start };
+  const maxEnd = new Date(startDate);
+  maxEnd.setUTCDate(maxEnd.getUTCDate() + 29);
+  const boundedEnd = endDate > maxEnd ? maxEnd : endDate;
+  const compact = value => value.replaceAll("-", "");
+  return { start, end: boundedEnd.toISOString().slice(0, 10), query: compact(start) === compact(boundedEnd.toISOString().slice(0, 10)) ? compact(start) : compact(start) + "-" + compact(boundedEnd.toISOString().slice(0, 10)) };
 }
 
 function numericScore(value) {
@@ -110,7 +148,7 @@ async function mapWithConcurrency(items, limit, worker) {
 export const espnProvider = {
   id: "espn",
   capabilities: ["football", "basketball", "fixtures", "results", "public-scoreboards"],
-  async getEvents({ from, sport = "all", signal } = {}) {
+  async getEvents({ from, to, sport = "all", signal } = {}) {
     const selected = sport === "all"
       ? [...LEAGUES.football, ...LEAGUES.basketball]
       : (LEAGUES[sport] || []);
@@ -122,10 +160,10 @@ export const espnProvider = {
       };
     }
 
-    const day = dateKey(from);
+    const range = dateRange(from, to);
     const results = await mapWithConcurrency(selected, 4, async league => {
       const url = new URL(`${BASE}/${league[0]}/${league[1]}/scoreboard`);
-      url.searchParams.set("dates", day);
+      url.searchParams.set("dates", range.query);
       try {
         const data = await fetchJsonCached(url, { signal }, TTL);
         const events = Array.isArray(data?.events) ? data.events : [];
@@ -147,7 +185,7 @@ export const espnProvider = {
       attribution: {
         name: "ESPN public scoreboard (integración comunitaria no oficial)",
         url: "https://www.espn.com/",
-        limitation: `Cobertura parcial: ${failed} de ${selected.length} competiciones no respondieron. El endpoint público no ofrece SLA y su esquema puede cambiar.`
+        limitation: `Cobertura ${failed ? "parcial" : "consultada"}: ${failed} de ${selected.length} competiciones no respondieron. Periodo solicitado: ${range.start} a ${range.end}. El endpoint público no ofrece SLA y su esquema puede cambiar.`
       }
     };
   }
