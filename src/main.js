@@ -9,6 +9,9 @@ import { searchIptvPlaylists } from "./features/watch/iptv-playlists.js";
 import { parseM3U } from "./features/watch/m3u-parser.js";
 import { watchOptionsMarkup } from "./features/watch/watch-options-view.js";
 import { addDays, escapeHtml, formatDate, localDate, sportLabel, statusLabel } from "./ui/format.js";
+import { filterAgendaEvents, groupAgendaByDay, competitionsPresent, homeHighlights, isFeatured } from "./features/agenda/agenda-model.js";
+import { officialLinksFor } from "./features/agenda/official-links.js";
+import { loadNews } from "./features/news/news-service.js";
 import {
   RADIO_FAVORITES_KEY, RADIO_RECENTS_KEY, VIDEO_VOLUME_KEY, RADIO_VOLUME_KEY,
   readPlaybackMode, savePlaybackMode, readLastRadioId, readRadioDelay, saveRadioDelay,
@@ -41,6 +44,13 @@ const state = {
   sportsError: null,
   selectedDate: today,
   selectedSport: "all",
+  agendaMode: "featured",
+  agendaQuery: "",
+  agendaStatus: "all",
+  agendaDaysShown: 7,
+  news: null,
+  newsError: null,
+  newsLoading: false,
   expandedEvent:null,searchType:"team",searchQuery:"",searchSport:"all",searchLoading:false,searchError:null,searchResult:null,profileResult:null,profileLoading:false,profileError:null,competitionResult:null,competitionLoading:false,competitionError:null,competitionAnalyticsTeamId:null,comparisonSelection:[],comparisonResult:null,comparisonLoading:false,comparisonError:null,favorites:getFavorites(),alertsEnabled:getAlertSetting(),alertedEventKeys:getAlerted(),alertSnapshot:getAlertSnapshot(),matchToastedKeys:getMatchToasted(),matchToasts:[],alertError:null,watchQuery:"",watchSport:"all",watchTab:"video",iptvImportedChannels:[],iptvImportError:"",iptvRejectedCount:0,iptvLoadingId:"",iptvLoadedName:"",playbackMode:readPlaybackMode(),videoUrl:"",radioUrl:"",radioDelaySeconds:readRadioDelay(),selectedRadioSource:null,showRadioPortal:false,playbackError:"",playerEventKey:"",playerMatchCheckedAt:null,playerMatchRefreshState:"idle"
 };
 const restoredRadioId=readLastRadioId();
@@ -49,40 +59,69 @@ state.selectedRadioSource=restoredRadioId?searchRadioSources("").find(source=>so
 function eventLocalDay(event) {
   return getEventLocalDay(event);
 }
+function agendaFilters() {
+  return {
+    mode: state.agendaMode,
+    sport: state.selectedSport,
+    query: state.agendaQuery,
+    status: state.agendaStatus
+  };
+}
 function currentEvents() {
   const events = state.sportsResult?.events || [];
-  return events.filter(event => eventLocalDay(event) === state.selectedDate
-    && (state.selectedSport === "all" || event.sport === state.selectedSport));
+  return filterAgendaEvents(events, agendaFilters())
+    .filter(event => eventLocalDay(event) === state.selectedDate);
 }
 function rangeEvents() {
   const end = addDays(state.selectedDate, 29);
+  return filterAgendaEvents(state.sportsResult?.events || [], agendaFilters())
+    .filter(event => {
+      const day = eventLocalDay(event);
+      return day && day >= state.selectedDate && day <= end;
+    });
+}
+function allRangeCount() {
+  const end = addDays(state.selectedDate, 29);
   return (state.sportsResult?.events || []).filter(event => {
     const day = eventLocalDay(event);
-    return day && day >= state.selectedDate && day <= end
-      && (state.selectedSport === "all" || event.sport === state.selectedSport);
-  }).sort((a,b) => (eventLocalDay(a)||"").localeCompare(eventLocalDay(b)||"")
-    || (a.startTime||"").localeCompare(b.startTime||""));
+    return day && day >= state.selectedDate && day <= end;
+  }).length;
+}
+function sourcesFailed() {
+  const providers = state.sportsResult?.providers || [];
+  return providers.length > 0 && providers.every(provider => provider.status === "error");
 }
 function agendaRangeMarkup() {
-  if (state.loadingSports) return resultsMarkup();
-  if (state.sportsError) return resultsMarkup();
+  if (state.loadingSports && !state.sportsResult) return resultsMarkup();
+  if (state.sportsError && !state.sportsResult) return resultsMarkup();
   if (!state.sportsResult) return resultsMarkup();
   const events = rangeEvents();
-  if (!events.length) return '<div class="empty-state compact"><div class="empty-icon">◷</div><h2>No hay eventos disponibles</h2><p>Las fuentes no han devuelto eventos para los próximos 30 días con este filtro. Esto no confirma que no haya competiciones.</p></div>';
-  const groups = new Map();
-  for (const event of events) {
-    const day = eventLocalDay(event);
-    if (!groups.has(day)) groups.set(day, []);
-    groups.get(day).push(event);
+  if (!events.length) {
+    if (sourcesFailed()) {
+      return '<div class="empty-state compact"><div class="empty-icon">⚠</div><h2>Las fuentes no han respondido</h2><p>No es que no haya partidos: ESPN y el resto de fuentes han fallado en esta consulta. Revisa la conexión y reintenta.</p><button class="secondary-button" type="button" data-retry-agenda>Reintentar</button></div>';
+    }
+    const total = allRangeCount();
+    return `<div class="empty-state compact"><div class="empty-icon">◷</div><h2>Sin eventos con este filtro</h2><p>Las fuentes han respondido, pero no han devuelto eventos para este filtro en los próximos 30 días${total ? ` (hay ${total} eventos en total; prueba con «Todas» o quita la búsqueda)` : ""}. Esto no confirma que no haya competiciones.</p></div>`;
   }
-  return [...groups.entries()].map(([day, items]) => `
+  const groups = groupAgendaByDay(events);
+  const shown = groups.slice(0, state.agendaDaysShown);
+  const hiddenDays = groups.length - shown.length;
+  const daysMarkup = shown.map(group => `
     <section class="agenda-day-group">
-      <button class="agenda-day-heading" type="button" data-agenda-day="${escapeHtml(day)}">
-        <strong>${escapeHtml(formatDate(day + "T12:00:00"))}</strong>
-        <span>${items.length} ${items.length === 1 ? "evento" : "eventos"} · Ver día →</span>
+      <button class="agenda-day-heading" type="button" data-agenda-day="${escapeHtml(group.day)}">
+        <strong>${escapeHtml(formatDate(group.day + "T12:00:00"))}</strong>
+        <span>${group.total} ${group.total === 1 ? "evento" : "eventos"} · Ver día →</span>
       </button>
-      ${items.map(eventMarkup).join("")}
+      ${group.competitions.map(competition => `
+        <div class="agenda-competition-group">
+          <h3 class="agenda-competition-heading">${escapeHtml(competition.name)}${isFeatured({ competition: competition.name }) ? ' <span class="featured-badge">Destacada</span>' : ""}</h3>
+          ${competition.events.map(eventMarkup).join("")}
+        </div>`).join("")}
     </section>`).join("");
+  const more = hiddenDays > 0
+    ? `<button class="secondary-button agenda-more-days" type="button" id="agenda-more-days">Ver más días (${hiddenDays} ${hiddenDays === 1 ? "día más" : "días más"})</button>`
+    : "";
+  return daysMarkup + more;
 }
 function eventAnalysisMarkup(event){
  const statistics=Array.isArray(event.statistics)?event.statistics:[];
@@ -118,6 +157,7 @@ function eventMarkup(event) {
       <div><span>Fuente</span><strong>${escapeHtml((event.providerIds||[event.providerId]).join(" + "))}</strong></div>
       <div><span>Última modificación del evento</span><strong>${event.updatedAt ? escapeHtml(formatDate(event.updatedAt,{time:true})) : "No indicada por la fuente"}</strong></div>
       ${event.sourceUrl ? `<a href="${escapeHtml(event.sourceUrl)}" target="_blank" rel="noopener noreferrer">Consultar fuente del evento ↗</a>` : ""}
+      ${officialLinksFor(event.competition).map(link => `<a href="${escapeHtml(link.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(link.label)} ↗</a>`).join("")}
     </div>
     ${watchOptionsMarkup(event)}
     ${eventAnalysisMarkup(event)}` : "";
@@ -134,30 +174,74 @@ function eventMarkup(event) {
       ${detail}
     </article>`;
 }
+const PROVIDER_LABELS = {
+  espn: "ESPN",
+  thesportsdb: "TheSportsDB",
+  openf1: "OpenF1",
+  jolpica: "Jolpica F1",
+  openligadb: "OpenLigaDB"
+};
+function providerLabel(id) { return PROVIDER_LABELS[id] || id; }
+function providerBannerMarkup() {
+  const providers = state.sportsResult?.providers || [];
+  if (!providers.length) return "";
+  const failed = providers.filter(provider => provider.status === "error");
+  const partial = providers.filter(provider => provider.status === "ok" && provider.coverage && !provider.coverage.complete);
+  if (!failed.length && !partial.length) return "";
+  const lines = [];
+  for (const provider of failed) {
+    lines.push(`<p><strong>${escapeHtml(providerLabel(provider.id))} no ha respondido.</strong> ${escapeHtml(provider.error || "La fuente ha fallado en esta consulta.")}</p>`);
+  }
+  for (const provider of partial) {
+    const names = provider.coverage.failed?.length ? `: ${provider.coverage.failed.join(", ")}` : "";
+    lines.push(`<p><strong>${escapeHtml(providerLabel(provider.id))} con cobertura parcial.</strong> No respondieron ${provider.coverage.failed?.length || 0} de ${provider.coverage.requested} competiciones${escapeHtml(names)}.</p>`);
+  }
+  return `<div class="provider-banner" role="alert">${lines.join("")}<button class="secondary-button" type="button" data-retry-agenda>Reintentar</button></div>`;
+}
 function providerStatusMarkup() {
   const providers = state.sportsResult?.providers || [];
   if (!providers.length) return "";
   const details = providers.map(provider => {
+    const label = providerLabel(provider.id);
+    const stateText = provider.status === "ok" ? "disponible"
+      : provider.status === "loading" ? "consultando…" : "sin conexión";
+    const count = provider.status === "ok" && typeof provider.eventCount === "number"
+      ? ` · ${provider.eventCount} eventos` : "";
+    const checked = provider.checkedAt
+      ? ` · ${formatDate(provider.checkedAt, { time: true })}` : "";
     const note = provider.attribution?.limitation;
-    return `<span class="provider-pill ${provider.status === "ok" ? "ok" : "error"}">${escapeHtml(provider.id)} · ${provider.status === "ok" ? "disponible" : "sin conexión"}</span>`
-      + (note ? `<small class="provider-note">${escapeHtml(provider.attribution?.name || provider.id)}: ${escapeHtml(note)}</small>` : "");
+    return `<span class="provider-pill ${provider.status === "ok" ? "ok" : provider.status === "loading" ? "" : "error"}">${escapeHtml(label)} · ${stateText}${escapeHtml(count)}${escapeHtml(checked)}</span>`
+      + (note ? `<small class="provider-note">${escapeHtml(provider.attribution?.name || label)}: ${escapeHtml(note)}</small>` : "");
   }).join("");
   return `<div class="provider-status">Fuentes consultadas: ${details}</div>`;
 }
 function resultsMarkup(limit = Infinity) {
-  if (state.loadingSports) return '<div class="empty-state compact"><div class="loader"></div><h2>Consultando la agenda…</h2><p>Estamos solicitando información a las fuentes deportivas.</p></div>';
-  if (state.sportsError) return `<div class="empty-state compact"><h2>No se pudo actualizar</h2><p>${escapeHtml(state.sportsError)}</p><button class="secondary-button" id="retry-agenda" type="button">Reintentar</button></div>`;
+  if (state.loadingSports && !state.sportsResult) return '<div class="empty-state compact"><div class="loader"></div><h2>Consultando la agenda…</h2><p>Estamos solicitando información a las fuentes deportivas.</p></div>';
+  if (state.sportsError && !state.sportsResult) return `<div class="empty-state compact"><h2>No se pudo actualizar</h2><p>${escapeHtml(state.sportsError)}</p><button class="secondary-button" type="button" data-retry-agenda>Reintentar</button></div>`;
   if (!state.sportsResult) return '<p class="sports-hint">Todavía no se ha consultado ninguna fuente.</p>';
   const events = currentEvents();
-  if (!events.length) return '<div class="empty-state compact"><div class="empty-icon">◷</div><h2>No hay eventos disponibles</h2><p>Las fuentes consultadas no han devuelto eventos para este día y filtro. No significa necesariamente que no haya competiciones.</p></div>';
+  if (!events.length) {
+    if (sourcesFailed()) return '<div class="empty-state compact"><div class="empty-icon">⚠</div><h2>Las fuentes no han respondido</h2><p>No es que no haya partidos: la consulta ha fallado. Reinténtalo.</p><button class="secondary-button" type="button" data-retry-agenda>Reintentar</button></div>';
+    return '<div class="empty-state compact"><div class="empty-icon">◷</div><h2>Sin eventos con este filtro</h2><p>Las fuentes han respondido, pero no han devuelto eventos para este día y filtro. No significa necesariamente que no haya competiciones.</p></div>';
+  }
   return events.slice(0, limit).map(eventMarkup).join("");
 }
+function homeHighlightsMarkup() {
+  if (state.loadingSports && !state.sportsResult) return resultsMarkup(6);
+  if (!state.sportsResult) return resultsMarkup(6);
+  const highlights = homeHighlights(state.sportsResult.events || [], {
+    today: state.selectedDate,
+    isFavorite: eventMatchesFavorite,
+    limit: 6
+  });
+  if (!highlights.length) return resultsMarkup(6);
+  return highlights.map(eventMarkup).join("");
+}
 function sportsPanelMarkup() {
-  const events = currentEvents();
   return `
     <section class="section-block sports-panel" aria-labelledby="sports-panel-title">
       <div class="section-heading">
-        <div><p class="eyebrow">DATOS DEPORTIVOS</p><h2 id="sports-panel-title">Agenda del día</h2></div>
+        <div><p class="eyebrow">DATOS DEPORTIVOS</p><h2 id="sports-panel-title">Destacados</h2></div>
         <button class="refresh-button" id="refresh-sports" type="button" ${state.loadingSports ? "disabled" : ""}>${state.loadingSports ? "…" : "Actualizar ↻"}</button>
       </div>
       <div class="date-strip">
@@ -165,18 +249,60 @@ function sportsPanelMarkup() {
         <div><strong>${escapeHtml(formatDate(state.selectedDate + "T12:00:00"))}</strong><small>${state.selectedDate === today ? "HOY" : state.selectedDate}</small></div>
         <button class="date-arrow" id="home-next" aria-label="Día siguiente">›</button>
       </div>
-      <div class="sports-results">${state.loadingSports ? resultsMarkup(4) : events.length ? events.slice(0,4).map(eventMarkup).join("") : resultsMarkup(4)}</div>
+      ${providerBannerMarkup()}
+      <div class="sports-results">${homeHighlightsMarkup()}</div>
       ${providerStatusMarkup()}
       <button class="text-link" type="button" data-go="agenda">Abrir agenda completa →</button>
       <div class="provider-attributions">
         <a href="https://site.api.espn.com/" target="_blank" rel="noopener noreferrer">ESPN · marcador público no oficial</a>
         <a href="https://www.thesportsdb.com/" target="_blank" rel="noopener noreferrer">TheSportsDB</a>
-        <a href="https://www.openligadb.de/en/license" target="_blank" rel="noopener noreferrer">OpenLigaDB · ODbL 1.0</a>
+        <a href="https://api.jolpi.ca/" target="_blank" rel="noopener noreferrer">Jolpica F1</a>
         <a href="https://openf1.org/" target="_blank" rel="noopener noreferrer">OpenF1</a>
       </div>
     </section>`;
 }
+function newsSectionMarkup() {
+  let body;
+  if (state.newsLoading && !state.news) {
+    body = '<p class="sports-hint">Cargando titulares…</p>';
+  } else if (state.newsError) {
+    body = `<div class="empty-state compact"><h2>Noticias no disponibles</h2><p>${escapeHtml(state.newsError)}</p><button class="secondary-button" type="button" id="retry-news">Reintentar</button></div>`;
+  } else if (!state.news || !state.news.items.length) {
+    body = '<div class="empty-state compact"><h2>Todavía sin titulares</h2><p>El robot de noticias aún no ha publicado titulares. En cuanto lo haga, aparecerán aquí con su medio y enlace.</p></div>';
+  } else {
+    body = state.news.items.slice(0, 12).map(item => `
+      <article class="news-item">
+        <a href="${escapeHtml(item.url)}" target="_blank" rel="noopener noreferrer">
+          <strong>${escapeHtml(item.title)}</strong>
+          <small>${escapeHtml(item.source)}${item.publishedAt ? " · " + escapeHtml(formatDate(item.publishedAt, { time: true })) : ""}</small>
+        </a>
+      </article>`).join("");
+  }
+  const errors = state.news?.sourceErrors?.length
+    ? `<p class="sports-hint">Fuentes que no respondieron en la última actualización: ${escapeHtml(state.news.sourceErrors.join(", "))}.</p>` : "";
+  const updated = state.news?.generatedAt
+    ? `<span class="section-note">ACTUALIZADO ${escapeHtml(formatDate(state.news.generatedAt, { time: true }))}</span>` : "";
+  return `
+    <section class="section-block news-section" aria-labelledby="news-title">
+      <div class="section-heading">
+        <div><p class="eyebrow">PRENSA DEPORTIVA</p><h2 id="news-title">Titulares</h2></div>
+        ${updated}
+      </div>
+      ${body}
+      ${errors}
+      <p class="agenda-disclaimer">Titulares de Marca, AS, Mundo Deportivo, Diario Sur y Málaga Hoy vía sus RSS públicos. Mi TV solo muestra el titular y enlaza al medio.</p>
+    </section>`;
+}
 function agendaView() {
+  const competitions = competitionsPresent(state.sportsResult?.events || []);
+  const modeOptions = [
+    `<option value="featured" ${state.agendaMode === "featured" ? "selected" : ""}>⭐ Destacadas</option>`,
+    `<option value="all" ${state.agendaMode === "all" ? "selected" : ""}>Todas las competiciones</option>`,
+    ...competitions.map(name =>
+      `<option value="${escapeHtml(name)}" ${state.agendaMode === name ? "selected" : ""}>${escapeHtml(name)}</option>`)
+  ].join("");
+  const filtered = rangeEvents().length;
+  const total = allRangeCount();
   return `
     <section class="welcome-row"><div><p class="eyebrow">TU CALENDARIO DEPORTIVO</p><h1>Agenda</h1></div><span class="section-note">MI TV</span></section>
     <section class="agenda-toolbar">
@@ -186,6 +312,9 @@ function agendaView() {
         <button class="date-arrow" id="agenda-next" aria-label="Día siguiente">›</button>
       </div>
       <button class="today-button" id="agenda-today" type="button">Hoy</button>
+      <label class="filter-label">Competición
+        <select id="agenda-mode">${modeOptions}</select>
+      </label>
       <label class="filter-label">Deporte
         <select id="sport-filter">
           <option value="all" ${state.selectedSport === "all" ? "selected" : ""}>Todos los deportes</option>
@@ -195,24 +324,41 @@ function agendaView() {
           <option value="formula1" ${state.selectedSport === "formula1" ? "selected" : ""}>Fórmula 1</option>
           <option value="motogp" ${state.selectedSport === "motogp" ? "selected" : ""}>MotoGP</option>
           <option value="cycling" ${state.selectedSport === "cycling" ? "selected" : ""}>Ciclismo</option>
+          <option value="golf" ${state.selectedSport === "golf" ? "selected" : ""}>Golf</option>
+          <option value="american-football" ${state.selectedSport === "american-football" ? "selected" : ""}>Fútbol americano</option>
+          <option value="baseball" ${state.selectedSport === "baseball" ? "selected" : ""}>Béisbol</option>
+          <option value="hockey" ${state.selectedSport === "hockey" ? "selected" : ""}>Hockey hielo</option>
           <option value="other" ${state.selectedSport === "other" ? "selected" : ""}>Otros</option>
         </select>
       </label>
+      <label class="filter-label">Estado
+        <select id="agenda-status">
+          <option value="all" ${state.agendaStatus === "all" ? "selected" : ""}>Todos</option>
+          <option value="live" ${state.agendaStatus === "live" ? "selected" : ""}>En directo</option>
+          <option value="scheduled" ${state.agendaStatus === "scheduled" ? "selected" : ""}>Programados</option>
+          <option value="finished" ${state.agendaStatus === "finished" ? "selected" : ""}>Finalizados</option>
+        </select>
+      </label>
+      <form class="filter-label agenda-search" id="agenda-search-form">
+        <label for="agenda-query">Buscar equipo o competición</label>
+        <input id="agenda-query" type="search" value="${escapeHtml(state.agendaQuery)}" placeholder="Málaga, Champions, ACB…" autocomplete="off">
+      </form>
     </section>
+    ${providerBannerMarkup()}
     <section class="agenda-summary">
-      <div><p class="eyebrow">EVENTOS ENCONTRADOS</p><strong>${rangeEvents().length}</strong><span>en los próximos 30 días</span></div>
+      <div><p class="eyebrow">EVENTOS ENCONTRADOS</p><strong>${filtered}</strong><span>de ${total} en los próximos 30 días${state.loadingSports ? " · actualizando…" : ""}</span></div>
       <button class="refresh-button" id="refresh-sports" type="button" ${state.loadingSports ? "disabled" : ""}>${state.loadingSports ? "Consultando…" : "Actualizar fuentes ↻"}</button>
     </section>
     <section class="section-block agenda-list">
-      <div class="section-heading"><h2>Próximos 30 días</h2><span class="section-note">${escapeHtml(sportLabel(state.selectedSport))}</span></div>
+      <div class="section-heading"><h2>Próximos 30 días</h2><span class="section-note">${escapeHtml(state.agendaMode === "featured" ? "DESTACADAS" : state.agendaMode === "all" ? "TODAS" : state.agendaMode.toUpperCase())}</span></div>
       <div class="sports-results agenda-range-results">${agendaRangeMarkup()}</div>
       ${providerStatusMarkup()}
     </section>
-    <p class="agenda-disclaimer">La disponibilidad depende de la cobertura de cada proveedor. Los horarios se muestran en hora peninsular española cuando la fuente proporciona una hora válida. Un estado desconocido no se interpreta como partido en directo.</p>
+    <p class="agenda-disclaimer">La disponibilidad depende de la cobertura de cada proveedor. Los horarios se muestran en hora peninsular española cuando la fuente proporciona una hora válida. Un estado desconocido no se interpreta como partido en directo. Una lista vacía significa que la fuente no ha devuelto eventos, no que no haya partidos.</p>
     <div class="provider-attributions">
       <a href="https://site.api.espn.com/" target="_blank" rel="noopener noreferrer">ESPN · marcador público no oficial</a>
       <a href="https://www.thesportsdb.com/" target="_blank" rel="noopener noreferrer">TheSportsDB</a>
-      <a href="https://www.openligadb.de/en/license" target="_blank" rel="noopener noreferrer">OpenLigaDB · ODbL 1.0</a>
+      <a href="https://api.jolpi.ca/" target="_blank" rel="noopener noreferrer">Jolpica F1</a>
       <a href="https://openf1.org/" target="_blank" rel="noopener noreferrer">OpenF1</a>
     </div>`;
 }
@@ -695,6 +841,7 @@ function homeView() {
       </div><div class="feature-ball" aria-hidden="true">⚽</div>
     </section>
     ${sportsPanelMarkup()}
+    ${newsSectionMarkup()}
     <section class="section-block"><div class="section-heading"><div><p class="eyebrow">A TU MANERA</p><h2>Tu deporte, tu centro</h2></div><span class="section-note">MI TV</span></div>
       <div class="quick-grid">
         <button class="quick-card" data-go="agenda"><span class="quick-icon green">▦</span><strong>Agenda</strong><small>Próximos eventos</small></button>
@@ -804,7 +951,7 @@ function render() {
     if(!selected||!["live","scheduled"].includes(selected.status))return;
     playerMatchPolling=true;
     try{
-      const result=await sportsServices.sports.getAgenda({from:state.selectedDate,to:addDays(state.selectedDate,29),sport:state.selectedSport});
+      const result=await sportsServices.sports.getAgenda({from:state.selectedDate,to:addDays(state.selectedDate,29),sport:"all"});
       const latest=result.events.find(item=>playerEventKey(item)===state.playerEventKey);
       const providerStatus=result.providers.find(provider=>provider.id===state.playerEventKey.split(":")[0]);
       if(providerStatus?.status==="ok")state.playerMatchCheckedAt=providerStatus.checkedAt||result.checkedAt||state.playerMatchCheckedAt;
@@ -1134,7 +1281,34 @@ app.querySelector('[data-playback-action="resync-radio"]')?.addEventListener("cl
     render();
   }));
   app.querySelector("#refresh-sports")?.addEventListener("click", refreshSports);
-  app.querySelector("#retry-agenda")?.addEventListener("click", refreshSports);
+  app.querySelectorAll("[data-retry-agenda]").forEach(button => button.addEventListener("click", refreshSports));
+  app.querySelector("#retry-news")?.addEventListener("click", refreshNews);
+  app.querySelector("#agenda-mode")?.addEventListener("change", event => {
+    state.agendaMode = event.target.value;
+    state.expandedEvent = null;
+    state.agendaDaysShown = 7;
+    render();
+  });
+  app.querySelector("#agenda-status")?.addEventListener("change", event => {
+    state.agendaStatus = event.target.value;
+    state.expandedEvent = null;
+    render();
+  });
+  app.querySelector("#agenda-search-form")?.addEventListener("submit", event => {
+    event.preventDefault();
+    state.agendaQuery = app.querySelector("#agenda-query")?.value || "";
+    state.expandedEvent = null;
+    render();
+  });
+  app.querySelector("#agenda-query")?.addEventListener("change", event => {
+    state.agendaQuery = event.target.value;
+    state.expandedEvent = null;
+    render();
+  });
+  app.querySelector("#agenda-more-days")?.addEventListener("click", () => {
+    state.agendaDaysShown += 7;
+    render();
+  });
   const changeDate = value => {
     if (!value) return;
     state.selectedDate = value;
@@ -1153,7 +1327,6 @@ app.querySelector('[data-playback-action="resync-radio"]')?.addEventListener("cl
     state.selectedSport = event.target.value;
     state.expandedEvent = null;
     render();
-    refreshSports();
   });
 }
 async function refreshSports() {
@@ -1165,10 +1338,18 @@ async function refreshSports() {
     const result = await sportsServices.sports.getAgenda({
       from: state.selectedDate,
       to: addDays(state.selectedDate, 29),
-      sport: state.selectedSport
+      sport: "all",
+      onPartial: partial => {
+        if (requestId !== agendaRequestId) return;
+        state.sportsResult = partial;
+        render();
+      }
     });
     if (requestId !== agendaRequestId) return;
     state.sportsResult = result;
+    if (result.allProvidersFailed) {
+      state.sportsError = "Ninguna fuente deportiva ha respondido. Comprueba la conexión e inténtalo de nuevo.";
+    }
     await checkFavoriteAlerts();
   } catch (error) {
     if (requestId !== agendaRequestId) return;
@@ -1181,8 +1362,23 @@ async function refreshSports() {
     }
   }
 }
+async function refreshNews() {
+  state.newsLoading = true;
+  state.newsError = null;
+  render();
+  try {
+    state.news = await loadNews();
+  } catch (error) {
+    state.newsError = "No se han podido leer los titulares publicados. El robot de noticias puede no haber publicado todavía.";
+    console.warn("News unavailable:", error);
+  } finally {
+    state.newsLoading = false;
+    render();
+  }
+}
 render();
 refreshSports();
+refreshNews();
 
 // Refresco periódico de datos y comprobación de nuevas versiones.
 // En iOS solo puede ejecutarse mientras la PWA está activa; al volver a primer plano

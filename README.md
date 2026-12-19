@@ -22,23 +22,32 @@ npm run build
 npm run preview
 ```
 
-## Current implementation
+## Current implementation (0.3.0)
 
-The application contains a responsive five-section PWA shell (Inicio, Agenda, Buscar, Ver and Más), a normalized multi-provider sports agenda, team/player/competition search, local favorites, and browser notifications for followed teams while the app is open and permitted to run. The agenda now uses ESPN's public scoreboard endpoints as a best-effort feed for major European and Latin American football competitions and NBA/WNBA, with TheSportsDB as a limited daily multi-sport supplement and OpenF1 for Grand Prix meeting dates. OpenLigaDB remains optional for German football rather than acting as the default international feed. Coverage is incomplete and varies by provider; the app exposes provider status and limitations rather than treating an empty response as proof that no event exists.
+The application contains a responsive five-section PWA shell (Inicio, Agenda, Buscar, Ver and Más), a normalized multi-provider sports agenda, team/player/competition search, local favorites, and browser notifications for followed teams while the app is open and permitted to run.
 
-Important: ESPN's public scoreboard endpoint is undocumented and has no service-level guarantee. It may change or become unavailable; live CORS and response compatibility still require deployed-browser checks. Automated tests validate mapping and failure handling, not live ESPN availability.
+Agenda presentation: the default view is **Destacadas** (LaLiga, LaLiga Hypermotion, Premier League, Champions, Europa League, Conference League, Serie A, Bundesliga, Ligue 1, Copa del Rey), with "Todas" and per-competition selection, text search, status filter, grouping by day and then by competition priority, and a home selection of favourites/featured upcoming events (never simply the first events by kick-off time). Provider failures are shown in a banner at the top naming the competitions that did not respond, with retry; an empty list means "the source returned no events", never "there are no matches". Each provider declares source, last check, events received and complete/partial coverage.
 
-The Ver section contains a curated directory of official video portals and Spanish sports-radio destinations. These are links to broadcaster/platform websites, not guarantees that a particular match is being shown or narrated. The integrated media player accepts user-supplied direct HTTPS media URLs that the user is authorized to play. It supports browser-native video/audio controls, separate volume settings, optional combined video/radio playback and a manually adjustable radio delay. This delay is not automatic synchronization. Official broadcaster pages can optionally be opened in an in-app iframe, but many sites block embedding and iOS playback behavior varies; the external official link remains the fallback.
+Data sources, verified live on 2026-12-19:
+
+- **ESPN** public scoreboards, requested **by month** (`dates=YYYYMM&limit=1000`; date ranges return HTTP 400 and were the root cause of the previously empty agenda): 51 football competitions (including EFL Cup, national cups, second divisions, J1, A-League; Saudi Pro League is `ksa.1`, not `sau.1`), NBA/WNBA/NCAA/G League/NBL, ATP/WTA tennis (flattened from tournament groupings), PGA/DP World Tour golf (tournament title only), NFL, MLB and NHL. ESPN's EuroLeague feed returns no events and is not used.
+- **TheSportsDB** per league, not the generic daily list: Liga ACB (4408) and EuroLeague (4546) day by day for the next 12 days; next event only for MotoGP, Moto2, Moto3, WorldSBK and UCI World Tour (which includes Vuelta/Tour stages). The free key caps every response at 3 events, so a EuroLeague round may be incomplete; this is declared in the app. Timestamps are UTC without a `Z` suffix and are parsed as such.
+- **Jolpica** (Ergast successor) for the Formula 1 calendar with sessions; CORS verified from the GitHub Pages origin. If the season calendar is not published yet, the app says so instead of inventing races. **OpenF1** remains as meeting-calendar detail. **OpenLigaDB** is a Bundesliga backup only (its Champions/Europa feeds returned empty).
+- **Press headlines**: a GitHub Actions robot (`scripts/fetch-news.mjs`, workflow in `.github/workflows/fetch-news.yml`) downloads public RSS from MARCA, AS (football/motor/basketball/tennis), Mundo Deportivo, Diario Sur and Málaga Hoy, and publishes a same-origin `news.json` with attribution and links. No scraping, no proxies in the CSP. If fewer than 3 sources or 10 headlines survive, the workflow fails visibly and the previous version stays published. Until the workflow is uploaded, the news section shows a visible "robot pending" notice.
+
+Important: ESPN's public scoreboard endpoint is undocumented and has no service-level guarantee. It may change or become unavailable. Automated tests validate mapping and failure handling, not live availability.
+
+The Ver section contains a curated directory of official video portals and Spanish sports-radio destinations, plus per-match legal "Dónde verlo" guidance. These are links to broadcaster/platform websites, not guarantees that a particular match is being shown or narrated. The integrated media player accepts user-supplied direct HTTPS media URLs that the user is authorized to play. It supports browser-native video/audio controls, separate volume settings, optional combined video/radio playback and a manually adjustable radio delay. This delay is not automatic synchronization. Official broadcaster pages can optionally be opened in an in-app iframe, but many sites block embedding and iOS playback behavior varies; the external official link remains the fallback.
 
 The PWA includes a service worker and an offline app-shell cache. Live provider data still requires a network connection. Installation, third-party API CORS behavior, notifications, iframe behavior and media playback must be verified in Safari on a real iPhone before claiming device-level compatibility.
 
 ## Data-provider limits
 
 - ESPN's public site scoreboard endpoints are not a documented stable developer API; use as best-effort only.
-- TheSportsDB free daily schedule has a small per-response result limit and does not provide the paid live-score functions used by some commercial services.
+- TheSportsDB free tier caps responses at 3 events and 30 requests/minute; ACB/EuroLeague coverage is therefore partial by design and declared.
 - OpenLigaDB is community-maintained German football data and is not a universal or authoritative fixture source.
 - OpenF1 supplies a meeting calendar in this integration, not live timing or telemetry.
-- SportScore is not registered as an active provider because its endpoint, schema and access conditions have not been verified sufficiently.
+- Jolpica rejects non-browser user agents (HTTP 403); the PWA's browser requests are unaffected.
 - Browser-side caching is per installation, not a shared quota-control layer. A larger public deployment would need a compliant shared cache and a review of provider terms.
 
 ## Explicitly out of scope

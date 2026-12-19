@@ -147,7 +147,7 @@ test("TheSportsDB normaliza eventos del calendario diario sin inventar marcadore
           strHomeTeam: "Equipo A",
           strAwayTeam: "Equipo B",
           dateEvent: "2026-12-13",
-          strTimestamp: "2026-12-13T19:00:00Z",
+          strTimestamp: "2026-12-13T19:00:00",
           intHomeScore: null,
           intAwayScore: null,
           dateModified: "2026-12-12 18:30:00",
@@ -167,7 +167,8 @@ test("TheSportsDB normaliza eventos del calendario diario sin inventar marcadore
   try {
     const result = await theSportsDbProvider.getEvents({ from: "2026-12-13", sport: "all" });
     assert.equal(result.events.length, 1);
-    assert.equal(result.events[0].sport, "football");
+    assert.equal(result.events[0].sport, "basketball");
+    assert.equal(result.events[0].competition, "Liga ACB");
     assert.equal(result.events[0].startTime, "2026-12-13T19:00:00.000Z");
     assert.equal(result.events[0].score, null);
     assert.equal(result.events[0].providerId, "thesportsdb");
@@ -181,32 +182,33 @@ test("TheSportsDB normaliza eventos del calendario diario sin inventar marcadore
   }
 });
 
+
 test("TheSportsDB filtra por deporte cuando se solicita uno concreto", async () => {
   clearProviderCache();
   const originalFetch = globalThis.fetch;
-  globalThis.fetch = async () => ({
-    ok: true,
-    json: async () => ({
-      events: [
-        { idEvent: "football-1", strSport: "Soccer", strEvent: "Fútbol", dateEvent: "2026-12-13" },
-        { idEvent: "basket-1", strSport: "Basketball", strEvent: "Baloncesto", dateEvent: "2026-12-13" }
-      ]
-    })
-  });
-
+  const urls = [];
+  globalThis.fetch = async url => {
+    urls.push(String(url));
+    return { ok: true, json: async () => ({ events: [
+      { idEvent: "evt-" + new URL(String(url)).searchParams.get("l"), strSport: "Basketball", strEvent: "A vs B", dateEvent: "2026-12-13" }
+    ] }) };
+  };
   try {
     const result = await theSportsDbProvider.getEvents({ from: "2026-12-13", sport: "basketball" });
-    assert.equal(result.events.length, 1);
-    assert.equal(result.events[0].sport, "basketball");
+    assert.equal(urls.length, 2);
+    assert.ok(urls.every(url => /eventsday\.php\?d=2026-12-13&l=(4408|4546)/.test(url)));
+    assert.equal(result.events.length, 2);
+    assert.ok(result.events.every(event => event.sport === "basketball"));
+    assert.deepEqual(result.events.map(event => event.competition).sort(), ["Euroliga", "Liga ACB"]);
+    const football = await theSportsDbProvider.getEvents({ from: "2026-12-13", sport: "football" });
+    assert.equal(football.events.length, 0);
+    assert.match(football.attribution.limitation, /no cubre este deporte/);
   } finally {
     globalThis.fetch = originalFetch;
     clearProviderCache();
   }
 });
-
-
 import { openF1Provider } from "../src/data/providers/openf1.js";
-
 test("OpenF1 ofrece calendario de Grandes Premios sin solicitar telemetría en directo", async () => {
   clearProviderCache();
   const originalFetch = globalThis.fetch;
@@ -226,7 +228,7 @@ test("OpenF1 ofrece calendario de Grandes Premios sin solicitar telemetría en d
   };
 
   try {
-    const result = await openF1Provider.getEvents({ sport: "formula1", year: 2026 });
+    const result = await openF1Provider.getEvents({ sport: "formula1", from: "2026-06-01", to: "2026-06-30" });
     assert.equal(result.events.length, 1);
     assert.equal(result.events[0].sport, "formula1");
     assert.equal(result.events[0].title, "Gran Premio de prueba");
@@ -238,7 +240,7 @@ test("OpenF1 ofrece calendario de Grandes Premios sin solicitar telemetría en d
 });
 
 test("OpenF1 no genera eventos cuando se consulta otro deporte", async () => {
-  const result = await openF1Provider.getEvents({ sport: "football", year: 2026 });
+  const result = await openF1Provider.getEvents({ sport: "football", from: "2026-06-01", to: "2026-06-30" });
   assert.deepEqual(result.events, []);
 });
 
@@ -593,65 +595,61 @@ test("la evolución por jornadas acumula solo resultados completos y no inventa 
 });
 
 
-test("TheSportsDB recorre los 30 días solicitados con concurrencia máxima de cuatro", async () => {
+
+test("TheSportsDB pide ACB y Euroliga por día y liga (12 días) más la próxima cita de motor y ciclismo", async () => {
   clearProviderCache();
   const originalFetch = globalThis.fetch;
-  const requestedDays = [];
+  const urls = [];
   let active = 0;
   let maxActive = 0;
   globalThis.fetch = async url => {
     const value = new URL(String(url));
-    const day = value.searchParams.get("d");
-    requestedDays.push(day);
+    urls.push(value);
     active++;
     maxActive = Math.max(maxActive, active);
     await new Promise(resolve => setTimeout(resolve, 1));
     active--;
+    const day = value.searchParams.get("d") || "next";
+    const league = value.searchParams.get("l") || value.searchParams.get("id");
     return { ok: true, json: async () => ({ events: [{
-      idEvent: day,
-      strSport: "Soccer",
-      strLeague: "Liga de prueba",
+      idEvent: league + "-" + day,
+      strSport: "Basketball",
       strEvent: "Equipo A vs Equipo B",
       strHomeTeam: "Equipo A",
       strAwayTeam: "Equipo B",
-      dateEvent: day
+      dateEvent: day === "next" ? "2027-03-06" : day
     }] }) };
   };
   try {
-    const result = await theSportsDbProvider.getEvents({
-      from: "2026-12-15",
-      to: "2027-01-13",
-      sport: "football"
-    });
-    assert.equal(requestedDays.length, 30);
-    assert.equal(new Set(requestedDays).size, 30);
-    assert.equal(result.events.length, 30);
-    assert.ok(maxActive <= 4);
-    assert.equal(result.events[0].eventDate, "2026-12-15");
-    assert.equal(result.events.at(-1).eventDate, "2027-01-13");
+    const result = await theSportsDbProvider.getEvents({ from: "2026-12-15", to: "2027-01-13", sport: "all" });
+    const dayJobs = urls.filter(url => url.pathname.endsWith("eventsday.php"));
+    const nextJobs = urls.filter(url => url.pathname.endsWith("eventsnextleague.php"));
+    assert.equal(dayJobs.length, 24);
+    assert.equal(nextJobs.length, 5);
+    assert.equal(result.events.length, 29);
+    assert.ok(maxActive <= 3);
+    assert.equal(result.coverage.complete, true);
+    assert.match(result.attribution.limitation, /máximo 3 partidos/);
   } finally {
     globalThis.fetch = originalFetch;
     clearProviderCache();
   }
 });
 
-test("TheSportsDB limita a 30 días aunque se solicite un periodo mayor", async () => {
+test("TheSportsDB limita ACB y Euroliga a 12 días aunque se solicite un periodo mayor", async () => {
   clearProviderCache();
   const originalFetch = globalThis.fetch;
   const requestedDays = [];
   globalThis.fetch = async url => {
-    requestedDays.push(new URL(String(url)).searchParams.get("d"));
+    const value = new URL(String(url));
+    if (value.pathname.endsWith("eventsday.php")) requestedDays.push(value.searchParams.get("d"));
     return { ok: true, json: async () => ({ events: [] }) };
   };
   try {
-    await theSportsDbProvider.getEvents({
-      from: "2026-12-15",
-      to: "2027-03-01",
-      sport: "football"
-    });
-    assert.equal(requestedDays.length, 30);
+    await theSportsDbProvider.getEvents({ from: "2026-12-15", to: "2027-03-01", sport: "basketball" });
+    assert.equal(requestedDays.length, 24);
     assert.equal(requestedDays[0], "2026-12-15");
-    assert.equal(requestedDays.at(-1), "2027-01-13");
+    assert.equal([...new Set(requestedDays)].at(-1), "2026-12-26");
   } finally {
     globalThis.fetch = originalFetch;
     clearProviderCache();

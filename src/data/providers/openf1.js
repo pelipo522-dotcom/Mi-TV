@@ -34,7 +34,7 @@ function toEvent(meeting) {
 export const openF1Provider = {
   id: "openf1",
   capabilities: ["formula1", "meetings", "historical-data"],
-  async getEvents({ sport = "all", year = new Date().getUTCFullYear(), signal } = {}) {
+  async getEvents({ sport = "all", from, to, signal } = {}) {
     if (sport !== "all" && sport !== "formula1") {
       return {
         events: [],
@@ -42,15 +42,37 @@ export const openF1Provider = {
         attribution: { name: "OpenF1", url: "https://openf1.org/" }
       };
     }
-
-    const url = new URL(`${API}/meetings`);
-    url.searchParams.set("year", String(year));
-    const data = await fetchJsonCached(url, { signal }, 60 * 60 * 1000);
-    const meetings = Array.isArray(data) ? data : [];
-
+    const start = from ? new Date(from + "T12:00:00Z") : new Date();
+    const end = to ? new Date(to + "T12:00:00Z") : start;
+    const years = [...new Set([start.getUTCFullYear(), end.getUTCFullYear()])];
+    const results = await Promise.allSettled(years.map(async year => {
+      const url = new URL(`${API}/meetings`);
+      url.searchParams.set("year", String(year));
+      const data = await fetchJsonCached(url, { signal }, 60 * 60 * 1000);
+      return Array.isArray(data) ? data : [];
+    }));
+    const failedYears = years.filter((_, index) => results[index].status === "rejected");
+    if (failedYears.length === years.length) {
+      throw new Error("No se pudo consultar el calendario de OpenF1.");
+    }
+    const fromMs = Date.parse(start.toISOString().slice(0, 10) + "T00:00:00Z") - 36 * 3600_000;
+    const toMs = Date.parse(end.toISOString().slice(0, 10) + "T23:59:59Z") + 36 * 3600_000;
+    const meetings = results.flatMap(result => result.status === "fulfilled" ? result.value : []);
+    const events = meetings.map(toEvent).filter(event => {
+      if (!event?.startTime) return false;
+      const time = Date.parse(event.startTime);
+      return time >= fromMs && time <= toMs;
+    });
     return {
-      events: meetings.map(toEvent),
+      events,
       checkedAt: new Date().toISOString(),
+      coverage: {
+        requested: years.length,
+        responded: years.length - failedYears.length,
+        failed: failedYears.map(year => `F1 ${year}`),
+        complete: failedYears.length === 0,
+        period: { from: from || null, to: to || null }
+      },
       attribution: {
         name: "OpenF1",
         url: "https://openf1.org/",

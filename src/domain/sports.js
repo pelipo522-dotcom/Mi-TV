@@ -5,6 +5,10 @@ export const SPORTS = Object.freeze([
   "formula1",
   "motogp",
   "cycling",
+  "golf",
+  "american-football",
+  "baseball",
+  "hockey",
   "other"
 ]);
 

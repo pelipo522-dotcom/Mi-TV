@@ -2,15 +2,30 @@ import { normalizeEvent, buildStandingsEvolution } from "../../domain/sports.js"
 import { fetchJsonCached } from "./http-cache.js";
 
 const BASE = "https://www.thesportsdb.com/api/v1/json/123";
-const SPORT_NAMES = {
-  football: "Soccer",
-  basketball: "Basketball",
-  tennis: "Tennis",
-  formula1: "Motorsport",
-  motogp: "Motorsport",
-  cycling: "Cycling",
-  other: null
+// Nombres de TheSportsDB que hay que presentar de otra forma.
+const LEAGUE_NAMES = {
+  "Spanish Liga ACB": "Liga ACB",
+  "EuroLeague Basketball": "Euroliga",
+  "SBK": "WorldSBK",
+  "ATP World Tour": "ATP",
+  "WTA Tour": "WTA"
 };
+// Ligas por eventsday (verificadas en vivo 2026-12-19). La clave gratuita
+// capa cada respuesta a 3 eventos: en ACB apenas muerde (3-4 partidos/día),
+// en Euroliga puede dejar fuera partidos de última hora; se declara.
+// ACB/Euroliga: próximos 12 días. Motor y ciclismo: próxima cita por liga
+// (eventsnextleague) para no agotar el límite de 30 peticiones/minuto.
+const DAY_LEAGUES = [
+  { id: 4408, name: "Liga ACB", sport: "basketball", days: 12 },
+  { id: 4546, name: "Euroliga", sport: "basketball", days: 12 }
+];
+const NEXT_LEAGUES = [
+  { id: 4407, name: "MotoGP", sport: "motogp" },
+  { id: 4436, name: "Moto2", sport: "motogp", noTime: true },
+  { id: 4437, name: "Moto3", sport: "motogp", noTime: true },
+  { id: 4454, name: "WorldSBK", sport: "motogp" },
+  { id: 4465, name: "UCI World Tour", sport: "cycling" }
+];
 
 function dateOnly(value) {
   if (!value) return new Date().toISOString().slice(0, 10);
@@ -50,7 +65,12 @@ async function mapWithConcurrency(items, limit, worker) {
 function sportOf(event) {
   const sport = String(event.strSport || "").toLowerCase();
   const league = String(event.strLeague || "").toLowerCase();
-  if (sport.includes("soccer") || sport.includes("football")) return "football";
+  // "American Football" contiene "football": clasificar antes que el fútbol.
+  if (sport.includes("american football")) return "american-football";
+  if (sport.includes("baseball")) return "baseball";
+  if (sport.includes("ice hockey") || sport.includes("hockey")) return "hockey";
+  if (sport.includes("golf")) return "golf";
+  if (sport.includes("soccer") || sport === "football") return "football";
   if (sport.includes("basketball")) return "basketball";
   if (sport.includes("tennis")) return "tennis";
   if (sport.includes("cycling")) return "cycling";
@@ -67,9 +87,15 @@ function eventDate(event) {
   return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === date ? date : null;
 }
 
-function eventStartTime(event, day) {
-  const utc = event.strTimestamp;
-  if (utc && !Number.isNaN(Date.parse(utc))) return new Date(utc).toISOString();
+function eventStartTime(event, day, noTime = false) {
+  // strTimestamp viene en UTC sin sufijo Z (verificado 2026-12-19): sin
+  // añadirla, el navegador lo interpretaría como hora local.
+  const raw = typeof event.strTimestamp === "string" ? event.strTimestamp.trim() : "";
+  if (raw) {
+    if (noTime && /T00:00:00$/.test(raw)) return null; // centinela "sin hora"
+    const iso = /Z$|[+-]\d{2}:?\d{2}$/.test(raw) ? raw : raw + "Z";
+    if (!Number.isNaN(Date.parse(iso))) return new Date(iso).toISOString();
+  }
   if (!day || typeof event.strTime !== "string" || !/^\d{2}:\d{2}:\d{2}$/.test(event.strTime)) return null;
   const parsed = new Date(`${day}T${event.strTime}Z`);
   return Number.isNaN(parsed.getTime()) ? null : parsed.toISOString();
@@ -86,10 +112,10 @@ function eventStatus(event, startTime) {
   return startTime && Date.parse(startTime) < Date.now() ? "unknown" : "scheduled";
 }
 
-function mapEvent(event) {
-  const sport = sportOf(event);
+function mapEvent(event, leagueConfig = null) {
+  const sport = leagueConfig?.sport || sportOf(event);
   const eventDay = eventDate(event);
-  const startTime = eventStartTime(event, eventDay);
+  const startTime = eventStartTime(event, eventDay, Boolean(leagueConfig?.noTime));
   const homeScore = event.intHomeScore;
   const awayScore = event.intAwayScore;
   const score = homeScore == null && awayScore == null
@@ -99,7 +125,7 @@ function mapEvent(event) {
   return normalizeEvent({
     id: String(event.idEvent || ""),
     sport,
-    competition: event.strLeague || null,
+    competition: leagueConfig?.name || LEAGUE_NAMES[event.strLeague] || event.strLeague || null,
     country: event.strCountry || null,
     title: event.strEvent || null,
     home: event.strHomeTeam ? { id: event.idHomeTeam, name: event.strHomeTeam } : null,
@@ -120,33 +146,73 @@ function mapEvent(event) {
 
 export const theSportsDbProvider = {
   id: "thesportsdb",
-  capabilities: ["football", "basketball", "tennis", "formula1", "motogp", "cycling", "other", "fixtures", "teams", "leagues"],
+  capabilities: ["basketball", "motogp", "cycling", "fixtures", "teams", "leagues"],
   async getEvents({ from, to, sport = "all", signal } = {}) {
+    // Por liga, no genérico: el eventsday sin liga devuelve solo 3 eventos
+    // al día (casi siempre NFL/NCAA) y entierra ACB, Euroliga y el motor.
     const days = buildDateRange(from, to);
-    const mappedSport = SPORT_NAMES[sport];
-    const results = await mapWithConcurrency(days, 4, async day => {
-      const url = new URL(`${BASE}/eventsday.php`);
-      url.searchParams.set("d", day);
-      if (mappedSport) url.searchParams.set("s", mappedSport);
-      try {
-        const data = await fetchJsonCached(url, { signal }, 600_000);
-        const rawEvents = Array.isArray(data?.events) ? data.events : [];
-        return { day, events: rawEvents.map(mapEvent).filter(event => sport === "all" || event.sport === sport), failed: false };
-      } catch {
-        return { day, events: [], failed: true };
+    const jobs = [];
+    for (const league of DAY_LEAGUES) {
+      if (sport !== "all" && sport !== league.sport) continue;
+      for (const day of days.slice(0, league.days)) {
+        jobs.push({ league, day, url: `${BASE}/eventsday.php?d=${day}&l=${league.id}` });
       }
+    }
+    for (const league of NEXT_LEAGUES) {
+      if (sport !== "all" && sport !== league.sport) continue;
+      jobs.push({ league, day: null, url: `${BASE}/eventsnextleague.php?id=${league.id}` });
+    }
+    if (!jobs.length) {
+      return {
+        events: [], checkedAt: new Date().toISOString(),
+        coverage: { requested: 0, responded: 0, failed: [], complete: true, period: `${days[0]} a ${days[days.length - 1]}` },
+        attribution: { name: "TheSportsDB", url: "https://www.thesportsdb.com/", limitation: "TheSportsDB no cubre este deporte en Mi-TV; lo cubren ESPN, OpenF1 o Jolpica." }
+      };
+    }
+    const results = await mapWithConcurrency(jobs, 3, async job => {
+      // Un reintento con pausa: la clave gratuita limita a 30 peticiones
+      // por minuto y una ráfaga puede recibir 429 en alguna consulta.
+      for (let attempt = 0; attempt < 2; attempt++) {
+        try {
+          const data = await fetchJsonCached(job.url, { signal }, 21_600_000);
+          const rawEvents = Array.isArray(data?.events) ? data.events : [];
+          return { ...job, events: rawEvents.map(event => mapEvent(event, job.league)), failed: false };
+        } catch {
+          if (attempt === 0) await new Promise(resolve => setTimeout(resolve, 1500));
+        }
+      }
+      return { ...job, events: [], failed: true };
     });
-    const failed = results.filter(result => result.failed).length;
-    if (failed === days.length) throw new Error("No se pudo consultar ningún día de TheSportsDB.");
-    const events = results.flatMap(result => result.events);
+    const failedJobs = results.filter(result => result.failed);
+    if (failedJobs.length === jobs.length) throw new Error("No se pudo consultar TheSportsDB (ACB, Euroliga, motor y ciclismo).");
+    const failedLeagues = [...new Set(failedJobs.map(job => job.league.name))];
+    const seen = new Set();
+    const events = results.flatMap(result => result.events).filter(event => {
+      const key = event.id || `${event.title}|${event.startTime || event.eventDate}`;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+    const limitation = [
+      "ACB y Euroliga: próximos 12 días por día y liga; la clave gratuita de TheSportsDB devuelve máximo 3 partidos por día y liga, así que en jornadas de Euroliga puede faltar algún partido de última hora.",
+      "MotoGP, Moto2, Moto3, WorldSBK y UCI World Tour: solo la próxima cita de cada uno.",
+      failedJobs.length ? `No respondieron ${failedJobs.length} de ${jobs.length} consultas (${failedLeagues.join(", ")}); la cobertura es parcial.` : "Todas las consultas respondieron."
+    ].join(" ");
     return {
       events,
       checkedAt: new Date().toISOString(),
+      coverage: {
+        requested: jobs.length,
+        responded: jobs.length - failedJobs.length,
+        failed: failedLeagues,
+        complete: failedJobs.length === 0,
+        period: `${days[0]} a ${days[days.length - 1]}`
+      },
       attribution: {
         name: "TheSportsDB",
         url: "https://www.thesportsdb.com/",
         license: "Free API tier; artwork may be fan-created and requires separate rights review.",
-        limitation: `Periodo solicitado: ${days[0]} a ${days[days.length - 1]}. ${failed ? `${failed} de ${days.length} días no respondieron; la cobertura es parcial.` : "Todos los días solicitados respondieron."} El nivel gratuito limita la agenda diaria a 3 eventos devueltos; puede faltar programación.`
+        limitation
       }
     };
   },

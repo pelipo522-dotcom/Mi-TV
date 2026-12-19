@@ -5,6 +5,7 @@ import { theSportsDbProvider } from "./thesportsdb.js";
 import { openLigaDbProvider } from "./openligadb.js";
 import { openF1Provider } from "./openf1.js";
 import { espnProvider } from "./espn.js";
+import { jolpicaProvider } from "./jolpica.js";
 
 /**
  * ESPN public scoreboards provide broad football and basketball coverage as
@@ -12,12 +13,13 @@ import { espnProvider } from "./espn.js";
  * TheSportsDB and OpenF1 supplement the calendar. OpenLigaDB is optional and
  * community-maintained German football data; it is not a global feed.
  */
-export function createSportsServices({ includeOpenLigaDB = false } = {}) {
+export function createSportsServices() {
   const registry = new ProviderRegistry();
   registry.register(espnProvider);
   registry.register(theSportsDbProvider);
   registry.register(openF1Provider);
-  if (includeOpenLigaDB) registry.register(openLigaDbProvider);
+  registry.register(jolpicaProvider);
+  registry.register(openLigaDbProvider);
   const repository = new SportsRepository(registry);
   const sports = new SportsService(repository);
   return { registry, repository, sports };

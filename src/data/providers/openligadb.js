@@ -16,7 +16,7 @@ function parseMatch(match) {
   return normalizeEvent({
     id: String(match?.matchID ?? ""),
     sport: "football",
-    competition: match?.leagueName || null,
+    competition: "Bundesliga",
     country: "Alemania",
     title: [home.teamName, away.teamName].filter(Boolean).join(" vs "),
     home: { id: String(home.teamId ?? ""), name: home.teamName, shortName: home.shortName },
@@ -30,28 +30,45 @@ function parseMatch(match) {
 }
 
 /**
- * OpenLigaDB's community-maintained data is useful as a football cross-check.
- * Coverage and correctness vary by competition; never treat it as universal.
+ * Respaldo de Bundesliga: datos comunitarios ODbL. ESPN es la fuente
+ * principal; la deduplicación fusiona el mismo partido si ambas responden,
+ * y si ESPN cae, OpenLigaDB mantiene la Bundesliga en la agenda.
  */
 export const openLigaDbProvider = {
   id: "openligadb",
-  capabilities: ["football", "fixtures", "results", "selected-league-tables"],
-  async getEvents({ sport = "football", league = "bl1", season = new Date().getFullYear(), from, signal } = {}) {
-    if (sport !== "football" && sport !== "all") return {
+  capabilities: ["football", "fixtures", "results", "bundesliga-backup"],
+  async getEvents({ sport = "all", from, to, signal } = {}) {
+    if (sport !== "all" && sport !== "football") return {
       events: [],
       checkedAt: new Date().toISOString(),
       attribution: { name: "OpenLigaDB", url: "https://www.openligadb.de/" }
     };
-    const url = `${API}/getmatchdata/${encodeURIComponent(league)}/${encodeURIComponent(season)}`;
-    const data = await fetchJsonCached(url, { signal }, 60_000);
+    const start = from ? new Date(from + "T12:00:00Z") : new Date();
+    const season = start.getUTCMonth() >= 6 ? start.getUTCFullYear() : start.getUTCFullYear() - 1;
+    const url = `${API}/getmatchdata/bl1/${season}`;
+    const data = await fetchJsonCached(url, { signal }, 3_600_000);
+    const fromMs = Date.parse((from || start.toISOString().slice(0, 10)) + "T00:00:00Z") - 36 * 3600_000;
+    const toMs = Date.parse((to || from || start.toISOString().slice(0, 10)) + "T23:59:59Z") + 36 * 3600_000;
+    const events = (Array.isArray(data) ? data.map(parseMatch) : []).filter(event => {
+      if (!event?.startTime) return false;
+      const time = Date.parse(event.startTime);
+      return time >= fromMs && time <= toMs;
+    });
     return {
-      events: (Array.isArray(data) ? data.map(parseMatch) : []).filter(event => {
-        if (!event.startTime) return false;
-        const requestedDay = from ? new Date(from).toISOString().slice(0, 10) : new Date().toISOString().slice(0, 10);
-        return event.startTime.slice(0, 10) === requestedDay;
-      }),
+      events,
       checkedAt: new Date().toISOString(),
-      attribution: { name: "OpenLigaDB (ODbL 1.0)", url: "https://www.openligadb.de/en/license" }
+      coverage: {
+        requested: 1,
+        responded: 1,
+        failed: [],
+        complete: true,
+        period: { from: from || null, to: to || null }
+      },
+      attribution: {
+        name: "OpenLigaDB (ODbL 1.0)",
+        url: "https://www.openligadb.de/en/license",
+        limitation: "Respaldo comunitario solo de Bundesliga; la cobertura y exactitud pueden variar."
+      }
     };
   }
 };

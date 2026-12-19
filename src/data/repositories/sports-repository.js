@@ -8,26 +8,30 @@ export class SportsRepository {
     this.providerRegistry = providerRegistry;
   }
 
-  async getEvents(filters = {}) {
-    const result = await this.providerRegistry.getEvents(filters);
-    const normalized = [];
-    const invalid = [];
-
-    for (const raw of result.events) {
-      try {
-        normalized.push(normalizeEvent(raw, raw.providerId));
-      } catch {
-        invalid.push(raw.providerId || "unknown");
+  async getEvents(filters = {}, onPartial = null) {
+    const shape = result => {
+      const normalized = [];
+      const invalid = [];
+      for (const raw of result.events) {
+        try {
+          normalized.push(normalizeEvent(raw, raw.providerId));
+        } catch {
+          invalid.push(raw.providerId || "unknown");
+        }
       }
-    }
-
-    const deduplicated = deduplicateEvents(normalized);
-    return {
-      ...result,
-      events: deduplicated.events,
-      duplicatesRemoved: deduplicated.duplicatesRemoved,
-      rejectedRecords: invalid.length
+      const deduplicated = deduplicateEvents(normalized);
+      return {
+        ...result,
+        events: deduplicated.events,
+        duplicatesRemoved: deduplicated.duplicatesRemoved,
+        rejectedRecords: invalid.length
+      };
     };
+    const result = await this.providerRegistry.getEvents(
+      filters,
+      onPartial ? partial => onPartial(shape(partial)) : null
+    );
+    return shape(result);
   }
 }
 

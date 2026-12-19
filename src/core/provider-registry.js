@@ -28,7 +28,7 @@ export class ProviderRegistry {
     }));
   }
 
-  async getEvents(params = {}) {
+  async getEvents(params = {}, onPartial = null) {
     const providers = [...this.#providers.values()];
     if (!providers.length) {
       return {
@@ -39,43 +39,58 @@ export class ProviderRegistry {
       };
     }
 
-    const settled = await Promise.allSettled(
-      providers.map(async provider => {
+    // Pintado parcial: en cuanto un proveedor responde se entrega lo que
+    // haya, sin esperar al más lento. El resultado final es el mismo.
+    const settled = new Array(providers.length).fill(null);
+    const build = () => {
+      const events = [];
+      const statuses = [];
+      const warnings = [];
+      settled.forEach((result, index) => {
+        const provider = providers[index];
+        if (!result) {
+          statuses.push({ id: provider.id, status: "loading", checkedAt: null });
+          return;
+        }
+        if (result.status === "rejected") {
+          statuses.push({
+            id: provider.id,
+            status: "error",
+            checkedAt: new Date().toISOString(),
+            error: result.reason?.message || "Error desconocido al consultar la fuente."
+          });
+          warnings.push(`No se pudieron consultar los datos de ${provider.id}.`);
+          return;
+        }
+        const { response } = result.value;
+        statuses.push({
+          id: provider.id,
+          status: "ok",
+          checkedAt: response.checkedAt || new Date().toISOString(),
+          attribution: response.attribution || null,
+          coverage: response.coverage || null,
+          eventCount: response.events.length
+        });
+        response.events.forEach(event => events.push({ ...event, providerId: provider.id }));
+      });
+      return { events, providers: statuses, checkedAt: new Date().toISOString(), warnings };
+    };
+
+    await Promise.all(providers.map(async (provider, index) => {
+      try {
         const response = await provider.getEvents(params);
         if (!response || !Array.isArray(response.events)) {
           throw new TypeError(`Respuesta no válida del proveedor ${provider.id}.`);
         }
-        return { provider, response };
-      })
-    );
-
-    const events = [];
-    const statuses = [];
-    const warnings = [];
-
-    settled.forEach((result, index) => {
-      const provider = providers[index];
-      if (result.status === "rejected") {
-        statuses.push({ id: provider.id, status: "error", checkedAt: new Date().toISOString() });
-        warnings.push(`No se pudieron consultar los datos de ${provider.id}.`);
-        return;
+        settled[index] = { status: "fulfilled", value: { provider, response } };
+      } catch (reason) {
+        settled[index] = { status: "rejected", reason };
       }
+      if (onPartial) {
+        try { onPartial(build()); } catch { /* el pintado parcial nunca rompe la consulta */ }
+      }
+    }));
 
-      const { response } = result.value;
-      statuses.push({
-        id: provider.id,
-        status: "ok",
-        checkedAt: response.checkedAt || new Date().toISOString(),
-        attribution: response.attribution || null
-      });
-      response.events.forEach(event => events.push({ ...event, providerId: provider.id }));
-    });
-
-    return {
-      events,
-      providers: statuses,
-      checkedAt: new Date().toISOString(),
-      warnings
-    };
+    return build();
   }
 }

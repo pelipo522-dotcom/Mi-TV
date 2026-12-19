@@ -30,7 +30,8 @@ export function formatDate(value, options = {}) {
 export function sportLabel(sport) {
   return ({
     football: "Fútbol", basketball: "Baloncesto", tennis: "Tenis",
-    formula1: "Fórmula 1", motogp: "MotoGP", cycling: "Ciclismo", other: "Otros"
+    formula1: "Fórmula 1", motogp: "MotoGP", cycling: "Ciclismo", golf: "Golf",
+    "american-football": "Fútbol americano", baseball: "Béisbol", hockey: "Hockey hielo", other: "Otros"
   })[sport] || "Deporte";
 }
 
