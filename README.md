@@ -22,7 +22,7 @@ npm run build
 npm run preview
 ```
 
-## Current implementation (0.6.0)
+## Current implementation (0.6.1)
 
 The application contains a responsive five-section PWA shell (Inicio, Agenda, Buscar, Ver and Más), a normalized multi-provider sports agenda, team/player/competition search, local favorites, and browser notifications for followed teams while the app is open and permitted to run.
 

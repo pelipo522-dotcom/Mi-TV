@@ -163,10 +163,17 @@ export const RFEF_COVERAGE_NOTICE =
 // las claves "Primera Federación · Grupo 1" y "… · Grupo 2".
 export const RFEF_OFFICIAL_LINKS = [
   {
-    label: "RFEF · Primera Federación",
+    label: "Página oficial RFEF",
     url: "https://rfef.es/es/noticias/competiciones-masculinas/primera-federacion-versus-e-learning"
   },
-  { label: "RFEF oficial", url: "https://rfef.es/" }
+  {
+    label: "Clasificación completa Grupo 1",
+    url: "https://futboltotal.futbol/league/primera-division-rfef/grupo-1/clasificacion"
+  },
+  {
+    label: "Clasificación completa Grupo 2",
+    url: "https://futboltotal.futbol/league/primera-division-rfef/grupo-2/clasificacion"
+  }
 ];
 
 /* ---------- Dónde verlo legal (forma de watch-options.js) ---------- */

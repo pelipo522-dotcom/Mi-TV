@@ -85,9 +85,16 @@ test("enlaces oficiales RFEF verificados y https", () => {
   assert.ok(RFEF_OFFICIAL_LINKS.length >= 1);
   for (const link of RFEF_OFFICIAL_LINKS) {
     assert.equal(typeof link.label, "string");
-    assert.ok(link.url.startsWith("https://rfef.es/"), link.url);
+    assert.ok(link.url.startsWith("https://"), link.url);
   }
-  assert.match(RFEF_OFFICIAL_LINKS[0].url, /primera-federacion/);
+  assert.equal(RFEF_OFFICIAL_LINKS[0].label, "Página oficial RFEF");
+  assert.match(RFEF_OFFICIAL_LINKS[0].url, /rfef\.es\/.*primera-federacion/);
+  assert.deepEqual(RFEF_OFFICIAL_LINKS.slice(1).map(link => link.label), [
+    "Clasificación completa Grupo 1",
+    "Clasificación completa Grupo 2"
+  ]);
+  assert.match(RFEF_OFFICIAL_LINKS[1].url, /grupo-1\/clasificacion$/);
+  assert.match(RFEF_OFFICIAL_LINKS[2].url, /grupo-2\/clasificacion$/);
 });
 
 test("dónde verlo: todo de pago o a comprobar, ningún gratis prometido", () => {
