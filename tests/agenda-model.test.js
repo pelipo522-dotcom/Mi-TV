@@ -60,7 +60,7 @@ test("Inicio: destacadas y favoritos antes que directos menores, nunca los prime
     event("Serie B", "2026-12-19T14:00:00Z", { status: "live" }),
     event("LaLiga", "2026-12-18T20:00:00Z", { status: "finished" })
   ];
-  const highlights = homeHighlights(events, { today: "2026-12-19" });
+  const highlights = homeHighlights(events, { today: "2026-12-19", now: Date.parse("2026-12-19T12:00:00Z") });
   assert.deepEqual(highlights.map(item => item.competition), ["LaLiga", "Serie B"]);
 });
 
