@@ -37,7 +37,7 @@ test("el service worker desplegado construye la caché desde su ámbito instalad
   assert.match(serviceWorker, /new URL\("\.\/icons\/icon\.svg", scopeUrl\)/);
   assert.match(serviceWorker, /new URL\("\.\/icons\/icon-192\.png", scopeUrl\)/);
   assert.match(serviceWorker, /new URL\("\.\/icons\/apple-touch-icon\.png", scopeUrl\)/);
-  assert.match(serviceWorker, /const CACHE_NAME = "mi-tv-shell-v8"/);
+  assert.match(serviceWorker, /const CACHE_NAME = "mi-tv-shell-v9"/);
   assert.match(serviceWorker, /key\.startsWith\("mi-tv-shell-"\) && key !== CACHE_NAME/);
 });
 
@@ -64,4 +64,12 @@ test("la lista en abierto muestra el directorio de canales y nunca reproducen au
   const channelHandler = main.slice(main.indexOf('app.querySelectorAll("[data-iptv-channel]")'), main.indexOf('app.querySelector("[data-iptv-clear]")'));
   assert.match(channelHandler, /state\.videoUrl=channel\.url/);
   assert.doesNotMatch(channelHandler, /\.play\(/);
+});
+
+test("Inicio no promete nada en desarrollo: la experiencia Mi TV está cerrada", () => {
+  assert.doesNotMatch(main, /EN DESARROLLO|Estamos preparando|Estamos ampliando|Mi TV AI|placeholderView/);
+  assert.match(main, /YA EN MI TV/);
+  assert.match(main, /La experiencia Mi TV/);
+  assert.doesNotMatch(main, /sincronización automática aún no está implementada/);
+  assert.match(main, /no puede medir el desfase real entre vídeo y radio/);
 });

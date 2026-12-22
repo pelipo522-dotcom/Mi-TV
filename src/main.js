@@ -1049,7 +1049,7 @@ function playbackView() {
         <span class="player-dock-chevron" aria-hidden="true">⌃</span>
       </button>
     </section>
-    <p class="player-footnote">La reproducción depende de que el proveedor permita el acceso directo desde Safari/iOS y de los formatos admitidos. HLS puede funcionar de forma nativa en Safari; otros formatos o emisiones protegidas pueden no ser compatibles. La sincronización automática aún no está implementada.</p>
+    <p class="player-footnote">La reproducción depende de que el proveedor permita el acceso directo desde Safari/iOS y de los formatos admitidos. HLS puede funcionar de forma nativa en Safari; otros formatos o emisiones protegidas pueden no ser compatibles. Mi TV no puede medir el desfase real entre vídeo y radio: el ajuste de retraso de la radio es manual y orientativo.</p>
   `;
 }
 
@@ -1125,12 +1125,6 @@ function watchView() {
     </section>` : ""}
     <section class="watch-safety-note"><strong>Información importante</strong><p>${videoMode?"“Portal oficial” identifica al titular o distribuidor legítimo, no confirma que una competición concreta esté emitiéndose ahora. Los derechos y territorios pueden cambiar.":"Las emisoras pueden emitir programación general cuando no hay partidos. La disponibilidad de cada narración depende de la parrilla, los derechos y posibles restricciones territoriales."} Mi TV no extrae enlaces privados ni sortea bloqueos, DRM o suscripciones.</p></section>`;
 }
-function placeholderView(id) {
-  const content = { more: ["Más de Mi TV", "Aquí estarán favoritos, alertas, ajustes, privacidad y Mi TV AI."] }[id] || ["Mi TV", "Estamos preparando esta sección."];
-  return `
-    <section class="welcome-row"><div><p class="eyebrow">MI TV</p><h1>${content[0]}</h1></div></section>
-    <section class="empty-state"><div class="empty-icon">✦</div><h2>Estamos preparando esta sección</h2><p>${content[1]}</p><button class="secondary-button" type="button" data-go="home">Volver a Inicio</button></section>`;
-}
 function homeView() {
   return `
     <section class="welcome-row">
@@ -1156,9 +1150,15 @@ function homeView() {
         <button class="quick-card" data-go="more"><span class="quick-icon orange">✦</span><strong>Alertas</strong><small>Avisos de tus equipos</small></button>
       </div>
     </section>
-    <section class="section-block coming-section"><div class="section-heading"><div><p class="eyebrow">EN DESARROLLO</p><h2>La experiencia Mi TV</h2></div></div>
-      <p class="muted-copy">Estamos ampliando competiciones, perfiles, alertas, búsqueda de retransmisiones autorizadas y radio española.</p>
-      <div class="status-line"><span class="status-dot"></span> Agenda conectada a fuentes deportivas públicas</div>
+    <section class="section-block coming-section"><div class="section-heading"><div><p class="eyebrow">YA EN MI TV</p><h2>La experiencia Mi TV</h2></div><span class="section-note">0.6.2</span></div>
+      <p class="muted-copy">Competiciones y clasificaciones, perfiles de equipos y deportistas, alertas de tus favoritos con la app abierta, dónde verlo por vías autorizadas y radio deportiva española: todo eso ya está en Mi TV.</p>
+      <div class="quick-grid">
+        <button class="quick-card" data-go="agenda"><span class="quick-icon green">▦</span><strong>Competiciones</strong><small>Agenda y clasificaciones</small></button>
+        <button class="quick-card" data-go="search"><span class="quick-icon blue">⌕</span><strong>Perfiles</strong><small>Equipos y deportistas</small></button>
+        <button class="quick-card" data-go="watch"><span class="quick-icon purple">▷</span><strong>Dónde verlo</strong><small>Vídeo autorizado y radio</small></button>
+        <button class="quick-card" data-go="more"><span class="quick-icon orange">✦</span><strong>Alertas</strong><small>Avisos de tus equipos</small></button>
+      </div>
+      <div class="status-line"><span class="status-dot"></span> Agenda conectada a fuentes deportivas públicas; si una fuente no facilita un dato, la app lo declara y no lo inventa</div>
     </section>`;
 }
 function render() {
@@ -1172,7 +1172,7 @@ function render() {
     : state.active === "search" ? searchView()
     : state.active === "more" ? moreView()
     : state.active === "watch" ? watchView()
-    : placeholderView(state.active);
+    : homeView();
   app.innerHTML = `
     <div class="app-shell">
       <header class="topbar">
