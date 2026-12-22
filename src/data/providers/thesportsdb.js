@@ -1,4 +1,5 @@
 import { normalizeEvent, buildStandingsEvolution } from "../../domain/sports.js";
+import { RFEF_THESPORTSDB_DAY_LEAGUES } from "../../features/extras/rfef-model.js";
 import { fetchJsonCached } from "./http-cache.js";
 
 const BASE = "https://www.thesportsdb.com/api/v1/json/123";
@@ -17,7 +18,11 @@ const LEAGUE_NAMES = {
 // (eventsnextleague) para no agotar el límite de 30 peticiones/minuto.
 const DAY_LEAGUES = [
   { id: 4408, name: "Liga ACB", sport: "basketball", days: 12 },
-  { id: 4546, name: "Euroliga", sport: "basketball", days: 12 }
+  { id: 4546, name: "Euroliga", sport: "basketball", days: 12 },
+  // Primera Federación (verificado 2026-12-22): ESPN no la publica;
+  // TheSportsDB sí, por grupos, capada a 3 partidos/día/grupo. 8 días
+  // para no disparar peticiones (caché de 6 h); cobertura parcial declarada.
+  ...RFEF_THESPORTSDB_DAY_LEAGUES.map(league => ({ ...league, days: 8 }))
 ];
 const NEXT_LEAGUES = [
   { id: 4407, name: "MotoGP", sport: "motogp" },
@@ -146,7 +151,7 @@ function mapEvent(event, leagueConfig = null) {
 
 export const theSportsDbProvider = {
   id: "thesportsdb",
-  capabilities: ["basketball", "motogp", "cycling", "fixtures", "teams", "leagues"],
+  capabilities: ["basketball", "football", "motogp", "cycling", "fixtures", "teams", "leagues"],
   async getEvents({ from, to, sport = "all", signal } = {}) {
     // Por liga, no genérico: el eventsday sin liga devuelve solo 3 eventos
     // al día (casi siempre NFL/NCAA) y entierra ACB, Euroliga y el motor.
@@ -184,7 +189,7 @@ export const theSportsDbProvider = {
       return { ...job, events: [], failed: true };
     });
     const failedJobs = results.filter(result => result.failed);
-    if (failedJobs.length === jobs.length) throw new Error("No se pudo consultar TheSportsDB (ACB, Euroliga, motor y ciclismo).");
+    if (failedJobs.length === jobs.length) throw new Error("No se pudo consultar TheSportsDB (ACB, Euroliga, Primera Federación, motor y ciclismo).");
     const failedLeagues = [...new Set(failedJobs.map(job => job.league.name))];
     const seen = new Set();
     const events = results.flatMap(result => result.events).filter(event => {
@@ -194,7 +199,7 @@ export const theSportsDbProvider = {
       return true;
     });
     const limitation = [
-      "ACB y Euroliga: próximos 12 días por día y liga; la clave gratuita de TheSportsDB devuelve máximo 3 partidos por día y liga, así que en jornadas de Euroliga puede faltar algún partido de última hora.",
+      "ACB y Euroliga: próximos 12 días por día y liga; Primera Federación: próximos 8 días por grupo. La clave gratuita de TheSportsDB devuelve máximo 3 partidos por día y liga/grupo, así que pueden faltar partidos de última hora o de la jornada; cobertura parcial declarada.",
       "MotoGP, Moto2, Moto3, WorldSBK y UCI World Tour: solo la próxima cita de cada uno.",
       failedJobs.length ? `No respondieron ${failedJobs.length} de ${jobs.length} consultas (${failedLeagues.join(", ")}); la cobertura es parcial.` : "Todas las consultas respondieron."
     ].join(" ");

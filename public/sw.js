@@ -1,4 +1,4 @@
-const CACHE_NAME = "mi-tv-shell-v6";
+const CACHE_NAME = "mi-tv-shell-v7";
 const scopeUrl = new URL(self.registration.scope);
 const APP_SHELL = [
   new URL("./", scopeUrl).href,

@@ -8,6 +8,8 @@ const LINKS = {
   "LaLiga Hypermotion": [["LaLiga oficial", "https://www.laliga.com/"], ["AS · Segunda", "https://as.com/futbol/segunda/"]],
   "Copa del Rey": [["RFEF oficial", "https://rfef.es/"], ["AS · Copa del Rey", "https://as.com/futbol/copa_del_rey/"]],
   "Supercopa de España": [["RFEF oficial", "https://rfef.es/"]],
+  "Primera Federación · Grupo 1": [["RFEF · Primera Federación", "https://rfef.es/es/noticias/competiciones-masculinas/primera-federacion-versus-e-learning"], ["RFEF oficial", "https://rfef.es/"]],
+  "Primera Federación · Grupo 2": [["RFEF · Primera Federación", "https://rfef.es/es/noticias/competiciones-masculinas/primera-federacion-versus-e-learning"], ["RFEF oficial", "https://rfef.es/"]],
   "Liga F": [["Liga F oficial", "https://ligaf.es/"], ["RFEF oficial", "https://rfef.es/"]],
   "UEFA Champions League": [["UEFA oficial", "https://www.uefa.com/uefachampionsleague/"], ["Mundo Deportivo", "https://www.mundodeportivo.com/futbol/champions-league"]],
   "UEFA Europa League": [["UEFA oficial", "https://www.uefa.com/uefaeuropaleague/"]],

@@ -201,8 +201,10 @@ test("TheSportsDB filtra por deporte cuando se solicita uno concreto", async () 
     assert.ok(result.events.every(event => event.sport === "basketball"));
     assert.deepEqual(result.events.map(event => event.competition).sort(), ["Euroliga", "Liga ACB"]);
     const football = await theSportsDbProvider.getEvents({ from: "2026-12-13", sport: "football" });
-    assert.equal(football.events.length, 0);
-    assert.match(football.attribution.limitation, /no cubre este deporte/);
+    // Primera Federación (grupos 1 y 2) sí la cubre TheSportsDB, parcial.
+    assert.equal(football.events.length, 2);
+    assert.deepEqual(football.events.map(event => event.competition).sort(), ["Primera Federación · Grupo 1", "Primera Federación · Grupo 2"]);
+    assert.match(football.attribution.limitation, /Primera Federación/);
   } finally {
     globalThis.fetch = originalFetch;
     clearProviderCache();
@@ -596,7 +598,7 @@ test("la evolución por jornadas acumula solo resultados completos y no inventa 
 
 
 
-test("TheSportsDB pide ACB y Euroliga por día y liga (12 días) más la próxima cita de motor y ciclismo", async () => {
+test("TheSportsDB pide ACB, Euroliga y Primera Federación por día y liga más la próxima cita de motor y ciclismo", async () => {
   clearProviderCache();
   const originalFetch = globalThis.fetch;
   const urls = [];
@@ -624,9 +626,9 @@ test("TheSportsDB pide ACB y Euroliga por día y liga (12 días) más la próxim
     const result = await theSportsDbProvider.getEvents({ from: "2026-12-15", to: "2027-01-13", sport: "all" });
     const dayJobs = urls.filter(url => url.pathname.endsWith("eventsday.php"));
     const nextJobs = urls.filter(url => url.pathname.endsWith("eventsnextleague.php"));
-    assert.equal(dayJobs.length, 24);
+    assert.equal(dayJobs.length, 40); // ACB+Euroliga 12 días + Primera Federación 2 grupos × 8 días
     assert.equal(nextJobs.length, 5);
-    assert.equal(result.events.length, 29);
+    assert.equal(result.events.length, 45);
     assert.ok(maxActive <= 3);
     assert.equal(result.coverage.complete, true);
     assert.match(result.attribution.limitation, /máximo 3 partidos/);

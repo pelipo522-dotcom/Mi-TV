@@ -814,3 +814,49 @@ html[data-theme="light"] .muted-heading { color:#54657c; }
 .stadium-teams{display:flex;flex-direction:column;gap:8px;font-size:22px;font-weight:700}
 .stadium-score{font-size:72px;line-height:1}
 .stadium-competition,.stadium-meta{font-size:15px;opacity:.85}
+
+/* 0.6.0: mejoras 1-50 + Primera Federación */
+.phrase-text{font-size:18px;font-weight:600;line-height:1.4}
+.next-match-big h2{font-size:24px;line-height:1.25}
+.next-countdown{font-size:18px;font-weight:700}
+.live-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.live-cell{display:flex;flex-direction:column;gap:2px;padding:12px;border:1px solid var(--border,#333);border-radius:14px;min-height:44px}
+.live-score{font-size:28px;font-weight:800}
+.streak-chips{display:inline-flex;gap:4px;vertical-align:middle}
+.streak-chips i{font-style:normal;font-weight:800;font-size:12px;min-width:22px;height:22px;line-height:22px;text-align:center;border-radius:50%;color:#fff}
+.streak-v{background:#0a7a5c}.streak-e{background:#8a94a6}.streak-d{background:#c0392b}
+.month-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
+.month-head span{text-align:center;font-weight:700;font-size:12px;opacity:.8}
+.month-cell{position:relative;text-align:center;padding:10px 0;border-radius:10px;border:1px solid var(--border,#333);font-size:14px;min-height:44px}
+.month-cell.out{opacity:.35}.month-cell.today{outline:2px solid currentColor;font-weight:800}
+.month-cell.fav{background:rgba(10,122,92,.25);font-weight:700}
+.month-cell i{position:absolute;top:2px;right:5px;font-style:normal;font-size:11px;font-weight:800}
+.month-cell.quiz-acierto{background:rgba(10,122,92,.35)}
+.month-cell.quiz-fallo{background:rgba(192,57,43,.35)}
+.month-cell.quiz-hoy{outline:2px solid currentColor;font-weight:800}
+.porra-chart{display:flex;flex-direction:column;gap:8px;margin:10px 0}
+.porra-bar-row{display:grid;grid-template-columns:110px 1fr 64px;gap:10px;align-items:center;font-size:13px;min-height:44px}
+.porra-bar{height:16px;border-radius:8px;background:rgba(138,148,166,.25);overflow:hidden}
+.porra-bar i{display:block;height:100%;background:#0a7a5c;border-radius:8px}
+.crest-row{display:flex;flex-wrap:wrap;gap:10px;margin:10px 0}
+.crest-img{width:22px;height:22px;object-fit:contain;vertical-align:middle;margin-right:6px}
+.crest-img.big{width:44px;height:44px}
+.crest-initial{display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;border-radius:50%;border:1px solid var(--border,#333);font-weight:800}
+.compare-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.zone-legend{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.zone-chip{padding:2px 8px;border-radius:999px;font-size:12px;font-weight:700;color:#fff;background:#8a94a6}
+tr.zone-verde td:first-child,tr.zone-champions td:first-child{box-shadow:inset 4px 0 #0a7a5c}
+tr.zone-azul td:first-child,tr.zone-europa td:first-child{box-shadow:inset 4px 0 #2471a3}
+tr.zone-naranja td:first-child,tr.zone-conference td:first-child{box-shadow:inset 4px 0 #ca6f1e}
+tr.zone-rojo td:first-child,tr.zone-descenso td:first-child{box-shadow:inset 4px 0 #c0392b}
+.zone-chip.zone-verde,.zone-chip.zone-champions{background:#0a7a5c}
+.zone-chip.zone-azul,.zone-chip.zone-europa{background:#2471a3}
+.zone-chip.zone-naranja,.zone-chip.zone-conference{background:#ca6f1e}
+.zone-chip.zone-rojo,.zone-chip.zone-descenso{background:#c0392b}
+.news-section.reading-mode .news-item strong{font-size:19px;line-height:1.5}
+.news-section.reading-mode .news-item{padding:16px 4px}
+.save-news{min-height:44px;margin-top:6px}
+.file-label{display:inline-flex;align-items:center;cursor:pointer;min-height:44px}
+html[data-night="on"] .app-shell{filter:brightness(.72) saturate(.85)}
+.secondary-button,.agenda-tab,.nav-item{min-height:44px}
+input,select,textarea{font-size:16px}

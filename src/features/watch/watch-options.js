@@ -16,6 +16,8 @@
 // cada regla tiene patrones de texto (sin acentos, en minúsculas) y la lista
 // de opciones que se mostrarán si el evento coincide con ella.
 
+import { RFEF_WATCH_RULE } from "../extras/rfef-model.js";
+
 const VERIFIED_AT = "2026-12-19";
 
 const URLS = {
@@ -148,6 +150,7 @@ const NON_FOOTBALL_SPORTS = [
 ];
 
 export const watchOptionRules = [
+  RFEF_WATCH_RULE,
   {
     id: "futbol-sala",
     label: "Fútbol sala",

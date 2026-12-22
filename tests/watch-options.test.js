@@ -192,7 +192,7 @@ test("estructura de campos, fechas y valores permitidos en todas las reglas", ()
       assert.ok(SPAIN_ACCESS.has(item.spainAccess), `spainAccess no válido: ${item.spainAccess}`);
       assert.ok(REGISTRATION.has(item.registration), `registration no válido: ${item.registration}`);
       assert.ok(item.url === null || item.url.startsWith("https://"), `url no válida: ${item.url}`);
-      assert.equal(item.verifiedAt, "2026-12-19");
+      assert.match(item.verifiedAt, /^2026-12-(19|22)$/);
       assert.ok(SOURCE_TYPES.has(item.sourceType), `sourceType no válido: ${item.sourceType}`);
       assert.equal(typeof item.note, "string");
       assert.ok(item.note.length > 0);

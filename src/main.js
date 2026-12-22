@@ -18,6 +18,11 @@ import { buildEventIcs, buildWhatsAppText, buildWhatsAppUrl, countdownLabel } fr
 import { eventsForDay, yesterdayResults, lastRoundByCompetition, filterFreeInSpain, localDayISO } from "./features/agenda/today-model.js";
 import { getWatchOptions } from "./features/watch/watch-options.js";
 import { nextMatchPerFavorite, teamCalendar, headToHead, freeMatchesThisWeek, dailyQuiz, settlePrediction, porraStats, toggleFavoriteCompetition, normalizeHomeOrder, moveHomeBlock, normalizedName } from "./features/extras/extras-model.js";
+import { lineupsAndSubstitutions, teamStreak, teamFormAndSplits, standingsZone, standingsZoneLegend, leadersForTeam, unavailablePlayers, matchReferee, teamSeasonStats, compareTeams, filterMatchesWithStakes, matchStatistics } from "./features/extras/match-insights.js";
+import { buildPorraShare, porraHistory, monthlyPorraRanking, SAVED_ITEMS_KEY, toggleSavedItem, removeSavedItem, hasSavedItem, listSavedItems, dailySportPhrase, QUIZ_HISTORY_KEY, recordQuizAnswer, quizStreaks, buildQuizStreakCalendar, buildSeasonSummary, STADIUM_VISITS_KEY, addStadiumVisit, removeStadiumVisit, hasStadiumVisit, stadiumVisitStats, followedTeamCrests, serializeBackup, importBackup } from "./features/extras/personal-model.js";
+import { detectGoalAlerts, searchTeams, nextMatchCard, yesterdayResultsByCompetition, monthCalendar, onlyMyTeam, freeMatchAlerts, buildFavoritesIcs, motorSessions, alcarazEvents, liveFavoritesScoreboard, quickActionsForEvent } from "./features/extras/agenda-extras.js";
+import { filterNewsForTeam, filterTransferNews, filterUnicajaNews, unicajaMatches, venueCoordinates, buildOpenMeteoUrl, parseOpenMeteoForKickoff, stadiumDirectionsLinks, officialTicketsLink, officialHighlightsLink, officialPreviewLink, clubAnthemLink, academyAndWomensLinks, parseSquadsForEvent, NULL_LINK_NOTE } from "./features/extras/links-model.js";
+import { RFEF_COVERAGE_NOTICE, RFEF_OFFICIAL_LINKS, RFEF_STATS_ENTRIES, isPrimeraFederacionCompetition } from "./features/extras/rfef-model.js";
 import {
   RADIO_FAVORITES_KEY, RADIO_RECENTS_KEY, VIDEO_VOLUME_KEY, RADIO_VOLUME_KEY,
   readPlaybackMode, savePlaybackMode, readLastRadioId, readRadioDelay, saveRadioDelay,
@@ -74,6 +79,28 @@ const state = {
   porra: (() => { try { return JSON.parse(localStorage.getItem("mi-tv-porra") || "{}"); } catch { return {}; } })(),
   quizAnswer: (() => { try { return JSON.parse(localStorage.getItem("mi-tv-quiz") || "null"); } catch { return null; } })(),
   stadiumEventKey: null,
+  savedItems: (() => { try { return JSON.parse(localStorage.getItem("mi-tv-saved-items") || "[]"); } catch { return []; } })(),
+  quizHistory: (() => { try { return JSON.parse(localStorage.getItem("mi-tv-quiz-history") || "[]"); } catch { return []; } })(),
+  stadiumVisits: (() => { try { return JSON.parse(localStorage.getItem("mi-tv-stadium-visits") || "[]"); } catch { return []; } })(),
+  themeMode: (() => { try { return localStorage.getItem("mi-tv-theme-mode") || (localStorage.getItem("mi-tv-theme") === "light" ? "light" : "dark"); } catch { return "dark"; } })(),
+  nightMode: (() => { try { return JSON.parse(localStorage.getItem("mi-tv-night-mode") || "false"); } catch { return false; } })(),
+  vibrateOnGoal: (() => { try { return JSON.parse(localStorage.getItem("mi-tv-vibrate") || "false"); } catch { return false; } })(),
+  onlyTeam: (() => { try { return JSON.parse(localStorage.getItem("mi-tv-only-team") || "false"); } catch { return false; } })(),
+  onlyTeamName: "Málaga CF",
+  stakesOnly: false,
+  collapsedYesterday: [],
+  goalAlertedIds: (() => { try { return JSON.parse(localStorage.getItem("mi-tv-goal-alerted") || "[]"); } catch { return []; } })(),
+  freeAlertedIds: (() => { try { return JSON.parse(localStorage.getItem("mi-tv-free-alerted") || "[]"); } catch { return []; } })(),
+  teamSearchQuery: "",
+  monthOffset: 0,
+  newsFilter: "todas",
+  readingMode: (() => { try { return JSON.parse(localStorage.getItem("mi-tv-reading") || "false"); } catch { return false; } })(),
+  weatherByEvent: {},
+  backupMsg: null,
+  compareA: "",
+  compareB: "",
+  leadersTeam: "",
+  rfefStandings: null,
   expandedEvent:null,searchType:"team",searchQuery:"",searchSport:"all",searchLoading:false,searchError:null,searchResult:null,profileResult:null,profileLoading:false,profileError:null,competitionResult:null,competitionLoading:false,competitionError:null,competitionAnalyticsTeamId:null,comparisonSelection:[],comparisonResult:null,comparisonLoading:false,comparisonError:null,favorites:getFavorites(),alertsEnabled:getAlertSetting(),alertedEventKeys:getAlerted(),alertSnapshot:getAlertSnapshot(),matchToastedKeys:getMatchToasted(),matchToasts:[],alertError:null,watchQuery:"",watchSport:"all",watchTab:"video",iptvImportedChannels:[],iptvImportError:"",iptvRejectedCount:0,iptvLoadingId:"",iptvLoadedName:"",playbackMode:readPlaybackMode(),videoUrl:"",radioUrl:"",radioDelaySeconds:readRadioDelay(),selectedRadioSource:null,showRadioPortal:false,playbackError:"",playerEventKey:"",playerMatchCheckedAt:null,playerMatchRefreshState:"idle"
 };
 const restoredRadioId=readLastRadioId();
@@ -97,11 +124,17 @@ function currentEvents() {
 }
 function rangeEvents() {
   const end = addDays(state.selectedDate, 29);
-  return filterAgendaEvents(state.sportsResult?.events || [], agendaFilters())
+  let events = filterAgendaEvents(state.sportsResult?.events || [], agendaFilters())
     .filter(event => {
       const day = eventLocalDay(event);
       return day && day >= state.selectedDate && day <= end;
     });
+  if (state.onlyTeam) events = onlyMyTeam({ events, teamName: state.onlyTeamName }).events || events.filter(e => [e.home?.name, e.away?.name].some(n => n && normalizedName(n) === normalizedName(state.onlyTeamName)));
+  if (state.stakesOnly) {
+    const rows = state.statsStandings?.rows || [];
+    events = rows.length ? filterMatchesWithStakes(events, rows) : events;
+  }
+  return events;
 }
 function allRangeCount() {
   const end = addDays(state.selectedDate, 29);
@@ -304,7 +337,7 @@ function eventExtrasMarkup(event) {
     : "";
   const favComp = event.competition ? `<button class="secondary-button" type="button" data-fav-competition="${escapeHtml(event.competition)}">${state.favCompetitions.some(n => normalizedName(n) === normalizedName(event.competition)) ? "★ Competición favorita" : "☆ Seguir competición"}</button>` : "";
   const stadium = `<button class="secondary-button" type="button" data-stadium="${escapeHtml(key)}">🏟 Modo estadio</button>`;
-  return `<div class="event-extras">${h2hMarkup}${venueMarkup}<section class="event-analysis-block"><h3>Tu porra</h3>${porraResult}${porraForm}<div class="share-actions">${favComp}${stadium}</div></section></div>`;
+  return `<div class="event-extras">${h2hMarkup}${venueMarkup}<section class="event-analysis-block"><h3>Tu porra</h3>${porraResult}${porraForm}<div class="share-actions">${favComp}${stadium}</div></section></div>` + eventInsightsMarkup(event);
 }
 function stadiumOverlayMarkup() {
   if (!state.stadiumEventKey) return "";
@@ -354,22 +387,34 @@ function newsSectionMarkup() {
           <strong>${item.malagaCf ? "💙🤍 " : ""}${escapeHtml(item.title)}</strong>
           <small>${escapeHtml(item.source)}${item.publishedAt ? " · " + escapeHtml(formatDate(item.publishedAt, { time: true })) : ""}</small>
         </a>
+        <button class="secondary-button save-news" type="button" data-save-news="${escapeHtml(item.url)}" data-save-news-title="${escapeHtml(item.title)}">${hasSavedItem(state.savedItems, { type: "noticia", url: item.url, title: item.title }) ? "★ Guardada" : "☆ Guardar"}</button>
       </article>`;
     const tabs = NEWS_SPORTS.map(sport =>
       `<button class="agenda-tab ${state.newsTab === sport ? "active" : ""}" type="button" data-news-tab="${sport}">${escapeHtml(NEWS_SPORT_LABELS[sport])} (${grouped.porDeporte[sport].length})</button>`).join("");
     const malaga = grouped.destacadosMalaga.length
       ? `<div class="news-malaga-block"><h3>💙🤍 Málaga CF</h3>${grouped.destacadosMalaga.slice(0, 5).map(itemMarkup).join("")}</div>` : "";
-    const list = grouped.porDeporte[state.newsTab] || [];
-    body = `${malaga}<div class="agenda-tabs news-tabs" role="tablist" aria-label="Noticias por deporte">${tabs}</div>`
+    let list = grouped.porDeporte[state.newsTab] || [];
+    const allItems = state.news.items;
+    if (state.newsFilter === "equipo") list = filterNewsForTeam(allItems, state.onlyTeamName);
+    else if (state.newsFilter === "fichajes") list = filterTransferNews(allItems, state.onlyTeamName);
+    else if (state.newsFilter === "unicaja") list = filterUnicajaNews(allItems);
+    else if (state.onlyTeam) list = filterNewsForTeam(list, state.onlyTeamName);
+    const unicajaNews = filterUnicajaNews(allItems);
+    const unicajaBlock = unicajaNews.length && state.newsFilter !== "unicaja"
+      ? `<div class="news-malaga-block"><h3>💚 Unicaja</h3>${unicajaNews.slice(0, 3).map(itemMarkup).join("")}</div>` : "";
+    const filterTabs = [["todas", "Todas"], ["equipo", "Mi equipo"], ["fichajes", "Fichajes"], ["unicaja", "Unicaja"]]
+      .map(([id, label]) => `<button class="agenda-tab ${state.newsFilter === id ? "active" : ""}" type="button" data-news-filter="${id}">${label}</button>`).join("");
+    body = `${malaga}${unicajaBlock}<div class="agenda-tabs news-tabs" role="tablist" aria-label="Noticias por deporte">${tabs}</div>`
+      + `<div class="agenda-tabs news-tabs" aria-label="Filtro de noticias">${filterTabs}<button class="agenda-tab ${state.readingMode ? "active" : ""}" type="button" id="reading-toggle">📖 Lectura ${state.readingMode ? "ON" : "OFF"}</button></div>`
       + (list.length ? list.slice(0, 12).map(itemMarkup).join("")
-        : `<p class="sports-hint">Sin titulares de ${escapeHtml(NEWS_SPORT_LABELS[state.newsTab].toLowerCase())} en la última actualización. La clasificación por deporte es automática; los ambiguos van a «Otros».</p>`);
+        : `<p class="sports-hint">Sin titulares con este filtro en la última actualización. La clasificación es automática; no se inventan noticias.</p>`);
   }
   const errors = state.news?.sourceErrors?.length
     ? `<p class="sports-hint">Fuentes que no respondieron en la última actualización: ${escapeHtml(state.news.sourceErrors.join(", "))}.</p>` : "";
   const updated = state.news?.generatedAt
     ? `<span class="section-note">ACTUALIZADO ${escapeHtml(formatDate(state.news.generatedAt, { time: true }))}</span>` : "";
   return `
-    <section class="section-block news-section" aria-labelledby="news-title">
+    <section class="section-block news-section${state.readingMode ? " reading-mode" : ""}" aria-labelledby="news-title">
       <div class="section-heading">
         <div><p class="eyebrow">PRENSA DEPORTIVA</p><h2 id="news-title">Titulares</h2></div>
         ${updated}
@@ -432,8 +477,9 @@ function yesterdayMarkup() {
   const events = state.sportsResult?.events || [];
   const yesterday = yesterdayResults(events);
   const rounds = lastRoundByCompetition(events, { perCompetition: 6 });
+  const yesterdayGroups = yesterdayResultsByCompetition(events, Date.now(), { collapsedIds: state.collapsedYesterday });
   const yesterdayBody = yesterday.length
-    ? yesterday.map(eventMarkup).join("")
+    ? yesterdayGroups.map(group => `<div class="agenda-competition-group"><button class="agenda-day-heading" type="button" data-collapse-yesterday="${escapeHtml(group.id)}" aria-expanded="${!group.collapsed}"><strong>${escapeHtml(group.competition)}</strong><span>${group.count} resultado(s) ${group.collapsed ? "▸" : "▾"}</span></button>${group.collapsed ? "" : group.events.map(eventMarkup).join("")}</div>`).join("")
     : '<div class="empty-state compact"><h2>Sin resultados de ayer en la ventana cargada</h2><p>Las fuentes no han devuelto partidos finalizados de ayer. En deportes de TheSportsDB (ACB, Euroliga, motor) el pasado puede no venir; no se inventan resultados.</p></div>';
   const roundsBody = rounds.length
     ? rounds.map(group => `<div class="agenda-competition-group"><h3 class="agenda-competition-heading">${escapeHtml(group.competition)}</h3>${group.events.map(eventMarkup).join("")}</div>`).join("")
@@ -456,7 +502,8 @@ function leadersTableMarkup(title, rows, emptyMessage) {
 }
 function statsMarkup() {
   const options = ESPN_STATS_COMPETITIONS.map(item =>
-    `<option value="${escapeHtml(item.code)}" ${state.statsCompetition === item.code ? "selected" : ""}>${escapeHtml(item.name)}</option>`).join("");
+    `<option value="${escapeHtml(item.code)}" ${state.statsCompetition === item.code ? "selected" : ""}>${escapeHtml(item.name)}</option>`).join("")
+    + RFEF_STATS_ENTRIES.map(item => `<option value="rfef:${escapeHtml(item.id)}" ${state.statsCompetition === "rfef:" + item.id ? "selected" : ""}>${escapeHtml(item.name)} (top 5)</option>`).join("");
   let body = "";
   if (state.statsLoading) {
     body = '<div class="empty-state compact"><div class="loader"></div><h2>Consultando clasificación…</h2></div>';
@@ -464,10 +511,26 @@ function statsMarkup() {
     const standings = state.statsStandings;
     const leaders = state.statsLeaders;
     const table = standings?.status === "ok" && standings.rows?.length
-      ? `<div class="competition-table-wrap"><table class="competition-table"><thead><tr><th>#</th><th>Equipo</th><th>PJ</th><th>G</th><th>E</th><th>P</th><th>GF</th><th>GC</th><th>DG</th><th>Pts</th></tr></thead><tbody>${standings.rows.map(row =>
-          `<tr><td>${escapeHtml(row.position ?? "–")}</td><td>${escapeHtml(row.team?.name || "")}${row.zone ? ` <small class="zone-note">${escapeHtml(row.zone)}</small>` : ""}</td><td>${escapeHtml(row.played ?? "–")}</td><td>${escapeHtml(row.won ?? "–")}</td><td>${escapeHtml(row.drawn ?? "–")}</td><td>${escapeHtml(row.lost ?? "–")}</td><td>${escapeHtml(row.gf ?? "–")}</td><td>${escapeHtml(row.ga ?? "–")}</td><td>${escapeHtml(row.gd ?? "–")}</td><td><strong>${escapeHtml(row.points ?? "–")}</strong></td></tr>`).join("")}</tbody></table></div>`
+      ? `<div class="competition-table-wrap"><table class="competition-table"><thead><tr><th>#</th><th>Equipo</th><th>PJ</th><th>G</th><th>E</th><th>P</th><th>GF</th><th>GC</th><th>DG</th><th>Pts</th></tr></thead><tbody>${standings.rows.map(row => { const zone = standingsZone(row, { competition: standings.competition || state.statsCompetition, totalTeams: standings.rows.length }); return `<tr class="${zone?.zone ? "zone-" + escapeHtml(zone.color || zone.zone) : ""}"><td>${escapeHtml(row.position ?? "–")}</td><td>${escapeHtml(row.team?.name || row.team || "")}${zone?.label ? ` <small class="zone-note">${escapeHtml(zone.label)}</small>` : ""}</td><td>${escapeHtml(row.played ?? "–")}</td><td>${escapeHtml(row.won ?? "–")}</td><td>${escapeHtml(row.drawn ?? "–")}</td><td>${escapeHtml(row.lost ?? "–")}</td><td>${escapeHtml(row.gf ?? "–")}</td><td>${escapeHtml(row.ga ?? "–")}</td><td>${escapeHtml(row.gd ?? "–")}</td><td><strong>${escapeHtml(row.points ?? "–")}</strong></td></tr>`; }).join("")}</tbody></table></div>
+        ${(() => { const legend = standingsZoneLegend(standings.competition || state.statsCompetition, standings.rows.length); return legend.length ? `<p class="sports-hint zone-legend">${legend.map(z => `<span class="zone-chip zone-${escapeHtml(z.color || z.zone)}">${escapeHtml(z.label)}</span>`).join(" ")} Zonas orientativas según la competición; manda la zona de la fuente si la trae.</p>` : ""; })()}`
       : `<p class="sports-hint">${escapeHtml(standings?.message || "La fuente no ha devuelto clasificación para esta competición.")}</p>`;
+    const teamNames = [...new Set([...(leaders?.goals || []), ...(leaders?.assists || [])].map(r => r.team).filter(Boolean))].sort();
+    const teamLeaders = state.leadersTeam ? leadersForTeam(leaders, state.leadersTeam) : null;
+    const compareRows = standings?.rows || [];
+    const compareNames = compareRows.map(r => r.team?.name || r.team).filter(Boolean);
+    const comparison = state.compareA && state.compareB && state.compareA !== state.compareB
+      ? compareTeams(state.compareA, state.compareB, { standingsRows: compareRows, events: allEvents(), competition: standings?.competition || state.statsCompetition }) : null;
+    const seasonA = state.compareA ? teamSeasonStats(compareRows.find(r => (r.team?.name || r.team) === state.compareA)) : null;
     body = `${table}
+      ${String(state.statsCompetition).startsWith("rfef:") ? `<p class="sports-hint">${escapeHtml(RFEF_COVERAGE_NOTICE)} ${RFEF_OFFICIAL_LINKS.map(l => `<a href="${escapeHtml(l.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(l.label)} ↗</a>`).join(" · ")}</p>` : ""}
+      <label class="filter-label">Goleadores/asistentes de un equipo<select id="leaders-team"><option value="">Todos los equipos</option>${teamNames.map(n => `<option value="${escapeHtml(n)}" ${state.leadersTeam === n ? "selected" : ""}>${escapeHtml(n)}</option>`).join("")}</select></label>
+      ${teamLeaders ? `<p class="sports-hint">${escapeHtml(state.leadersTeam)}: ${(teamLeaders.goals || []).length} goleador(es) y ${(teamLeaders.assists || []).length} asistente(s) en las tablas de la fuente${(teamLeaders.goals || []).length ? " · " + teamLeaders.goals.slice(0, 3).map(r => `${escapeHtml(r.player)} (${escapeHtml(r.value)})`).join(", ") : ""}.</p>` : ""}
+      <div class="compare-grid">
+        <label class="filter-label">Comparar equipo A<select id="compare-a"><option value="">Elige equipo</option>${compareNames.map(n => `<option value="${escapeHtml(n)}" ${state.compareA === n ? "selected" : ""}>${escapeHtml(n)}</option>`).join("")}</select></label>
+        <label class="filter-label">Comparar equipo B<select id="compare-b"><option value="">Elige equipo</option>${compareNames.map(n => `<option value="${escapeHtml(n)}" ${state.compareB === n ? "selected" : ""}>${escapeHtml(n)}</option>`).join("")}</select></label>
+      </div>
+      ${comparison ? `<div class="competition-table-wrap"><table class="competition-table"><thead><tr><th>Dato</th><th>${escapeHtml(state.compareA)}</th><th>${escapeHtml(state.compareB)}</th></tr></thead><tbody>${(comparison.rows || comparison).map(r => `<tr><td>${escapeHtml(r.label)}</td><td>${r.better === "a" ? "<strong>" : ""}${escapeHtml(r.a ?? "–")}${r.better === "a" ? "</strong>" : ""}</td><td>${r.better === "b" ? "<strong>" : ""}${escapeHtml(r.b ?? "–")}${r.better === "b" ? "</strong>" : ""}</td></tr>`).join("")}</tbody></table></div>` : ""}
+      ${seasonA ? `<p class="sports-hint">Temporada de ${escapeHtml(state.compareA)}: ${seasonA.played} PJ · ${seasonA.points} pts · ${seasonA.pointsPerMatch ?? "–"} pts/partido · ${seasonA.winPercent ?? "–"}% victorias (desde la clasificación de la fuente).</p>` : ""}
       <div class="leaders-grid">
         ${leadersTableMarkup("⚽ Goleadores", leaders?.goals, leaders?.message || "La fuente no publica goleadores para esta competición.")}
         ${leadersTableMarkup("🎯 Asistencias", leaders?.assists, leaders?.message || "La fuente no publica asistencias para esta competición.")}
@@ -487,6 +550,22 @@ async function loadStats() {
   const code = state.statsCompetition;
   state.statsLoading = true;
   render();
+  if (String(code).startsWith("rfef:")) {
+    const entry = RFEF_STATS_ENTRIES.find(item => "rfef:" + item.id === code);
+    try {
+      const details = await searchService.competition({ id: entry.id, season: "2026-2027" });
+      const rows = (details?.standings || []).map(row => ({ ...row, team: { name: row.team }, gf: row.goalsFor, ga: row.goalsAgainst, gd: row.goalDifference }));
+      state.statsStandings = rows.length
+        ? { status: "ok", competition: entry.name, rows: rows.slice(0, 5) }
+        : { status: "empty", competition: entry.name, rows: [], message: "TheSportsDB no ha devuelto la clasificación de " + entry.name + " ahora. " + RFEF_COVERAGE_NOTICE };
+    } catch (error) {
+      state.statsStandings = { status: "error", competition: entry.name, rows: [], message: "No se pudo consultar TheSportsDB para " + entry.name + ". " + RFEF_COVERAGE_NOTICE };
+    }
+    state.statsLeaders = { goals: [], assists: [], cleanSheets: [], message: "La fuente no publica goleadores ni asistencias de Primera Federación; no se inventan." };
+    state.statsLoading = false;
+    render();
+    return;
+  }
   const [standings, leaders] = await Promise.all([fetchEspnStandings(code), fetchEspnLeaders(code)]);
   if (state.statsCompetition !== code) return;
   state.statsStandings = standings;
@@ -510,8 +589,11 @@ function agendaView() {
   if (state.agendaTab === "hoy") return header + providerBannerMarkup() + todayMarkup();
   if (state.agendaTab === "ayer") return header + providerBannerMarkup() + yesterdayMarkup();
   if (state.agendaTab === "clasificaciones") return header + statsMarkup();
+  const rfefNotice = (state.sportsResult?.events || []).some(e => isPrimeraFederacionCompetition(e.competition))
+    ? `<section class="section-block"><p class="sports-hint">⚽ ${escapeHtml(RFEF_COVERAGE_NOTICE)} ${RFEF_OFFICIAL_LINKS.map(l => `<a href="${escapeHtml(l.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(l.label)} ↗</a>`).join(" · ")}</p></section>` : "";
   return `
     ${header}
+    ${rfefNotice}
     <section class="agenda-toolbar">
       <div class="date-navigation">
         <button class="date-arrow" id="agenda-prev" aria-label="Día anterior">‹</button>
@@ -519,6 +601,8 @@ function agendaView() {
         <button class="date-arrow" id="agenda-next" aria-label="Día siguiente">›</button>
       </div>
       <button class="today-button" id="agenda-today" type="button">Hoy</button>
+      <label class="free-filter"><input type="checkbox" id="stakes-only" ${state.stakesOnly ? "checked" : ""}> Solo partidos con algo en juego (orientativo; usa la clasificación cargada en Clasificaciones)</label>
+      ${state.onlyTeam ? `<p class="sports-hint">Modo «solo mi equipo» activo: ${escapeHtml(state.onlyTeamName)}. Se desactiva en Más.</p>` : ""}
       <label class="filter-label">Competición
         <select id="agenda-mode">${modeOptions}</select>
       </label>
@@ -650,7 +734,7 @@ function searchView(){
   return '<article class="search-result-card"><div class="search-result-mark">'+(x.type==="team"?"⚽":x.type==="player"?"★":x.type==="league"?"🏆":"◎")+'</div><div class="search-result-info"><strong>'+escapeHtml(x.name)+'</strong><small>'+escapeHtml([x.sport,x.country].filter(Boolean).join(" · ")||x.type)+'</small>'+(x.description?'<p>'+escapeHtml(x.description)+'</p>':"")+'<span>Fuente: TheSportsDB</span>'+action+'</div><button class="favorite-toggle" data-favorite="'+escapeHtml(key)+'">'+(saved?"★":"☆")+'</button></article>';
  }).join("");
  const placeholder=state.searchType==="team"?"Ej. Real Madrid":state.searchType==="player"?"Ej. Carlos Alcaraz":state.searchType==="league"?"País, ej. Spain":"País, ej. Spain";
- return '<section class="welcome-row"><div><p class="eyebrow">DESCUBRE EL DEPORTE</p><h1>Buscar</h1></div></section><section class="search-panel"><div class="search-tabs">'+tabs.map(([id,label])=>'<button data-search-type="'+id+'" class="'+(state.searchType===id?"selected":"")+'">'+label+'</button>').join("")+'</div><form id="sports-search-form" class="sports-search-form"><label class="search-input-wrap">¿Qué quieres encontrar?<input id="sports-search-query" value="'+escapeHtml(state.searchQuery)+'" minlength="2" placeholder="'+placeholder+'" required></label>'+(state.searchType==="league"?'<label class="filter-label">Deporte<select id="search-sport"><option value="all">Todos</option><option value="football" '+(state.searchSport==="football"?"selected":"")+' >Fútbol</option><option value="basketball" '+(state.searchSport==="basketball"?"selected":"")+' >Baloncesto</option><option value="tennis" '+(state.searchSport==="tennis"?"selected":"")+' >Tenis</option></select></label>':"")+'<button class="primary-button search-submit" type="submit" '+(state.searchLoading?"disabled":"")+'>'+(state.searchLoading?"Buscando…":"Buscar →")+'</button></form><p class="search-disclaimer">Para competiciones, introduce el país asociado (por ejemplo, Spain, England o Germany). Resultados sujetos al catálogo gratuito de TheSportsDB.</p></section>'+comparisonMarkup()+profileMarkup()+competitionMarkup()+'<section class="section-block"><div class="section-heading"><h2>'+(r?"Resultados: "+escapeHtml(r.query):"Explora el catálogo")+'</h2></div>'+(state.searchLoading?'<p>Consultando…</p>':state.searchError?'<p class="sports-error">'+escapeHtml(state.searchError)+'</p>':r?(cards||"<p>No hay coincidencias disponibles.</p>"):'<p class="sports-hint">Busca equipos, deportistas, competiciones por país o países.</p>')+(r?.limitation?'<p class="search-limitation">'+escapeHtml(r.limitation)+'</p>':"")+'</section><section class="section-block"><div class="section-heading"><h2>Tus favoritos</h2><span class="section-note">EN ESTE DISPOSITIVO</span></div>'+(state.favorites.map(x=>'<div class="favorite-row"><strong>'+escapeHtml(x.name)+'</strong><small>'+escapeHtml(x.type)+'</small><button data-favorite="'+escapeHtml(x.key)+'">×</button></div>').join("")||'<p class="sports-hint">Aún no tienes favoritos guardados.</p>')+'</section><div class="provider-attributions"><a href="https://www.thesportsdb.com/docs/api" target="_blank" rel="noopener noreferrer">Documentación de TheSportsDB ↗</a></div>';
+ return '<section class="welcome-row"><div><p class="eyebrow">DESCUBRE EL DEPORTE</p><h1>Buscar</h1></div></section><section class="search-panel"><div class="search-tabs">'+tabs.map(([id,label])=>'<button data-search-type="'+id+'" class="'+(state.searchType===id?"selected":"")+'">'+label+'</button>').join("")+'</div><form id="sports-search-form" class="sports-search-form"><label class="search-input-wrap">¿Qué quieres encontrar?<input id="sports-search-query" value="'+escapeHtml(state.searchQuery)+'" minlength="2" placeholder="'+placeholder+'" required></label>'+(state.searchType==="league"?'<label class="filter-label">Deporte<select id="search-sport"><option value="all">Todos</option><option value="football" '+(state.searchSport==="football"?"selected":"")+' >Fútbol</option><option value="basketball" '+(state.searchSport==="basketball"?"selected":"")+' >Baloncesto</option><option value="tennis" '+(state.searchSport==="tennis"?"selected":"")+' >Tenis</option></select></label>':"")+'<button class="primary-button search-submit" type="submit" '+(state.searchLoading?"disabled":"")+'>'+(state.searchLoading?"Buscando…":"Buscar →")+'</button></form><p class="search-disclaimer">Para competiciones, introduce el país asociado (por ejemplo, Spain, England o Germany). Resultados sujetos al catálogo gratuito de TheSportsDB.</p></section>'+comparisonMarkup()+profileMarkup()+competitionMarkup()+'<section class="section-block"><div class="section-heading"><h2>'+(r?"Resultados: "+escapeHtml(r.query):"Explora el catálogo")+'</h2></div>'+(state.searchLoading?'<p>Consultando…</p>':state.searchError?'<p class="sports-error">'+escapeHtml(state.searchError)+'</p>':r?(cards||"<p>No hay coincidencias disponibles.</p>"):'<p class="sports-hint">Busca equipos, deportistas, competiciones por país o países.</p>')+(r?.limitation?'<p class="search-limitation">'+escapeHtml(r.limitation)+'</p>':"")+'</section><section class="section-block"><div class="section-heading"><h2>Tus favoritos</h2><span class="section-note">EN ESTE DISPOSITIVO</span></div>'+(state.favorites.map(x=>'<div class="favorite-row"><strong>'+escapeHtml(x.name)+'</strong><small>'+escapeHtml(x.type)+'</small><button data-favorite="'+escapeHtml(x.key)+'">×</button></div>').join("")||'<p class="sports-hint">Aún no tienes favoritos guardados.</p>')+'</section>'+teamSearchMarkup()+'<div class="provider-attributions"><a href="https://www.thesportsdb.com/docs/api" target="_blank" rel="noopener noreferrer">Documentación de TheSportsDB ↗</a></div>';
 }
 async function compareSelectedTeams(){
  const [teamA,teamB]=state.comparisonSelection;
@@ -734,6 +818,7 @@ async function checkFavoriteAlerts(){
   }
   state.alertedEventKeys=[...notified];saveAlerted(state.alertedEventKeys);
  }
+ checkGoalAndFreeAlerts(state.alertSnapshot?.events||state.alertSnapshot||[],current);
  state.alertSnapshot=mergeEventSnapshot(state.alertSnapshot,current);
  saveAlertSnapshot(state.alertSnapshot);
 }
@@ -779,7 +864,8 @@ function moreView(){
  "<button class=\"secondary-button\" type=\"button\" data-theme=\"light\" aria-pressed=\""+(state.theme==="light")+"\">☀️ Claro</button>"+
  "<button class=\"secondary-button\" type=\"button\" data-text-size=\"normal\" aria-pressed=\""+(state.textSize==="normal")+"\">Texto normal</button>"+
  "<button class=\"secondary-button\" type=\"button\" data-text-size=\"large\" aria-pressed=\""+(state.textSize==="large")+"\">Texto grande</button></div></section>"+
- "<section class=\"section-block\"><div class=\"section-heading\"><h2>Privacidad</h2></div><p class=\"sports-hint\">Tus equipos favoritos y preferencias de alertas se guardan en este dispositivo. Mi TV no los envía a un servidor.</p></section>";
+ moreExtrasMarkup()+
+ "<section class=\"section-block\"><div class=\"section-heading\"><h2>Privacidad</h2></div><p class=\"sports-hint\">Tus equipos favoritos, porras, guardados y preferencias se guardan en este dispositivo. Mi TV no los envía a un servidor.</p></section>";
 }
 
 
@@ -1059,6 +1145,7 @@ function homeView() {
         <button class="primary-button" type="button" data-go="agenda">Explorar agenda <span>→</span></button>
       </div><div class="feature-ball" aria-hidden="true">⚽</div>
     </section>
+    ${homeExtrasMarkup()}
     ${state.homeOrder.map(block => block === "favoritos" ? favoritesBlockMarkup() : block === "gratis" ? freeBlockMarkup() : block === "quiz" ? quizBlockMarkup() : block === "noticias" ? newsSectionMarkup() : sportsPanelMarkup()).join("")}
     ${stadiumOverlayMarkup()}
     <section class="section-block"><div class="section-heading"><div><p class="eyebrow">A TU MANERA</p><h2>Tu deporte, tu centro</h2></div><span class="section-note">MI TV</span></div>
@@ -1075,7 +1162,9 @@ function homeView() {
     </section>`;
 }
 function render() {
+  applyThemeMode();
   document.documentElement.dataset.theme = state.theme;
+  document.documentElement.dataset.night = state.nightMode ? "on" : "off";
   document.documentElement.dataset.text = state.textSize;
   const app = document.querySelector("#app");
   const content = state.active === "home" ? homeView()
@@ -1622,6 +1711,7 @@ app.querySelector('[data-playback-action="resync-radio"]')?.addEventListener("cl
   app.querySelectorAll("[data-quiz]").forEach(button => button.addEventListener("click", () => {
     state.quizAnswer = { day: localDayISO(), choice: Number(button.dataset.quiz) };
     saveLocal("mi-tv-quiz", state.quizAnswer);
+    try { state.quizHistory = recordQuizAnswer(state.quizHistory, { day: localDayISO(), choice: Number(button.dataset.quiz), correct: Number(button.dataset.quiz) === dailyQuiz(localDayISO()).answer }); saveLocal(QUIZ_HISTORY_KEY, state.quizHistory); } catch { /* historial no guardado */ }
     render();
   }));
   app.querySelectorAll("[data-home-move]").forEach(button => button.addEventListener("click", () => {
@@ -1651,7 +1741,7 @@ app.querySelector('[data-playback-action="resync-radio"]')?.addEventListener("cl
     state.stadiumEventKey = null;
     render();
   });
-
+  bindExtras(app);
 }
 async function refreshSports() {
   const requestId = ++agendaRequestId;
@@ -1703,6 +1793,333 @@ async function refreshNews() {
     render();
   }
 }
+/* ===== Mi-TV 0.6.0 · Mejoras 1-50 + Primera Federación (integración UI) ===== */
+function loadJsonLocal(key, fallback) { try { const v = JSON.parse(localStorage.getItem(key) || "null"); return v ?? fallback; } catch { return fallback; } }
+function allEvents() { return state.sportsResult?.events || []; }
+function eventsByKey() { const m = {}; allEvents().forEach(e => { m[e.providerId + ":" + e.id] = e; }); return m; }
+function linkBtn(link, label) { return link?.url ? `<a class="secondary-button" href="${escapeHtml(link.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(label || link.label || "Enlace oficial")} ↗</a>` : ""; }
+function streakChips(streak) {
+  if (!streak?.form) return '<small>Sin resultados en la ventana cargada</small>';
+  return `<span class="streak-chips" aria-label="Racha ${escapeHtml(streak.form)}">${[...streak.form].map(c => `<i class="streak-${c.toLowerCase()}">${c}</i>`).join("")}</span>`;
+}
+function phraseBlockMarkup() {
+  const phrase = dailySportPhrase(new Date());
+  return `<section class="section-block phrase-block"><p class="eyebrow">FRASE DEPORTIVA DEL DÍA</p><p class="phrase-text">“${escapeHtml(phrase.text)}”</p></section>`;
+}
+function nextMatchBigMarkup() {
+  const card = nextMatchCard(allEvents(), { favorites: state.favorites, favoriteCompetitions: state.favCompetitions });
+  if (card.empty || !card.event) return `<section class="section-block"><div class="section-heading"><div><p class="eyebrow">PRÓXIMO PARTIDO</p><h2>Tu próximo partido</h2></div></div><p class="sports-hint">${escapeHtml(card.message || "Sin próximo partido en la ventana cargada.")} Sigue un equipo desde Buscar.</p></section>`;
+  const e = card.event;
+  return `<section class="section-block next-match-big"><p class="eyebrow">PRÓXIMO PARTIDO${card.teamName ? " · " + escapeHtml(card.teamName.toUpperCase()) : ""}</p>
+    <h2>${escapeHtml(e.home?.name || e.title)} <span class="versus">vs</span> ${escapeHtml(e.away?.name || "")}</h2>
+    <p class="sports-hint">${escapeHtml(e.competition || "")} · ${e.startTime ? escapeHtml(formatDate(e.startTime, { time: true })) : "Hora no disponible"}${e.venue ? " · " + escapeHtml(e.venue) : ""}</p>
+    <p class="next-countdown">⏳ ${escapeHtml(card.countdownLabel || countdownLabel(e))}${card.stateLabel ? " · " + escapeHtml(card.stateLabel) : ""}</p>
+    ${eventMarkup(e)}</section>`;
+}
+function liveScoreboardMarkup() {
+  const board = liveFavoritesScoreboard(allEvents(), { favorites: state.favorites, favoriteCompetitions: state.favCompetitions, limit: 4 });
+  const items = board.items || board || [];
+  if (!items.length) return "";
+  return `<section class="section-block"><div class="section-heading"><div><p class="eyebrow">EN JUEGO · TUS FAVORITOS</p><h2>Marcadores simultáneos</h2></div><span class="section-note">${items.length}</span></div>
+    <div class="live-grid">${items.map(item => { const e = item.event || item; return `<div class="live-cell"><small>${escapeHtml(e.competition || "")}${item.minute ? " · " + escapeHtml(item.minute) + "′" : ""}</small><strong>${escapeHtml(e.home?.name || e.title)}</strong><span class="live-score">${escapeHtml(item.scoreLabel || `${e.score?.home ?? "–"}-${e.score?.away ?? "–"}`)}</span><strong>${escapeHtml(e.away?.name || "")}</strong></div>`; }).join("")}</div>
+    ${board.hiddenCount ? `<p class="sports-hint">Y ${board.hiddenCount} partido(s) más en juego de tus favoritos.</p>` : ""}</section>`;
+}
+function motorBlockMarkup() {
+  const motor = motorSessions(allEvents());
+  const sessions = motor.sessions || [];
+  if (!sessions.length) return "";
+  return `<section class="section-block"><div class="section-heading"><div><p class="eyebrow">MOTOR</p><h2>Sesiones MotoGP y F1</h2></div></div>
+    ${sessions.slice(0, 6).map(s => `<div class="favorite-row"><strong>${escapeHtml(s.grandPrix || s.competition || "Gran Premio")} · ${escapeHtml(s.label || "")}</strong><small>${s.startTime ? escapeHtml(formatDate(s.startTime, { time: true })) : "Hora no disponible"} · ⏳ ${escapeHtml(s.countdownLabel || "")}</small></div>`).join("")}
+    <p class="agenda-disclaimer">Sesiones según la ventana cargada; Moto2/Moto3 pueden venir sin hora confirmada y se declara.</p></section>`;
+}
+function alcarazBlockMarkup() {
+  const result = alcarazEvents(allEvents());
+  const upcoming = result.upcoming || [], results = result.results || [];
+  if (!upcoming.length && !results.length) return `<section class="section-block"><div class="section-heading"><div><p class="eyebrow">TENIS</p><h2>Carlos Alcaraz</h2></div></div><p class="sports-hint">Sin partidos de Alcaraz en la ventana cargada; no se rellena con otros tenistas.</p></section>`;
+  return `<section class="section-block"><div class="section-heading"><div><p class="eyebrow">TENIS</p><h2>Carlos Alcaraz</h2></div></div>${[...upcoming.slice(0, 3), ...results.slice(0, 2)].map(eventMarkup).join("")}</section>`;
+}
+function homeExtrasMarkup() {
+  return phraseBlockMarkup() + nextMatchBigMarkup() + liveScoreboardMarkup() + motorBlockMarkup() + alcarazBlockMarkup();
+}
+function eventInsightsMarkup(event) {
+  if (!event.home?.name || !event.away?.name) return "";
+  const events = allEvents();
+  const homeStreak = teamStreak(events, event.home.name), awayStreak = teamStreak(events, event.away.name);
+  const homeSplits = teamFormAndSplits(events, event.home.name), awaySplits = teamFormAndSplits(events, event.away.name);
+  const splitLine = (name, s) => s && (s.home?.played || s.away?.played)
+    ? `<p>${escapeHtml(name)}: casa ${s.home.won}V-${s.home.drawn}E-${s.home.lost}D · fuera ${s.away.won}V-${s.away.drawn}E-${s.away.lost}D <small>(ventana cargada)</small></p>` : "";
+  const referee = matchReferee(event);
+  const lineups = lineupsAndSubstitutions(event);
+  const unavailable = unavailablePlayers(event);
+  const stats = matchStatistics(event);
+  const squads = parseSquadsForEvent(event);
+  const directions = stadiumDirectionsLinks(event);
+  const weather = state.weatherByEvent[event.providerId + ":" + event.id];
+  const coords = venueCoordinates(event);
+  const links = [
+    linkBtn(officialTicketsLink(event), "🎟 Entradas oficiales"),
+    linkBtn(officialHighlightsLink(event), "▶ Resumen oficial"),
+    linkBtn(officialPreviewLink(event), "📰 Previa oficial"),
+    directions?.apple ? `<a class="secondary-button" href="${escapeHtml(directions.apple)}" target="_blank" rel="noopener noreferrer">🧭 Cómo llegar (Mapas) ↗</a>` : "",
+    directions?.google ? `<a class="secondary-button" href="${escapeHtml(directions.google)}" target="_blank" rel="noopener noreferrer">Cómo llegar (Google) ↗</a>` : ""
+  ].join("");
+  const clubLinks = [event.home.name, event.away.name].flatMap(name => {
+    const anthem = clubAnthemLink(name); const academy = academyAndWomensLinks(name);
+    const out = [];
+    if (anthem?.url) out.push(linkBtn(anthem, `🎵 Himno/ambiente · ${name}`));
+    (Array.isArray(academy) ? academy : academy?.links || []).forEach(l => out.push(linkBtn(l, l.label)));
+    return out;
+  }).join("");
+  const saved = hasSavedItem(state.savedItems, { type: "partido", event });
+  const visited = event.venue ? hasStadiumVisit(state.stadiumVisits, { stadium: event.venue, event }) : false;
+  const actions = quickActionsForEvent(event, { isSaved: saved }).filter(a => a.enabled).map(a =>
+    `<button class="secondary-button" type="button" data-quick="${escapeHtml(a.id)}" data-quick-event="${escapeHtml(event.providerId + ":" + event.id)}">${escapeHtml(a.label)}</button>`).join("");
+  return `<div class="event-extras">
+    <section class="event-analysis-block"><h3>Racha y forma (ventana cargada)</h3>
+      <p>${escapeHtml(event.home.name)} ${streakChips(homeStreak)}</p><p>${escapeHtml(event.away.name)} ${streakChips(awayStreak)}</p>
+      ${splitLine(event.home.name, homeSplits)}${splitLine(event.away.name, awaySplits)}</section>
+    <section class="event-analysis-block"><h3>Ficha del partido</h3>
+      <p>Árbitro: ${referee ? escapeHtml(referee.name || referee) : "la fuente no lo ha anunciado todavía."}</p>
+      <p>Alineaciones: ${lineups ? "disponibles arriba si la fuente las trae." : "la fuente aún no las facilita; no se inventan."}</p>
+      <p>Sancionados/lesionados: ${unavailable ? "constan en la fuente." : "la fuente no los publica para este partido."}</p>
+      <p>Plantilla con dorsales: ${squads ? "disponible en la fuente." : "la fuente no la facilita aquí."}</p>
+      ${stats.length ? `<p>Estadísticas: ${stats.map(s => `${escapeHtml(s.label)} ${escapeHtml(s.home ?? "–")}-${escapeHtml(s.away ?? "–")}`).join(" · ")}</p>` : "<p>Posesión/tiros: la fuente no los facilita para este partido.</p>"}
+      ${coords ? `<div class="share-actions"><button class="secondary-button" type="button" data-weather="${escapeHtml(event.providerId + ":" + event.id)}">🌤 Tiempo en el estadio</button></div>${weather ? `<p>${escapeHtml(weather)}</p>` : ""}` : "<p>Tiempo en el estadio: sin coordenadas del estadio en la fuente, no se estima.</p>"}
+    </section>
+    ${links || clubLinks ? `<section class="event-analysis-block"><h3>Enlaces oficiales</h3><div class="share-actions">${links}${clubLinks}</div><p class="sports-hint">Solo webs oficiales verificadas; sin reventa. ${escapeHtml(NULL_LINK_NOTE || "")}</p></section>` : ""}
+    <section class="event-analysis-block"><h3>Acciones rápidas</h3><div class="share-actions">${actions}
+      <button class="secondary-button" type="button" data-save-event="${escapeHtml(event.providerId + ":" + event.id)}">${saved ? "★ Guardado" : "☆ Guardar partido"}</button>
+      ${event.venue ? `<button class="secondary-button" type="button" data-visit="${escapeHtml(event.providerId + ":" + event.id)}">${visited ? "🏟 Estuviste allí ✓" : "🏟 Estuve allí"}</button>` : ""}
+    </div><p class="sports-hint">Mantén pulsado un partido en la lista para abrir estas acciones.</p></section>
+  </div>`;
+}
+function teamSearchMarkup() {
+  const query = state.teamSearchQuery || "";
+  const results = query.trim().length >= 2 ? searchTeams(allEvents(), query, { limit: 12 }) : [];
+  const rows = results.map(team => {
+    const followed = state.favorites.some(f => f.type === "team" && normalizedName(f.name) === normalizedName(team.name));
+    return `<div class="favorite-row"><strong>${team.crestUrl || team.logoUrl ? `<img class="crest-img" src="${escapeHtml(team.crestUrl || team.logoUrl)}" alt="" data-hide-on-error>` : ""}${escapeHtml(team.name)}</strong><small>${escapeHtml((team.competitions || []).join(", "))} · ${team.matchCount ?? team.matches ?? ""} partido(s) en ventana</small><button class="secondary-button" type="button" data-follow-team="${escapeHtml(team.name)}">${followed ? "★ Siguiendo" : "☆ Seguir"}</button></div>`;
+  }).join("");
+  return `<section class="section-block"><div class="section-heading"><div><p class="eyebrow">DESDE LA AGENDA CARGADA</p><h2>Buscar equipo y seguirlo</h2></div></div>
+    <form id="team-search-form" class="sports-search-form"><label class="search-input-wrap">Equipo<input id="team-search-query" value="${escapeHtml(query)}" placeholder="Ej. Málaga, Unicaja, Cádiz" autocomplete="off"></label><button class="primary-button search-submit" type="submit">Buscar</button></form>
+    ${query.trim().length >= 2 ? (rows || '<p class="sports-hint">Ningún equipo con ese nombre en la ventana cargada.</p>') : '<p class="sports-hint">Busca entre los equipos de los partidos ya cargados y síguelos con un toque.</p>'}</section>`;
+}
+function monthCalendarMarkup() {
+  const base = new Date(); base.setMonth(base.getMonth() + (state.monthOffset || 0));
+  const cal = monthCalendar(allEvents(), { year: base.getFullYear(), month: base.getMonth() + 1, favorites: state.favorites, favoriteCompetitions: state.favCompetitions, teamName: state.onlyTeam ? state.onlyTeamName : null });
+  const cells = cal.calendar?.cells || cal.cells || [];
+  const title = base.toLocaleDateString("es-ES", { month: "long", year: "numeric" });
+  return `<section class="section-block"><div class="section-heading"><div><p class="eyebrow">CALENDARIO MENSUAL</p><h2>${escapeHtml(title)}</h2></div>
+    <span><button class="secondary-button" type="button" data-month="-1" aria-label="Mes anterior">‹</button> <button class="secondary-button" type="button" data-month="1" aria-label="Mes siguiente">›</button></span></div>
+    <div class="month-grid month-head">${["L", "M", "X", "J", "V", "S", "D"].map(d => `<span>${d}</span>`).join("")}</div>
+    <div class="month-grid">${cells.map(c => `<span class="month-cell${c.inMonth ? "" : " out"}${c.isToday ? " today" : ""}${c.hasFavorite ? " fav" : ""}" title="${c.favoriteCount || 0} de favoritos">${c.day}${c.hasFavorite ? `<i>${c.favoriteCount}</i>` : ""}</span>`).join("")}</div>
+    <p class="sports-hint">Días marcados: partidos de tus favoritos en la ventana cargada.</p></section>`;
+}
+function porraExtrasMarkup() {
+  const byKey = eventsByKey();
+  const history = porraHistory(state.porra, byKey);
+  const ranking = monthlyPorraRanking(state.porra, byKey);
+  const share = buildPorraShare(state.porra, byKey);
+  const series = history.chartSeries || [];
+  const bars = series.length ? `<div class="porra-chart">${series.map(s => `<div class="porra-bar-row"><span>${escapeHtml(s.label || s.month || "")}</span><div class="porra-bar"><i data-bar-width="${s.barPercent ?? 0}"></i></div><strong>${s.points ?? 0} pts</strong></div>`).join("")}</div>` : '<p class="sports-hint">Aún no hay porras resueltas para la gráfica.</p>';
+  const months = (ranking.ranking || []).map(r => `<div class="favorite-row"><strong>${r.isBestMonth ? "🏆 " : ""}${escapeHtml(r.label || r.month)}</strong><small>${r.points} pts · ${r.exact} exactos · ${r.sign} signos · ${r.accuracyPercent ?? "–"}% acierto</small></div>`).join("");
+  return `<section class="section-block"><div class="section-heading"><h2>Historial de tu porra</h2></div>${bars}${months}
+    ${share.count ? `<div class="share-actions"><a class="secondary-button" href="${escapeHtml(share.url)}" target="_blank" rel="noopener noreferrer">Compartir porra por WhatsApp ↗</a></div><p class="sports-hint">Se comparten ${share.count} pronóstico(s) de partidos próximos; revísalos en WhatsApp antes de enviar.</p>` : '<p class="sports-hint">Haz una porra en un partido próximo para compartirla por WhatsApp.</p>'}</section>`;
+}
+function quizStreakMarkup() {
+  const cal = buildQuizStreakCalendar(state.quizHistory, {});
+  const streaks = quizStreaks(state.quizHistory, {});
+  const cells = cal.calendar?.cells || cal.cells || [];
+  return `<section class="section-block"><div class="section-heading"><h2>Racha del quiz diario</h2><span class="section-note">${streaks.currentStreak ?? 0} DÍAS</span></div>
+    <p class="sports-hint">Racha actual: <strong>${streaks.currentStreak ?? 0}</strong> · Mejor racha: <strong>${streaks.bestStreak ?? 0}</strong></p>
+    <div class="month-grid">${cells.map(c => `<span class="month-cell quiz-${escapeHtml(c.state || "sin-jugar")}">${c.day}</span>`).join("")}</div>
+    <p class="sports-hint">Verde: acierto · Rojo: fallo · Gris: sin jugar.</p></section>`;
+}
+function seasonSummaryMarkup() {
+  const summary = buildSeasonSummary({ porra: state.porra, events: byKeyEventsList(), quizHistory: state.quizHistory, favorites: state.favorites, favoriteCompetitions: state.favCompetitions, today: localDayISO() });
+  const crests = followedTeamCrests(state.favorites, allEvents());
+  const visits = stadiumVisitStats(state.stadiumVisits);
+  return `<section class="section-block"><div class="section-heading"><div><p class="eyebrow">TU TEMPORADA EN MI-TV</p><h2>Tu resumen</h2></div></div>
+    <p class="sports-hint">Porra: <strong>${summary.porra?.points ?? 0} pts</strong> (${summary.porra?.accuracyPercent ?? "–"}% acierto) · Quiz: <strong>${summary.quiz?.correct ?? 0}/${summary.quiz?.played ?? 0}</strong> · Mejor racha: <strong>${summary.bestStreak?.value ?? 0}</strong> · Sigues ${summary.followed?.teamCount ?? state.favorites.filter(f => f.type === "team").length} equipo(s) y ${summary.followed?.competitionCount ?? state.favCompetitions.length} competición(es).</p>
+    ${crests.length ? `<div class="crest-row">${crests.map(c => c.hasCrest && c.crestUrl ? `<img class="crest-img big" src="${escapeHtml(c.crestUrl)}" alt="${escapeHtml(c.name)}" title="${escapeHtml(c.name)}" data-hide-on-error>` : `<span class="crest-initial" title="${escapeHtml(c.name)}">${escapeHtml(c.initial || "?")}</span>`).join("")}</div><p class="sports-hint">Escudos de tus equipos seguidos; si la fuente no trae escudo, se muestra la inicial.</p>` : ""}
+    <p class="sports-hint">Estadios visitados: <strong>${visits.distinctStadiums ?? 0}</strong>${visits.stadiums?.length ? " · " + visits.stadiums.map(s => escapeHtml(s.stadium || s.name)).join(", ") : " — marca «Estuve allí» en la ficha de un partido."}</p></section>`;
+}
+function byKeyEventsList() { return eventsByKey(); }
+function savedMarkup() {
+  const items = listSavedItems(state.savedItems);
+  return `<section class="section-block"><div class="section-heading"><h2>Guardados</h2><span class="section-note">${items.length}</span></div>
+    ${items.length ? items.map(item => `<div class="favorite-row"><strong>${item.type === "noticia" ? "📰" : "⚽"} ${escapeHtml(item.title)}</strong><small>${item.url ? `<a href="${escapeHtml(item.url)}" target="_blank" rel="noopener noreferrer">Abrir ↗</a>` : escapeHtml(item.subtitle || "")}</small><button class="secondary-button" type="button" data-unsave="${escapeHtml(item.id)}">Quitar</button></div>`).join("") : '<p class="sports-hint">Guarda partidos y noticias con ☆ para verlos aquí.</p>'}</section>`;
+}
+function backupMarkup() {
+  return `<section class="section-block"><div class="section-heading"><h2>Copia de tus datos</h2></div>
+    <p class="sports-hint">Exporta tus favoritos, porras, quiz, guardados y ajustes a un archivo local, o importa una copia anterior. Todo queda en tu dispositivo.</p>
+    <div class="share-actions"><button class="secondary-button" type="button" id="backup-export">⬇ Exportar copia</button>
+    <label class="secondary-button file-label">⬆ Importar copia<input id="backup-import" type="file" accept="application/json,.json" hidden></label>
+    <button class="secondary-button" type="button" id="export-favorites-ics">📅 Agenda de favoritos a Apple Calendar</button></div>
+    ${state.backupMsg ? `<p class="sports-hint">${escapeHtml(state.backupMsg)}</p>` : ""}</section>`;
+}
+function appearanceExtrasMarkup() {
+  return `<section class="section-block"><div class="section-heading"><h2>Apariencia y avisos</h2></div>
+    <p class="sports-hint">Tema automático: claro de día y oscuro de noche, según la hora de tu dispositivo.</p>
+    <div class="share-actions">
+      <button class="secondary-button" type="button" data-theme-mode="auto" aria-pressed="${state.themeMode === "auto"}">🕐 Automático</button>
+      <button class="secondary-button" type="button" data-theme-mode="dark" aria-pressed="${state.themeMode === "dark"}">🌙 Oscuro</button>
+      <button class="secondary-button" type="button" data-theme-mode="light" aria-pressed="${state.themeMode === "light"}">☀️ Claro</button>
+      <button class="secondary-button" type="button" data-text-size="normal" aria-pressed="${state.textSize === "normal"}">Texto normal</button>
+      <button class="secondary-button" type="button" data-text-size="large" aria-pressed="${state.textSize === "large"}">Texto grande</button>
+      <button class="secondary-button" type="button" id="night-mode" aria-pressed="${state.nightMode}">🌃 Modo noche de partido ${state.nightMode ? "ON" : "OFF"}</button>
+      <button class="secondary-button" type="button" id="vibrate-toggle" aria-pressed="${state.vibrateOnGoal}">📳 Vibración al gol ${state.vibrateOnGoal ? "ON" : "OFF"}</button>
+    </div>
+    <p class="sports-hint">Modo noche: pantalla atenuada para el sofá. Vibración: solo si tu iPhone/navegador lo permite y con la app abierta.</p>
+    <label class="free-filter"><input type="checkbox" id="only-team" ${state.onlyTeam ? "checked" : ""}> Modo «solo mi equipo» (${escapeHtml(state.onlyTeamName)}) en agenda y noticias</label>
+  </section>`;
+}
+function moreExtrasMarkup() {
+  return appearanceExtrasMarkup() + seasonSummaryMarkup() + porraExtrasMarkup() + quizStreakMarkup() + monthCalendarMarkup() + savedMarkup() + backupMarkup();
+}
+function applyThemeMode() {
+  if (state.themeMode === "auto") {
+    const hour = new Date().getHours();
+    state.theme = hour >= 8 && hour < 20 ? "light" : "dark";
+  } else state.theme = state.themeMode;
+}
+function downloadTextFile(filename, text, type) {
+  const blob = new Blob([text], { type });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url; link.download = filename;
+  document.body.appendChild(link); link.click(); link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 4000);
+}
+function bindExtras(app) {
+  app.querySelector("#team-search-form")?.addEventListener("submit", e => { e.preventDefault(); state.teamSearchQuery = app.querySelector("#team-search-query")?.value || ""; render(); });
+  app.querySelectorAll("[data-follow-team]").forEach(b => b.addEventListener("click", () => {
+    const name = b.dataset.followTeam;
+    const exists = state.favorites.some(f => f.type === "team" && normalizedName(f.name) === normalizedName(name));
+    state.favorites = exists ? state.favorites.filter(f => !(f.type === "team" && normalizedName(f.name) === normalizedName(name)))
+      : [...state.favorites, { key: "team:local:" + normalizedName(name), id: "local:" + normalizedName(name), type: "team", name }];
+    setFavorites(state.favorites); render();
+  }));
+  app.querySelectorAll("[data-save-event]").forEach(b => b.addEventListener("click", () => {
+    const event = findEventByKey(b.dataset.saveEvent); if (!event) return;
+    state.savedItems = toggleSavedItem(state.savedItems, { type: "partido", event, title: event.home?.name && event.away?.name ? `${event.home.name} vs ${event.away.name}` : event.title, subtitle: event.competition || "" });
+    saveLocal(SAVED_ITEMS_KEY, state.savedItems); render();
+  }));
+  app.querySelectorAll("[data-save-news]").forEach(b => b.addEventListener("click", () => {
+    state.savedItems = toggleSavedItem(state.savedItems, { type: "noticia", title: b.dataset.saveNewsTitle, url: b.dataset.saveNews });
+    saveLocal(SAVED_ITEMS_KEY, state.savedItems); render();
+  }));
+  app.querySelectorAll("[data-unsave]").forEach(b => b.addEventListener("click", () => {
+    state.savedItems = removeSavedItem(state.savedItems, b.dataset.unsave);
+    saveLocal(SAVED_ITEMS_KEY, state.savedItems); render();
+  }));
+  app.querySelectorAll("[data-visit]").forEach(b => b.addEventListener("click", () => {
+    const event = findEventByKey(b.dataset.visit); if (!event?.venue) return;
+    try {
+      state.stadiumVisits = hasStadiumVisit(state.stadiumVisits, { stadium: event.venue, event })
+        ? removeStadiumVisit(state.stadiumVisits, { stadium: event.venue, event })
+        : addStadiumVisit(state.stadiumVisits, { stadium: event.venue, event, date: event.eventDate || localDayISO() });
+      saveLocal(STADIUM_VISITS_KEY, state.stadiumVisits);
+    } catch (error) { state.backupMsg = error.message; }
+    render();
+  }));
+  app.querySelectorAll("[data-weather]").forEach(b => b.addEventListener("click", async () => {
+    const event = findEventByKey(b.dataset.weather); if (!event) return;
+    const key = b.dataset.weather;
+    state.weatherByEvent[key] = "Consultando el tiempo…"; render();
+    try {
+      const url = buildOpenMeteoUrl(event, event.startTime);
+      if (!url) throw new Error("Sin coordenadas del estadio en la fuente.");
+      const response = await fetch(url);
+      if (!response.ok) throw new Error("Open-Meteo no respondió (HTTP " + response.status + ").");
+      const parsed = parseOpenMeteoForKickoff(await response.json(), event.startTime);
+      state.weatherByEvent[key] = parsed
+        ? `A la hora del partido: ${parsed.temperature ?? "–"} °C · lluvia ${parsed.precipitationProbability ?? "–"}% · viento ${parsed.windSpeed ?? "–"} km/h (Open-Meteo).`
+        : "Open-Meteo no trae previsión para la hora del partido.";
+    } catch (error) { state.weatherByEvent[key] = "No se pudo consultar el tiempo: " + error.message; }
+    render();
+  }));
+  app.querySelectorAll("[data-quick]").forEach(b => b.addEventListener("click", () => {
+    const key = b.dataset.quickEvent, action = b.dataset.quick, event = findEventByKey(key);
+    if (!event) return;
+    if (action === "calendario") app.querySelector(`[data-ics="${CSS.escape(key)}"]`)?.click();
+    else if (action === "compartir") app.querySelector(`[data-whatsapp="${CSS.escape(key)}"]`)?.click();
+    else if (action === "guardar" || action === "quitar-guardado") app.querySelector(`[data-save-event="${CSS.escape(key)}"]`)?.click();
+    else if (action === "seguir" || action === "dejar-de-seguir") { const name = event.home?.name; if (name) { state.teamSearchQuery = name; } render(); }
+    else { state.expandedEvent = key; render(); }
+  }));
+  app.querySelectorAll("[data-event]").forEach(button => {
+    let timer = null;
+    button.addEventListener("pointerdown", () => { timer = setTimeout(() => { state.expandedEvent = button.dataset.event; render(); }, 550); });
+    ["pointerup", "pointerleave", "pointercancel"].forEach(ev => button.addEventListener(ev, () => clearTimeout(timer)));
+  });
+  app.querySelectorAll("[data-month]").forEach(b => b.addEventListener("click", () => { state.monthOffset = (state.monthOffset || 0) + Number(b.dataset.month); render(); }));
+  app.querySelectorAll("[data-theme-mode]").forEach(b => b.addEventListener("click", () => {
+    state.themeMode = b.dataset.themeMode; saveLocal("mi-tv-theme-mode", state.themeMode); applyThemeMode(); render();
+  }));
+  app.querySelector("#night-mode")?.addEventListener("click", () => { state.nightMode = !state.nightMode; saveLocal("mi-tv-night-mode", state.nightMode); render(); });
+  app.querySelector("#vibrate-toggle")?.addEventListener("click", () => { state.vibrateOnGoal = !state.vibrateOnGoal; saveLocal("mi-tv-vibrate", state.vibrateOnGoal); render(); });
+  app.querySelector("#only-team")?.addEventListener("change", e => { state.onlyTeam = e.target.checked; saveLocal("mi-tv-only-team", state.onlyTeam); render(); });
+  app.querySelector("#stakes-only")?.addEventListener("change", e => { state.stakesOnly = e.target.checked; render(); });
+  app.querySelectorAll("[data-collapse-yesterday]").forEach(b => b.addEventListener("click", () => {
+    const id = b.dataset.collapseYesterday;
+    state.collapsedYesterday = state.collapsedYesterday.includes(id) ? state.collapsedYesterday.filter(x => x !== id) : [...state.collapsedYesterday, id];
+    render();
+  }));
+  app.querySelectorAll("[data-news-filter]").forEach(b => b.addEventListener("click", () => { state.newsFilter = b.dataset.newsFilter; render(); }));
+  app.querySelector("#reading-toggle")?.addEventListener("click", () => { state.readingMode = !state.readingMode; saveLocal("mi-tv-reading", state.readingMode); render(); });
+  app.querySelector("#backup-export")?.addEventListener("click", () => {
+    try {
+      const text = serializeBackup({ favorites: state.favorites, favoriteCompetitions: state.favCompetitions, porra: state.porra, quizAnswer: state.quizAnswer, quizHistory: state.quizHistory, savedItems: state.savedItems, stadiumVisits: state.stadiumVisits, settings: { theme: state.theme, textSize: state.textSize, homeOrder: state.homeOrder, alertsEnabled: state.alertsEnabled } });
+      downloadTextFile("mi-tv-copia.json", text, "application/json;charset=utf-8");
+      state.backupMsg = "Copia exportada: guárdala donde quieras; contiene solo tus datos locales de Mi-TV.";
+    } catch (error) { state.backupMsg = "No se pudo exportar: " + error.message; }
+    render();
+  });
+  app.querySelector("#backup-import")?.addEventListener("change", async e => {
+    const file = e.target.files?.[0]; if (!file) return;
+    try {
+      const data = importBackup(await file.text());
+      state.favorites = data.favorites || []; setFavorites(state.favorites);
+      state.favCompetitions = data.favoriteCompetitions || []; saveLocal("mi-tv-fav-competitions", state.favCompetitions);
+      state.porra = data.porra || {}; saveLocal("mi-tv-porra", state.porra);
+      state.quizHistory = data.quizHistory || []; saveLocal(QUIZ_HISTORY_KEY, state.quizHistory);
+      state.savedItems = data.savedItems || []; saveLocal(SAVED_ITEMS_KEY, state.savedItems);
+      state.stadiumVisits = data.stadiumVisits || []; saveLocal(STADIUM_VISITS_KEY, state.stadiumVisits);
+      if (data.settings?.homeOrder) { state.homeOrder = normalizeHomeOrder(data.settings.homeOrder); saveLocal("mi-tv-home-order", state.homeOrder); }
+      if (data.settings?.textSize) { state.textSize = data.settings.textSize; saveLocal("mi-tv-text-size", state.textSize); }
+      state.backupMsg = "Copia importada correctamente.";
+    } catch (error) { state.backupMsg = error.message || "Copia no válida; no se ha aplicado nada."; }
+    render();
+  });
+  app.querySelector("#export-favorites-ics")?.addEventListener("click", () => {
+    const result = buildFavoritesIcs(allEvents(), { favorites: state.favorites, favoriteCompetitions: state.favCompetitions, watchOptionsFor: e => getWatchOptions(e) });
+    if (result.ics) { downloadTextFile(result.filename || "mi-tv-favoritos.ics", result.ics, "text/calendar;charset=utf-8"); state.backupMsg = result.message || `Agenda exportada con ${result.count} partido(s).`; }
+    else state.backupMsg = result.message || "Sin partidos próximos de favoritos con hora confirmada para exportar.";
+    render();
+  });
+  app.querySelector("#compare-a")?.addEventListener("change", e => { state.compareA = e.target.value; render(); });
+  app.querySelector("#compare-b")?.addEventListener("change", e => { state.compareB = e.target.value; render(); });
+  app.querySelector("#leaders-team")?.addEventListener("change", e => { state.leadersTeam = e.target.value; render(); });
+}
+function checkGoalAndFreeAlerts(previousEvents, currentEvents) {
+  const goals = detectGoalAlerts(previousEvents, currentEvents, { favorites: state.favorites, favoriteCompetitions: state.favCompetitions, emittedIds: state.goalAlertedIds });
+  for (const goal of goals) {
+    pushMatchToast({ dedupeKey: goal.id, type: "score", title: goal.title || "¡Gol!", home: goal.home, away: goal.away, score: goal.score, competition: goal.competition });
+    if (state.vibrateOnGoal && navigator.vibrate) navigator.vibrate([120, 60, 120]);
+    if (state.alertsEnabled) deliverAlert("Mi TV · ¡Gol!", goal.text || goal.title || "Gol de tu equipo", goal.id);
+    state.goalAlertedIds = [...state.goalAlertedIds, goal.id];
+  }
+  saveLocal("mi-tv-goal-alerted", state.goalAlertedIds.slice(-200));
+  const free = freeMatchAlerts(currentEvents, e => getWatchOptions(e), { emittedIds: state.freeAlertedIds });
+  for (const alert of free) {
+    pushMatchToast({ dedupeKey: alert.id, type: "score", title: "Partido en abierto confirmado", home: alert.home, away: alert.away, competition: alert.competition });
+    if (state.alertsEnabled) deliverAlert("Mi TV · partido en abierto", alert.text || "Hay un partido gratis confirmado en España", alert.id);
+    state.freeAlertedIds = [...state.freeAlertedIds, alert.id];
+  }
+  saveLocal("mi-tv-free-alerted", state.freeAlertedIds.slice(-200));
+}
+
 render();
 refreshSports();
 refreshNews();
