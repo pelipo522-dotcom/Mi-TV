@@ -17,6 +17,7 @@ import { ESPN_STATS_COMPETITIONS, fetchEspnStandings, fetchEspnLeaders } from ".
 import { buildEventIcs, buildWhatsAppText, buildWhatsAppUrl, countdownLabel } from "./features/share/event-share.js";
 import { eventsForDay, yesterdayResults, lastRoundByCompetition, filterFreeInSpain, localDayISO } from "./features/agenda/today-model.js";
 import { getWatchOptions } from "./features/watch/watch-options.js";
+import { nextMatchPerFavorite, teamCalendar, headToHead, freeMatchesThisWeek, dailyQuiz, settlePrediction, porraStats, toggleFavoriteCompetition, normalizeHomeOrder, moveHomeBlock, normalizedName } from "./features/extras/extras-model.js";
 import {
   RADIO_FAVORITES_KEY, RADIO_RECENTS_KEY, VIDEO_VOLUME_KEY, RADIO_VOLUME_KEY,
   readPlaybackMode, savePlaybackMode, readLastRadioId, readRadioDelay, saveRadioDelay,
@@ -68,6 +69,11 @@ const state = {
   shareError: null,
   theme: (() => { try { return localStorage.getItem("mi-tv-theme") === "light" ? "light" : "dark"; } catch { return "dark"; } })(),
   textSize: (() => { try { return localStorage.getItem("mi-tv-text-size") === "large" ? "large" : "normal"; } catch { return "normal"; } })(),
+  homeOrder: (() => { try { return normalizeHomeOrder(JSON.parse(localStorage.getItem("mi-tv-home-order") || "[]")); } catch { return normalizeHomeOrder([]); } })(),
+  favCompetitions: (() => { try { return JSON.parse(localStorage.getItem("mi-tv-fav-competitions") || "[]"); } catch { return []; } })(),
+  porra: (() => { try { return JSON.parse(localStorage.getItem("mi-tv-porra") || "{}"); } catch { return {}; } })(),
+  quizAnswer: (() => { try { return JSON.parse(localStorage.getItem("mi-tv-quiz") || "null"); } catch { return null; } })(),
+  stadiumEventKey: null,
   expandedEvent:null,searchType:"team",searchQuery:"",searchSport:"all",searchLoading:false,searchError:null,searchResult:null,profileResult:null,profileLoading:false,profileError:null,competitionResult:null,competitionLoading:false,competitionError:null,competitionAnalyticsTeamId:null,comparisonSelection:[],comparisonResult:null,comparisonLoading:false,comparisonError:null,favorites:getFavorites(),alertsEnabled:getAlertSetting(),alertedEventKeys:getAlerted(),alertSnapshot:getAlertSnapshot(),matchToastedKeys:getMatchToasted(),matchToasts:[],alertError:null,watchQuery:"",watchSport:"all",watchTab:"video",iptvImportedChannels:[],iptvImportError:"",iptvRejectedCount:0,iptvLoadingId:"",iptvLoadedName:"",playbackMode:readPlaybackMode(),videoUrl:"",radioUrl:"",radioDelaySeconds:readRadioDelay(),selectedRadioSource:null,showRadioPortal:false,playbackError:"",playerEventKey:"",playerMatchCheckedAt:null,playerMatchRefreshState:"idle"
 };
 const restoredRadioId=readLastRadioId();
@@ -178,7 +184,7 @@ function eventMarkup(event) {
     </div>
     ${watchOptionsMarkup(event)}
     ${eventShareMarkup(event)}
-    ${eventAnalysisMarkup(event)}` : "";
+    ${eventAnalysisMarkup(event)}${eventExtrasMarkup(event)}` : "";
   return `
     <article class="event-card">
       <button class="event-toggle" type="button" data-event="${escapeHtml(event.providerId + ":" + event.id)}" aria-expanded="${isExpanded}">
@@ -254,6 +260,59 @@ function homeHighlightsMarkup() {
   });
   if (!highlights.length) return resultsMarkup(6);
   return highlights.map(eventMarkup).join("");
+}
+
+function saveLocal(key, value) { try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* se declara en Más si no se guarda */ } }
+function favoritesBlockMarkup() {
+  const teams = state.favorites.filter(f => f.type === "team");
+  if (!teams.length) return `<section class="section-block"><div class="section-heading"><div><p class="eyebrow">TUS EQUIPOS</p><h2>Próximo partido de tus favoritos</h2></div></div><p class="sports-hint">Añade equipos desde Buscar y aquí verás su próximo partido con la cuenta atrás.</p></section>`;
+  const rows = nextMatchPerFavorite(state.sportsResult?.events || [], state.favorites).map(({ favorite, event }) => {
+    if (!event) return `<div class="favorite-row"><strong>${escapeHtml(favorite.name)}</strong><small>Sin próximo partido en la ventana cargada</small></div>`;
+    const cal = teamCalendar(state.sportsResult?.events || [], favorite.name).filter(e => ["scheduled","live"].includes(e.status)).length;
+    return `<div class="favorite-next"><strong>${escapeHtml(favorite.name)}</strong><span>${escapeHtml(event.home?.name || "")} vs ${escapeHtml(event.away?.name || "")}</span><small>${escapeHtml(event.competition || "")} · ${event.startTime ? escapeHtml(formatDate(event.startTime, {time:true})) : "Hora no disponible"} · ⏳ ${escapeHtml(countdownLabel(event))} · ${cal} partido(s) en la ventana cargada</small></div>`;
+  }).join("");
+  return `<section class="section-block"><div class="section-heading"><div><p class="eyebrow">TUS EQUIPOS</p><h2>Próximo partido de tus favoritos</h2></div></div>${rows}<p class="agenda-disclaimer">Calendario según la ventana de datos cargada (unos 30 días); no es la temporada completa si la fuente no la trae.</p></section>`;
+}
+function freeBlockMarkup() {
+  const free = freeMatchesThisWeek(state.sportsResult?.events || [], e => getWatchOptions(e));
+  const body = free.length ? free.slice(0, 5).map(eventMarkup).join("")
+    : '<p class="sports-hint">Esta semana no consta ningún partido gratis <strong>confirmado</strong> en España según «Dónde verlo». El partido en abierto de LaLiga lo elige DAZN cada jornada y no se promete hasta confirmarlo.</p>';
+  return `<section class="section-block"><div class="section-heading"><div><p class="eyebrow">EN ABIERTO</p><h2>Gratis confirmado esta semana</h2></div><span class="section-note">${free.length}</span></div>${body}</section>`;
+}
+function quizBlockMarkup() {
+  const quiz = dailyQuiz(localDayISO());
+  const answered = state.quizAnswer && state.quizAnswer.day === localDayISO() ? state.quizAnswer : null;
+  const options = quiz.options.map((option, i) => {
+    const mark = answered ? (i === quiz.answer ? " ✓" : (i === answered.choice ? " ✗" : "")) : "";
+    return `<button class="secondary-button quiz-option" type="button" data-quiz="${i}" ${answered ? "disabled" : ""}>${escapeHtml(option)}${mark}</button>`;
+  }).join("");
+  const result = answered ? `<p class="sports-hint">${answered.choice === quiz.answer ? "¡Correcto!" : "No era esa."} ${escapeHtml(quiz.why)} Mañana, otra pregunta.</p>` : "";
+  return `<section class="section-block"><div class="section-heading"><div><p class="eyebrow">QUIZ DIARIO</p><h2>Pregunta deportiva de hoy</h2></div></div><p class="quiz-question">${escapeHtml(quiz.q)}</p><div class="quiz-options">${options}</div>${result}</section>`;
+}
+function eventExtrasMarkup(event) {
+  const key = event.providerId + ":" + event.id;
+  const h2h = headToHead(state.sportsResult?.events || [], event);
+  const h2hMarkup = h2h.length
+    ? `<section class="event-analysis-block"><h3>Enfrentamientos previos (ventana cargada)</h3>${h2h.slice(0,5).map(e => `<p>${escapeHtml(e.home.name)} ${escapeHtml(e.score.home)}-${escapeHtml(e.score.away)} ${escapeHtml(e.away.name)} <small>· ${escapeHtml(e.competition || "")}${e.startTime ? " · " + escapeHtml(formatDate(e.startTime)) : ""}</small></p>`).join("")}</section>`
+    : '<section class="event-analysis-block"><h3>Enfrentamientos previos</h3><p class="sports-hint">Sin enfrentamientos finalizados entre ambos en la ventana cargada; no se inventa historial.</p></section>';
+  const venueMarkup = `<section class="event-analysis-block"><h3>Estadio</h3><p>${event.venue ? escapeHtml(event.venue) : "La fuente no facilita el estadio de este partido."}${event.country ? " · " + escapeHtml(event.country) : ""}</p></section>`;
+  const prediction = state.porra[key];
+  const settled = settlePrediction(prediction, event);
+  const porraResult = prediction ? `<p class="sports-hint">Tu porra: ${prediction.home}-${prediction.away} · ${settled.state === "pendiente" ? "pendiente del resultado final" : settled.state === "exacto" ? "¡resultado exacto! +3 puntos" : settled.state === "signo" ? "acertaste el signo +1 punto" : "sin acierto"}</p>` : "";
+  const porraForm = event.home?.name && event.away?.name && event.status !== "finished"
+    ? `<form class="porra-form" data-porra-form="${escapeHtml(key)}"><label>${escapeHtml(event.home.name)} <input name="home" type="number" min="0" max="99" inputmode="numeric" required value="${prediction ? prediction.home : ""}"></label><label>${escapeHtml(event.away.name)} <input name="away" type="number" min="0" max="99" inputmode="numeric" required value="${prediction ? prediction.away : ""}"></label><button class="secondary-button" type="submit">Guardar porra</button></form>`
+    : "";
+  const favComp = event.competition ? `<button class="secondary-button" type="button" data-fav-competition="${escapeHtml(event.competition)}">${state.favCompetitions.some(n => normalizedName(n) === normalizedName(event.competition)) ? "★ Competición favorita" : "☆ Seguir competición"}</button>` : "";
+  const stadium = `<button class="secondary-button" type="button" data-stadium="${escapeHtml(key)}">🏟 Modo estadio</button>`;
+  return `<div class="event-extras">${h2hMarkup}${venueMarkup}<section class="event-analysis-block"><h3>Tu porra</h3>${porraResult}${porraForm}<div class="share-actions">${favComp}${stadium}</div></section></div>`;
+}
+function stadiumOverlayMarkup() {
+  if (!state.stadiumEventKey) return "";
+  const event = findEventByKey(state.stadiumEventKey);
+  if (!event) return "";
+  const score = event.score && (event.score.home !== null || event.score.away !== null)
+    ? `${escapeHtml(event.score.home ?? "–")} - ${escapeHtml(event.score.away ?? "–")}` : "– : –";
+  return `<div class="stadium-overlay" role="dialog" aria-label="Modo estadio"><button class="secondary-button stadium-close" type="button" data-stadium-close>✕ Salir</button><p class="stadium-competition">${escapeHtml(event.competition || "")} · ${escapeHtml(statusLabel(event.status))}</p><div class="stadium-teams"><span>${escapeHtml(event.home?.name || event.title)}</span><strong class="stadium-score">${score}</strong><span>${escapeHtml(event.away?.name || "")}</span></div><p class="stadium-meta">${event.startTime ? escapeHtml(formatDate(event.startTime, {time:true})) : "Hora no disponible"}${event.venue ? " · " + escapeHtml(event.venue) : ""}</p><p class="sports-hint">Marcador según la fuente cargada; actualiza la agenda para refrescarlo.</p></div>`;
 }
 function sportsPanelMarkup() {
   return `
@@ -612,7 +671,6 @@ async function openCompetition(id,season){
 function favoriteClick(key){const item=state.searchResult?.results.find(x=>x.type+":"+x.id===key),exists=state.favorites.some(x=>x.key===key);state.favorites=exists?state.favorites.filter(x=>x.key!==key):item?[...state.favorites,{key,id:item.id,type:item.type,name:item.name}]:state.favorites;setFavorites(state.favorites);render();}
 
 
-function normalizedName(value){return String(value||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim();}
 function eventMatchesFavorite(event){
  const followed=state.favorites.filter(item=>item.type==="team").map(item=>normalizedName(item.name));
  return [event.home?.name,event.away?.name].some(name=>name&&followed.includes(normalizedName(name)));
@@ -708,6 +766,13 @@ function moreView(){
  "<section class=\"section-block\"><div class=\"section-heading\"><h2>Eventos relacionados</h2><span class=\"section-note\">"+matched.length+" EN ESTA CONSULTA</span></div>"+
  (matched.map(event=>"<div class=\"favorite-row\"><strong>"+escapeHtml(event.title)+"</strong><small>"+escapeHtml(event.startTime?formatDate(event.startTime,{time:true}):"Hora no disponible")+"</small></div>").join("")||"<p class=\"sports-hint\">Todavía no hay eventos de tus equipos en los datos consultados.</p>")+
  "<button class=\"secondary-button\" id=\"refresh-alert-events\" type=\"button\">Actualizar agenda ↻</button></section>"+
+ "<section class=\"section-block\"><div class=\"section-heading\"><h2>Orden de Inicio</h2></div>"+
+ "<p class=\"sports-hint\">Sube o baja los bloques de la pantalla de Inicio; se guarda en este dispositivo.</p>"+
+ state.homeOrder.map((block,i)=>"<div class=\"favorite-row\"><strong>"+escapeHtml({favoritos:"Próximo partido de tus favoritos",gratis:"Gratis confirmado esta semana",quiz:"Quiz diario",destacados:"Destacados",noticias:"Titulares"}[block])+"</strong><span><button class=\"secondary-button\" type=\"button\" data-home-move=\""+block+":-1\" "+(i===0?"disabled":"")+">↑</button> <button class=\"secondary-button\" type=\"button\" data-home-move=\""+block+":1\" "+(i===state.homeOrder.length-1?"disabled":"")+">↓</button></span></div>").join("")+"</section>"+
+ "<section class=\"section-block\"><div class=\"section-heading\"><h2>Competiciones que sigues</h2><span class=\"section-note\">"+state.favCompetitions.length+"</span></div>"+
+ (state.favCompetitions.map(name=>"<div class=\"favorite-row\"><strong>★ "+escapeHtml(name)+"</strong><button class=\"secondary-button\" type=\"button\" data-fav-competition=\""+escapeHtml(name)+"\">Dejar de seguir</button></div>").join("")||"<p class=\"sports-hint\">Sigue una competición desde la ficha de cualquier partido.</p>")+"</section>"+
+ "<section class=\"section-block\"><div class=\"section-heading\"><h2>Tu porra</h2></div>"+
+ (()=>{const byKey={};(state.sportsResult?.events||[]).forEach(e=>{byKey[e.providerId+":"+e.id]=e;});const st=porraStats(state.porra,byKey);return "<p class=\"sports-hint\">Puntos: <strong>"+st.points+"</strong> · Exactos: "+st.exact+" · Signo: "+st.sign+" · Fallos: "+st.fail+" · Pendientes: "+st.pending+". Se resuelve solo cuando la fuente trae el resultado final.</p>";})()+"</section>"+
  "<section class=\"section-block\"><div class=\"section-heading\"><h2>Apariencia</h2></div>"+
  "<p class=\"sports-hint\">Tema y tamaño de texto se guardan en este dispositivo.</p>"+
  "<div class=\"share-actions\"><button class=\"secondary-button\" type=\"button\" data-theme=\"dark\" aria-pressed=\""+(state.theme==="dark")+"\">🌙 Oscuro</button>"+
@@ -994,8 +1059,8 @@ function homeView() {
         <button class="primary-button" type="button" data-go="agenda">Explorar agenda <span>→</span></button>
       </div><div class="feature-ball" aria-hidden="true">⚽</div>
     </section>
-    ${sportsPanelMarkup()}
-    ${newsSectionMarkup()}
+    ${state.homeOrder.map(block => block === "favoritos" ? favoritesBlockMarkup() : block === "gratis" ? freeBlockMarkup() : block === "quiz" ? quizBlockMarkup() : block === "noticias" ? newsSectionMarkup() : sportsPanelMarkup()).join("")}
+    ${stadiumOverlayMarkup()}
     <section class="section-block"><div class="section-heading"><div><p class="eyebrow">A TU MANERA</p><h2>Tu deporte, tu centro</h2></div><span class="section-note">MI TV</span></div>
       <div class="quick-grid">
         <button class="quick-card" data-go="agenda"><span class="quick-icon green">▦</span><strong>Agenda</strong><small>Próximos eventos</small></button>
@@ -1554,6 +1619,39 @@ app.querySelector('[data-playback-action="resync-radio"]')?.addEventListener("cl
     state.shareText = "";
     render();
   });
+  app.querySelectorAll("[data-quiz]").forEach(button => button.addEventListener("click", () => {
+    state.quizAnswer = { day: localDayISO(), choice: Number(button.dataset.quiz) };
+    saveLocal("mi-tv-quiz", state.quizAnswer);
+    render();
+  }));
+  app.querySelectorAll("[data-home-move]").forEach(button => button.addEventListener("click", () => {
+    const [block, dir] = button.dataset.homeMove.split(":");
+    state.homeOrder = moveHomeBlock(state.homeOrder, block, Number(dir));
+    saveLocal("mi-tv-home-order", state.homeOrder);
+    render();
+  }));
+  app.querySelectorAll("[data-fav-competition]").forEach(button => button.addEventListener("click", () => {
+    state.favCompetitions = toggleFavoriteCompetition(state.favCompetitions, button.dataset.favCompetition);
+    saveLocal("mi-tv-fav-competitions", state.favCompetitions);
+    render();
+  }));
+  app.querySelectorAll("[data-porra-form]").forEach(form => form.addEventListener("submit", event => {
+    event.preventDefault();
+    const home = Number(form.elements.home.value), away = Number(form.elements.away.value);
+    if (!Number.isInteger(home) || !Number.isInteger(away) || home < 0 || away < 0) return;
+    state.porra = { ...state.porra, [form.dataset.porraForm]: { home, away } };
+    saveLocal("mi-tv-porra", state.porra);
+    render();
+  }));
+  app.querySelectorAll("[data-stadium]").forEach(button => button.addEventListener("click", () => {
+    state.stadiumEventKey = button.dataset.stadium;
+    render();
+  }));
+  app.querySelector("[data-stadium-close]")?.addEventListener("click", () => {
+    state.stadiumEventKey = null;
+    render();
+  });
+
 }
 async function refreshSports() {
   const requestId = ++agendaRequestId;
