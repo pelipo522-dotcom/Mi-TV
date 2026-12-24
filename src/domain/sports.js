@@ -9,6 +9,8 @@ export const SPORTS = Object.freeze([
   "american-football",
   "baseball",
   "hockey",
+  "handball",
+  "mma",
   "other"
 ]);
 
@@ -75,6 +77,7 @@ export function normalizeEvent(raw, providerId = "unknown") {
     providerId,
     sport,
     competition: text(raw.competition) || null,
+    leagueCode: text(raw.leagueCode) || null,
     country: text(raw.country) || null,
     title: text(raw.title) || [home?.name, away?.name].filter(Boolean).join(" vs ") || "Evento sin título",
     home,

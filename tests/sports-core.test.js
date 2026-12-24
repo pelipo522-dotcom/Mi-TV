@@ -201,9 +201,9 @@ test("TheSportsDB filtra por deporte cuando se solicita uno concreto", async () 
     assert.ok(result.events.every(event => event.sport === "basketball"));
     assert.deepEqual(result.events.map(event => event.competition).sort(), ["Euroliga", "Liga ACB"]);
     const football = await theSportsDbProvider.getEvents({ from: "2026-12-13", sport: "football" });
-    // Primera Federación (grupos 1 y 2) sí la cubre TheSportsDB, parcial.
-    assert.equal(football.events.length, 2);
-    assert.deepEqual(football.events.map(event => event.competition).sort(), ["Primera Federación · Grupo 1", "Primera Federación · Grupo 2"]);
+    // Primera Federación y Segunda Federación (5 grupos) vía TheSportsDB, parcial.
+    assert.equal(football.events.length, 7);
+    assert.deepEqual(football.events.map(event => event.competition).sort(), ["Primera Federación · Grupo 1", "Primera Federación · Grupo 2", "Segunda Federación · Grupo 1", "Segunda Federación · Grupo 2", "Segunda Federación · Grupo 3", "Segunda Federación · Grupo 4", "Segunda Federación · Grupo 5"]);
     assert.match(football.attribution.limitation, /Primera Federación/);
   } finally {
     globalThis.fetch = originalFetch;
@@ -626,9 +626,9 @@ test("TheSportsDB pide ACB, Euroliga y Primera Federación por día y liga más 
     const result = await theSportsDbProvider.getEvents({ from: "2026-12-15", to: "2027-01-13", sport: "all" });
     const dayJobs = urls.filter(url => url.pathname.endsWith("eventsday.php"));
     const nextJobs = urls.filter(url => url.pathname.endsWith("eventsnextleague.php"));
-    assert.equal(dayJobs.length, 40); // ACB+Euroliga 12 días + Primera Federación 2 grupos × 8 días
+    assert.equal(dayJobs.length, 66); // ACB+Euroliga 24 + Primera Fed. 16 + ASOBAL 6 + Segunda Fed. 5×4
     assert.equal(nextJobs.length, 5);
-    assert.equal(result.events.length, 45);
+    assert.equal(result.events.length, 71);
     assert.ok(maxActive <= 3);
     assert.equal(result.coverage.complete, true);
     assert.match(result.attribution.limitation, /máximo 3 partidos/);

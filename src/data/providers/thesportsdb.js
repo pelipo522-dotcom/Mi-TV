@@ -22,7 +22,16 @@ const DAY_LEAGUES = [
   // Primera Federación (verificado 2026-12-22): ESPN no la publica;
   // TheSportsDB sí, por grupos, capada a 3 partidos/día/grupo. 8 días
   // para no disparar peticiones (caché de 6 h); cobertura parcial declarada.
-  ...RFEF_THESPORTSDB_DAY_LEAGUES.map(league => ({ ...league, days: 8 }))
+  ...RFEF_THESPORTSDB_DAY_LEAGUES.map(league => ({ ...league, days: 8 })),
+  // 0.8.0 verificado 2026-12-24 en páginas de liga de TheSportsDB:
+  // ASOBAL 4534 y Segunda Federación grupos 1-5 (5087/5089/5090/5091/5092).
+  // Ventanas cortas para no agotar 30 peticiones/min; cap 3/día/liga.
+  { id: 4534, name: "Liga ASOBAL", sport: "handball", days: 6 },
+  { id: 5087, name: "Segunda Federación · Grupo 1", sport: "football", days: 4 },
+  { id: 5089, name: "Segunda Federación · Grupo 2", sport: "football", days: 4 },
+  { id: 5090, name: "Segunda Federación · Grupo 3", sport: "football", days: 4 },
+  { id: 5091, name: "Segunda Federación · Grupo 4", sport: "football", days: 4 },
+  { id: 5092, name: "Segunda Federación · Grupo 5", sport: "football", days: 4 }
 ];
 const NEXT_LEAGUES = [
   { id: 4407, name: "MotoGP", sport: "motogp" },
@@ -79,6 +88,8 @@ function sportOf(event) {
   if (sport.includes("basketball")) return "basketball";
   if (sport.includes("tennis")) return "tennis";
   if (sport.includes("cycling")) return "cycling";
+  if (sport.includes("handball")) return "handball";
+  if (sport.includes("fighting") || sport.includes("mma")) return "mma";
   if (sport.includes("motorsport") || sport.includes("motor")) {
     return /moto.?gp/.test(league) ? "motogp" : "formula1";
   }
@@ -185,7 +196,7 @@ function mapEvent(event, leagueConfig = null) {
 
 export const theSportsDbProvider = {
   id: "thesportsdb",
-  capabilities: ["basketball", "football", "motogp", "cycling", "fixtures", "teams", "leagues"],
+  capabilities: ["basketball", "football", "motogp", "cycling", "handball", "fixtures", "teams", "leagues"],
   async getEvents({ from, to, sport = "all", signal } = {}) {
     // Por liga, no genérico: el eventsday sin liga devuelve solo 3 eventos
     // al día (casi siempre NFL/NCAA) y entierra ACB, Euroliga y el motor.
@@ -233,7 +244,7 @@ export const theSportsDbProvider = {
       return true;
     });
     const limitation = [
-      "ACB y Euroliga: próximos 12 días por día y liga; Primera Federación: próximos 8 días por grupo. La clave gratuita de TheSportsDB devuelve máximo 3 partidos por día y liga/grupo, así que pueden faltar partidos de última hora o de la jornada; cobertura parcial declarada.",
+      "ACB y Euroliga: próximos 12 días; Primera Federación: 8 días por grupo; Liga ASOBAL: 6 días; Segunda Federación (5 grupos): 4 días por grupo. La clave gratuita de TheSportsDB devuelve máximo 3 partidos por día y liga/grupo, así que pueden faltar partidos de la jornada; cobertura parcial declarada.",
       "MotoGP, Moto2, Moto3, WorldSBK y UCI World Tour: solo la próxima cita de cada uno.",
       failedJobs.length ? `No respondieron ${failedJobs.length} de ${jobs.length} consultas (${failedLeagues.join(", ")}); la cobertura es parcial.` : "Todas las consultas respondieron."
     ].join(" ");

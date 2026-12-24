@@ -57,7 +57,8 @@ const LEAGUES = {
     ["soccer", "jpn.1", "J1 League", "Japón"],
     ["soccer", "aus.1", "A-League", "Australia"],
     ["soccer", "bra.2", "Brasileirão Serie B", "Brasil"],
-    ["soccer", "arg.copa", "Copa Argentina", "Argentina"]
+    ["soccer", "arg.copa", "Copa Argentina", "Argentina"],
+    ["soccer", "usa.nwsl", "NWSL femenina", "Estados Unidos"]
   ],
   basketball: [
     ["basketball", "nba", "NBA", "Estados Unidos"],
@@ -75,13 +76,16 @@ const LEAGUES = {
   ],
   golf: [
     ["golf", "pga", "PGA Tour", "Estados Unidos"],
-    ["golf", "eur", "DP World Tour", "Europa"]
+    ["golf", "eur", "DP World Tour", "Europa"],
+    ["golf", "lpga", "LPGA Tour femenino", "Estados Unidos"]
   ],
   // Validados en vivo 2026-12-19 (NFL 62, MLB 0 en parón, NHL 214 eventos
   // en diciembre): mejor por ESPN que por TheSportsDB, que capa a 3/día.
   "american-football": [["football", "nfl", "NFL", "Estados Unidos"]],
   baseball: [["baseball", "mlb", "MLB", "Estados Unidos"]],
-  hockey: [["hockey", "nhl", "NHL", "Estados Unidos"]]
+  hockey: [["hockey", "nhl", "NHL", "Estados Unidos"]],
+  // UFC (0.8.0): ESPN lo publica como mma/ufc; veladas, no liga.
+  mma: [["mma", "ufc", "UFC", "Mundial"]]
 };
 
 function dateOnly(value, fallback = new Date()) {
@@ -195,6 +199,7 @@ function mapEvent(event, league) {
     id: String(event?.id || ""),
     sport: league[0] === "soccer" ? "football" : league[0] === "football" ? "american-football" : league[0],
     competition: league[2],
+    leagueCode: league[1],
     country: league[3],
     title: event?.name || event?.shortName || null,
     home: home?.team ? {
@@ -247,6 +252,7 @@ function mapTennisEvent(event, league) {
         id: String(match.id || `${event.id}-${output.length}`),
         sport: "tennis",
         competition: league[2],
+        leagueCode: league[1],
         country: league[3],
         title: `${tournament}${draw ? " · " + draw : ""}`,
         home: { name: homeName },
@@ -276,6 +282,7 @@ function mapGolfEvent(event, league) {
     id: String(event?.id || ""),
     sport: "golf",
     competition: league[2],
+    leagueCode: league[1],
     country: league[3],
     title: event?.name || league[2],
     home: null,
@@ -313,7 +320,7 @@ async function mapWithConcurrency(items, limit, worker) {
 
 export const espnProvider = {
   id: "espn",
-  capabilities: ["football", "basketball", "tennis", "golf", "american-football", "baseball", "hockey", "fixtures", "results", "public-scoreboards"],
+  capabilities: ["football", "basketball", "tennis", "golf", "american-football", "baseball", "hockey", "mma", "fixtures", "results", "public-scoreboards"],
   async getEvents({ from, to, sport = "all", signal } = {}) {
     const selected = sport === "all"
       ? Object.values(LEAGUES).flat()

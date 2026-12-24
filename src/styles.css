@@ -873,3 +873,23 @@ input,select,textarea{font-size:16px}
 .club-tabs{margin-top:14px}
 .club-table{min-width:0}
 .club-table tr.club-row td{background:rgba(92,180,139,.14);font-weight:700}
+
+/* Tanda 2B: derbi, canales, historial mensual y contraste alto */
+.derby-block { border:1px solid rgba(255,102,117,.45); border-radius:17px; padding:16px; background:linear-gradient(125deg,#2b1620,#152337); }
+.channel-heading { margin:16px 0 6px; font-size:14px; }
+.quiz-bar i { background:#6cb8ff !important; }
+html[data-contrast="alto"] { --muted:#d7e3f2; --line:rgba(255,255,255,.45); }
+html[data-contrast="alto"] body { background:#000; }
+html[data-contrast="alto"] .sports-hint,
+html[data-contrast="alto"] .agenda-disclaimer,
+html[data-contrast="alto"] .muted-copy,
+html[data-contrast="alto"] .section-note { color:#e8f1fc; }
+html[data-contrast="alto"] .event-card,
+html[data-contrast="alto"] .quick-card,
+html[data-contrast="alto"] .section-block { border-color:rgba(255,255,255,.5); }
+html[data-contrast="alto"] a { text-decoration:underline; }
+html[data-contrast="alto"][data-theme="light"] body { background:#fff; }
+html[data-contrast="alto"][data-theme="light"] .sports-hint,
+html[data-contrast="alto"][data-theme="light"] .agenda-disclaimer { color:#0b1524; }
+.monthly-row{grid-template-columns:64px 1fr 76px 1fr 64px}
+@media (max-width:520px){.monthly-row{grid-template-columns:52px 1fr 64px 1fr 54px;font-size:11px}}

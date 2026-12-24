@@ -31,7 +31,7 @@ export function sportLabel(sport) {
   return ({
     football: "Fútbol", basketball: "Baloncesto", tennis: "Tenis",
     formula1: "Fórmula 1", motogp: "MotoGP", cycling: "Ciclismo", golf: "Golf",
-    "american-football": "Fútbol americano", baseball: "Béisbol", hockey: "Hockey hielo", other: "Otros"
+    "american-football": "Fútbol americano", baseball: "Béisbol", hockey: "Hockey hielo", handball: "Balonmano", mma: "UFC / MMA", other: "Otros"
   })[sport] || "Deporte";
 }
 

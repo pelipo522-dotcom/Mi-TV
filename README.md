@@ -22,7 +22,15 @@ npm run build
 npm run preview
 ```
 
-## Current implementation (0.7.0)
+## Current implementation (0.9.0)
+
+New in 0.9.0 (tanda 2B): legal sports radio per match (official regional + national stations linked, narration never guaranteed), improved live favourites scoreboard with scorers, upcoming matches grouped by TV channel from the legal where-to-watch data, comparator completed with form and head-to-head from the loaded window, favourite players with upcoming matches and headlines, transfer alerts for followed teams from the news robot headlines (press headlines, not confirmed signings), derby mode with countdown when two favourites meet, full 6-month porra/quiz history chart, one-tap WhatsApp weekend agenda, and accessibility: large text, high contrast and spoken results via iOS speech synthesis.
+
+## Previous implementation (0.8.0)
+
+New in 0.8.0 (tanda 2A): season calendar per favourite team from ESPN's team schedule endpoint (played + upcoming merged, with the real window declared and no completeness claim without evidence; TheSportsDB-only teams declared as next/last only), live match statistics from ESPN's summary boxscore where the source publishes them (declared otherwise), provisional live standings calculated from the published table plus live scores with explicit caveats (tie-breaks, possible double-count if the source already included them), and new competitions: Segunda Federación groups 1-5 and Liga ASOBAL handball via TheSportsDB (partial, free-tier cap declared), UFC, LPGA and NWSL via ESPN. Women's football already had Liga F/WSL/UWCL; cycling remains next UCI World Tour event only and no verified source for Primera Federación Femenina — both declared, never faked.
+
+## Previous implementation (0.7.0)
 
 New in 0.7.0 (tanda 1): pre-match alerts for favourite teams 15/30/60 minutes before kick-off (selectable in Más) as an in-app toast while Mi TV is open, plus a system notification when permission is granted; there is no push server, so iOS suspending/closing the PWA can prevent alerts and this is declared in the UI. Goal scorers in result lists when the source already publishes them in its payload (ESPN `competitions[0].details`, TheSportsDB `strHomeGoalDetails`/`strAwayGoalDetails`, OpenLigaDB `goals[]`), with penalty/own-goal labels and stoppage-time minutes; when the source does not publish scorers the detail view declares it instead of deriving them from the score. Club mode for Málaga CF and Unicaja: a single first-team screen with next match, following fixtures, latest results, standings context when the source publishes it (Málaga via ESPN Hypermotion/LaLiga; Unicaja via TheSportsDB ACB table attempt, otherwise declared with the official ACB link), club headlines and legal where-to-watch plus official links. Curated sports anniversaries ("Un día como hoy") on Inicio: 30 hand-verified entries with a cited source each, declared as curated because there is no reliable free daily feed; days without a curated entry say so and show the next one instead of inventing one.
 

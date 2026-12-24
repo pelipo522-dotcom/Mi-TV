@@ -282,8 +282,8 @@ test("UI 0.7.0: versión, aviso previo, modo club y efemérides presentes", asyn
     readFile(new URL("../src/main.js", import.meta.url), "utf8"),
     readFile(new URL("../package.json", import.meta.url), "utf8")
   ]);
-  assert.equal(JSON.parse(pkg).version, "0.7.0");
-  assert.match(main, /section-note">0\.7\.0</);
+  assert.match(JSON.parse(pkg).version, /^0\.[7-9]\./);
+  assert.match(main, /section-note">0\.[7-9]\./);
   assert.match(main, /data-prematch-lead/);
   assert.match(main, /no tiene servidor de notificaciones push/);
   assert.match(main, /data-open-club="malaga"/);
