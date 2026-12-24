@@ -18,12 +18,13 @@ import { loadNews } from "./features/news/news-service.js";
 import { groupNews, NEWS_SPORTS, NEWS_SPORT_LABELS } from "./features/news/news-model.js";
 import { ESPN_STATS_COMPETITIONS, fetchEspnStandings, fetchEspnLeaders } from "./features/stats/espn-stats.js";
 import { buildEventIcs, buildWhatsAppText, buildWhatsAppUrl, countdownLabel } from "./features/share/event-share.js";
-import { eventsForDay, yesterdayResults, lastRoundByCompetition, filterFreeInSpain, localDayISO } from "./features/agenda/today-model.js";
+import { eventsForDay, filterFreeInSpain, localDayISO } from "./features/agenda/today-model.js";
+import { safeYesterdayMarkup } from "./features/agenda/yesterday-view.js";
 import { getWatchOptions } from "./features/watch/watch-options.js";
 import { nextMatchPerFavorite, teamCalendar, headToHead, freeMatchesThisWeek, dailyQuiz, settlePrediction, porraStats, toggleFavoriteCompetition, normalizeHomeOrder, moveHomeBlock, normalizedName } from "./features/extras/extras-model.js";
 import { lineupsAndSubstitutions, teamStreak, teamFormAndSplits, standingsZone, standingsZoneLegend, leadersForTeam, unavailablePlayers, matchReferee, teamSeasonStats, compareTeams, filterMatchesWithStakes, matchStatistics } from "./features/extras/match-insights.js";
 import { buildPorraShare, porraHistory, monthlyPorraRanking, SAVED_ITEMS_KEY, toggleSavedItem, removeSavedItem, hasSavedItem, listSavedItems, dailySportPhrase, QUIZ_HISTORY_KEY, recordQuizAnswer, quizStreaks, buildQuizStreakCalendar, buildSeasonSummary, STADIUM_VISITS_KEY, addStadiumVisit, removeStadiumVisit, hasStadiumVisit, stadiumVisitStats, followedTeamCrests, serializeBackup, importBackup } from "./features/extras/personal-model.js";
-import { detectGoalAlerts, searchTeams, nextMatchCard, yesterdayResultsByCompetition, monthCalendar, onlyMyTeam, freeMatchAlerts, buildFavoritesIcs, motorSessions, alcarazEvents, liveFavoritesScoreboard, quickActionsForEvent } from "./features/extras/agenda-extras.js";
+import { detectGoalAlerts, searchTeams, nextMatchCard, monthCalendar, onlyMyTeam, freeMatchAlerts, buildFavoritesIcs, motorSessions, alcarazEvents, liveFavoritesScoreboard, quickActionsForEvent } from "./features/extras/agenda-extras.js";
 import { filterNewsForTeam, filterTransferNews, filterUnicajaNews, unicajaMatches, venueCoordinates, buildOpenMeteoUrl, parseOpenMeteoForKickoff, stadiumDirectionsLinks, officialTicketsLink, officialHighlightsLink, officialPreviewLink, clubAnthemLink, academyAndWomensLinks, parseSquadsForEvent, NULL_LINK_NOTE } from "./features/extras/links-model.js";
 import { RFEF_COVERAGE_NOTICE, RFEF_OFFICIAL_LINKS, RFEF_STATS_ENTRIES, isPrimeraFederacionCompetition } from "./features/extras/rfef-model.js";
 import { NEW_COMPETITIONS_NOTE, fetchTeamSeasonCalendar, fetchLiveMatchStats, provisionalStandings } from "./features/extras/tanda2a-model.js";
@@ -574,28 +575,6 @@ function todayMarkup() {
     ${providerStatusMarkup()}
   </section>`;
 }
-function yesterdayMarkup() {
-  const events = state.sportsResult?.events || [];
-  const yesterday = yesterdayResults(events);
-  const rounds = lastRoundByCompetition(events, { perCompetition: 6 });
-  const yesterdayGroups = yesterdayResultsByCompetition(events, Date.now(), { collapsedIds: state.collapsedYesterday });
-  const yesterdayBody = yesterday.length
-    ? yesterdayGroups.map(group => `<div class="agenda-competition-group"><button class="agenda-day-heading" type="button" data-collapse-yesterday="${escapeHtml(group.id)}" aria-expanded="${!group.collapsed}"><strong>${escapeHtml(group.competition)}</strong><span>${group.count} resultado(s) ${group.collapsed ? "▸" : "▾"}</span></button>${group.collapsed ? "" : group.events.map(eventMarkup).join("")}</div>`).join("")
-    : '<div class="empty-state compact"><h2>Sin resultados de ayer en la ventana cargada</h2><p>Las fuentes no han devuelto partidos finalizados de ayer. En deportes de TheSportsDB (ACB, Euroliga, motor) el pasado puede no venir; no se inventan resultados.</p></div>';
-  const roundsBody = rounds.length
-    ? rounds.map(group => `<div class="agenda-competition-group"><h3 class="agenda-competition-heading">${escapeHtml(group.competition)}</h3>${group.events.map(eventMarkup).join("")}</div>`).join("")
-    : '<p class="sports-hint">Todavía no hay resultados finalizados en los datos cargados.</p>';
-  return `<section class="section-block agenda-list">
-    <div class="section-heading"><h2>Resultados de ayer</h2><span class="section-note">${yesterday.length}</span></div>
-    <div class="sports-results">${yesterdayBody}</div>
-  </section>
-  <section class="section-block agenda-list">
-    <div class="section-heading"><h2>Últimos resultados por competición</h2></div>
-    <p class="sports-hint">Últimos partidos finalizados que trae la ventana cargada; no es necesariamente la jornada oficial completa.</p>
-    <div class="sports-results">${roundsBody}</div>
-    ${providerStatusMarkup()}
-  </section>`;
-}
 function leadersTableMarkup(title, rows, emptyMessage) {
   if (!rows?.length) return `<div class="leaders-block"><h3>${escapeHtml(title)}</h3><p class="sports-hint">${escapeHtml(emptyMessage)}</p></div>`;
   return `<div class="leaders-block"><h3>${escapeHtml(title)}</h3><ol class="leaders-list">${rows.slice(0, 10).map(row =>
@@ -702,7 +681,13 @@ function agendaView() {
     <section class="welcome-row"><div><p class="eyebrow">TU CALENDARIO DEPORTIVO</p><h1>Agenda</h1></div><span class="section-note">MI TV</span></section>
     ${agendaTabsMarkup()}`;
   if (state.agendaTab === "hoy") return header + providerBannerMarkup() + todayMarkup();
-  if (state.agendaTab === "ayer") return header + providerBannerMarkup() + yesterdayMarkup();
+  if (state.agendaTab === "ayer") return header + providerBannerMarkup() + safeYesterdayMarkup({
+    events: state.sportsResult?.events || [],
+    collapsedIds: state.collapsedYesterday,
+    eventMarkup,
+    escapeHtml,
+    providerMarkup: providerStatusMarkup()
+  });
   if (state.agendaTab === "clasificaciones") return header + statsMarkup();
   const rfefNotice = (state.sportsResult?.events || []).some(e => isPrimeraFederacionCompetition(e.competition))
     ? `<section class="section-block"><p class="sports-hint">⚽ ${escapeHtml(RFEF_COVERAGE_NOTICE)} ${RFEF_OFFICIAL_LINKS.map(l => `<a href="${escapeHtml(l.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(l.label)} ↗</a>`).join(" · ")}</p></section>` : "";
@@ -1285,7 +1270,7 @@ function homeView() {
         <button class="quick-card" data-go="more"><span class="quick-icon orange">✦</span><strong>Alertas</strong><small>Avisos de tus equipos</small></button>
       </div>
     </section>
-    <section class="section-block coming-section"><div class="section-heading"><div><p class="eyebrow">YA EN MI TV</p><h2>La experiencia Mi TV</h2></div><span class="section-note">0.9.1</span></div>
+    <section class="section-block coming-section"><div class="section-heading"><div><p class="eyebrow">YA EN MI TV</p><h2>La experiencia Mi TV</h2></div><span class="section-note">0.9.2</span></div>
       <p class="muted-copy">Radio legal por partido, modo derbi, alertas de fichajes, jugadores favoritos, agenda del finde por WhatsApp, partidos por canal, calendario de temporada, estadísticas en directo, provisional en vivo y nuevas competiciones: Segunda Federación, ASOBAL, UFC, LPGA y NWSL. Y lo de antes: aviso previo, goleadores, modo Málaga CF y Unicaja y efemérides verificadas. Y como siempre: competiciones y clasificaciones, perfiles, dónde verlo por vías autorizadas y radio deportiva española.</p>
       <div class="quick-grid">
         <button class="quick-card" data-go="agenda"><span class="quick-icon green">▦</span><strong>Competiciones</strong><small>Agenda y clasificaciones</small></button>

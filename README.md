@@ -22,7 +22,11 @@ npm run build
 npm run preview
 ```
 
-## Current implementation (0.9.1)
+## Current implementation (0.9.2)
+
+0.9.2 fixes the "Ayer y resultados" (yesterday & results) tab, which broke whenever yesterday had results: `yesterdayMarkup()` called `.map` on the `{ day, total, groups… }` object returned by `yesterdayResultsByCompetition()` instead of on `.groups`, throwing "o.map is not a function" and silently leaving the previous view on screen. The view render now lives in `src/features/agenda/yesterday-view.js` (using `.groups`, with a regression render test on fictitious data), and any render failure in that tab shows a visible error alert instead of failing silently.
+
+## Previous implementation (0.9.1)
 
 0.9.1 is a full audit fix release over 0.9.0: theme/text-size preferences saved by earlier versions are read back correctly (they were stored JSON-quoted and lost on reopen), malformed local preferences can no longer crash startup, "matches by channel" never groups under a free option blocked outside Spain, every network call has a timeout, the news robot only counts sources that actually contributed headlines towards its 3-source/10-headline fail-red rule, light theme text is readable throughout, the service worker no longer hangs navigation on slow networks or caches headlines, the CSP frame list is restricted to the official radio portals, background refresh no longer interrupts playback or steals focus, and backup import applies theme/alert settings too.
 

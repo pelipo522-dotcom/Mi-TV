@@ -114,7 +114,7 @@ test("UI 0.8.0: versión, SW v11 y cableado presente", async () => {
     readFile(new URL("../src/data/providers/thesportsdb.js", import.meta.url), "utf8")
   ]);
   assert.match(JSON.parse(pkg).version, /^0\.[89]\./);
-  assert.match(sw, /mi-tv-shell-v1[123]/);
+  assert.match(sw, /mi-tv-shell-v14/);
   assert.match(main, /section-note">0\.[89]\./);
   assert.match(main, /data-season-calendar/);
   assert.match(main, /data-live-stats/);
