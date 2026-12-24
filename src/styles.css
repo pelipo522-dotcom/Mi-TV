@@ -860,3 +860,16 @@ tr.zone-rojo td:first-child,tr.zone-descenso td:first-child{box-shadow:inset 4px
 html[data-night="on"] .app-shell{filter:brightness(.72) saturate(.85)}
 .secondary-button,.agenda-tab,.nav-item{min-height:44px}
 input,select,textarea{font-size:16px}
+
+/* Mi-TV 0.7.0 · goleadores, efemérides, modo club, aviso previo */
+.event-scorers{display:grid;gap:2px;margin-top:6px;color:var(--muted);font-size:11px;line-height:1.45;text-transform:none}
+.match-toast-prematch .match-toast-icon{background:rgba(230,185,104,.18);color:#f1ce8b}
+.efemeride-item{padding:10px 0;border-bottom:1px solid var(--line)}
+.efemeride-item strong{font-size:14px}
+.efemeride-year{color:var(--muted);font-weight:600}
+.efemeride-item p{margin:6px 0;color:var(--muted);font-size:13px;line-height:1.55}
+.efemeride-item small{color:var(--muted);font-size:11px}
+.club-entry-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+.club-tabs{margin-top:14px}
+.club-table{min-width:0}
+.club-table tr.club-row td{background:rgba(92,180,139,.14);font-weight:700}

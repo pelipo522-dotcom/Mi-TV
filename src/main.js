@@ -1,9 +1,11 @@
 import "./styles.css";
 import { createSportsServices } from "./data/providers/index.js";
-import { eventLocalDay as getEventLocalDay } from "./domain/sports.js";
+import { eventLocalDay as getEventLocalDay, scorersByTeam } from "./domain/sports.js";
 import { SportsSearchService } from "./features/search/search-service.js";
 import { theSportsDbProvider } from "./data/providers/thesportsdb.js";
-import { detectFavoriteEventUpdates, mergeEventSnapshot } from "./features/alerts/alert-service.js";
+import { detectFavoriteEventUpdates, mergeEventSnapshot, detectPreMatchAlerts, normalizePreMatchLead, PRE_MATCH_LEAD_OPTIONS } from "./features/alerts/alert-service.js";
+import { CLUBS, clubById, clubScreen, standingsContext } from "./features/club/club-mode-model.js";
+import { efemeridesForDay, nextEfemeride, EFEMERIDES_NOTE } from "./features/extras/efemerides.js";
 import { searchWatchSources, searchRadioSources } from "./features/watch/source-catalog.js";
 import { searchIptvPlaylists } from "./features/watch/iptv-playlists.js";
 import { parseM3U } from "./features/watch/m3u-parser.js";
@@ -29,7 +31,8 @@ import {
   readStoredVolume, writeStoredVolume, readLocalList, writeLocalList,
   rememberRadioSource, radioSourceIsFavorite, getFavorites, setFavorites,
   getAlertSetting, saveAlertSetting, getAlerted, saveAlerted,
-  getAlertSnapshot, saveAlertSnapshot, getMatchToasted, saveMatchToasted
+  getAlertSnapshot, saveAlertSnapshot, getMatchToasted, saveMatchToasted,
+  getPreMatchLead, savePreMatchLead
 } from "./core/local-storage.js";
 
 const navigation = [
@@ -101,7 +104,7 @@ const state = {
   compareB: "",
   leadersTeam: "",
   rfefStandings: null,
-  expandedEvent:null,searchType:"team",searchQuery:"",searchSport:"all",searchLoading:false,searchError:null,searchResult:null,profileResult:null,profileLoading:false,profileError:null,competitionResult:null,competitionLoading:false,competitionError:null,competitionAnalyticsTeamId:null,comparisonSelection:[],comparisonResult:null,comparisonLoading:false,comparisonError:null,favorites:getFavorites(),alertsEnabled:getAlertSetting(),alertedEventKeys:getAlerted(),alertSnapshot:getAlertSnapshot(),matchToastedKeys:getMatchToasted(),matchToasts:[],alertError:null,watchQuery:"",watchSport:"all",watchTab:"video",iptvImportedChannels:[],iptvImportError:"",iptvRejectedCount:0,iptvLoadingId:"",iptvLoadedName:"",playbackMode:readPlaybackMode(),videoUrl:"",radioUrl:"",radioDelaySeconds:readRadioDelay(),selectedRadioSource:null,showRadioPortal:false,playbackError:"",playerEventKey:"",playerMatchCheckedAt:null,playerMatchRefreshState:"idle"
+  expandedEvent:null,searchType:"team",searchQuery:"",searchSport:"all",searchLoading:false,searchError:null,searchResult:null,profileResult:null,profileLoading:false,profileError:null,competitionResult:null,competitionLoading:false,competitionError:null,competitionAnalyticsTeamId:null,comparisonSelection:[],comparisonResult:null,comparisonLoading:false,comparisonError:null,favorites:getFavorites(),alertsEnabled:getAlertSetting(),alertedEventKeys:getAlerted(),alertSnapshot:getAlertSnapshot(),matchToastedKeys:getMatchToasted(),matchToasts:[],alertError:null,preMatchLead:normalizePreMatchLead(getPreMatchLead()),clubTab:"malaga",clubStandings:{},watchQuery:"",watchSport:"all",watchTab:"video",iptvImportedChannels:[],iptvImportError:"",iptvRejectedCount:0,iptvLoadingId:"",iptvLoadedName:"",playbackMode:readPlaybackMode(),videoUrl:"",radioUrl:"",radioDelaySeconds:readRadioDelay(),selectedRadioSource:null,showRadioPortal:false,playbackError:"",playerEventKey:"",playerMatchCheckedAt:null,playerMatchRefreshState:"idle"
 };
 const restoredRadioId=readLastRadioId();
 state.selectedRadioSource=restoredRadioId?searchRadioSources("").find(source=>source.id===restoredRadioId)||null:null;
@@ -187,13 +190,29 @@ function eventAnalysisMarkup(event){
  const incidentLabels={"goal":"Gol","yellow-card":"Amarilla","red-card":"Roja","substitution":"Sustitución","period":"Periodo","var":"VAR","other":"Incidencia"};
  const incidents=Array.isArray(event.incidents)?event.incidents:[];
  const timeline=incidents.length
-  ?'<section class="player-match-timeline event-analysis-block"><h3>Incidencias</h3>'+incidents.map(item=>'<p><b>'+(item.minute!==null?escapeHtml(item.minute)+"′":"—")+'</b> · '+escapeHtml(incidentLabels[item.type]||"Incidencia")+' · '+escapeHtml(item.player||item.team||item.detail||"Detalle no disponible")+'</p>').join("")+'</section>'
-  :'';
+  ?'<section class="player-match-timeline event-analysis-block"><h3>Incidencias</h3>'+incidents.map(item=>'<p><b>'+(item.minuteLabel?escapeHtml(item.minuteLabel)+"′":item.minute!==null?escapeHtml(item.minute)+"′":"—")+'</b> · '+escapeHtml(incidentLabels[item.type]||"Incidencia")+' · '+escapeHtml(item.player||item.team||"Detalle no disponible")+(item.detail&&item.player?' <small>('+escapeHtml(item.detail)+')</small>':"")+'</p>').join("")+'</section>'
+  :(event.sport==="football"&&["live","finished"].includes(event.status)
+    ?'<section class="player-match-timeline event-analysis-block"><h3>Goleadores</h3><p>La fuente no ha publicado los goleadores de este partido en los datos cargados; no se deducen del marcador.</p></section>'
+    :'');
  const lineups=event.lineups;
  const lineupsMarkup=lineups
   ?'<section class="player-match-lineups event-analysis-block"><h3>Alineaciones disponibles</h3><div class="player-lineup-columns">'+["home","away"].map(side=>'<div><b>'+escapeHtml(event[side]?.name||side)+'</b><ul>'+(lineups[side]||[]).map(player=>'<li>'+escapeHtml(player.name)+(player.number!==null?' · #'+escapeHtml(player.number):"")+(player.position?' <small>('+escapeHtml(player.position)+')</small>':"")+'</li>').join("")+'</ul></div>').join("")+'</div></section>'
   :'';
  return '<div class="event-analysis">'+stats+timeline+lineupsMarkup+'</div>';
+}
+// Goleadores en la propia lista (0.7.0, mejora 7): solo si la fuente ya
+// los trae en el payload. Sin goleadores publicados no se muestra línea
+// alguna (el detalle expandido lo declara); nunca se deducen del marcador.
+function scorersLineMarkup(event) {
+  if (event.sport !== "football") return "";
+  const scorers = scorersByTeam(event);
+  if (!scorers.total) return "";
+  const format = goal => `${goal.player ? escapeHtml(goal.player) : "Gol"}${goal.minuteLabel ? " " + escapeHtml(goal.minuteLabel) + "′" : ""}${goal.detail ? " (" + escapeHtml(goal.detail.toLowerCase()) + ")" : ""}`;
+  const parts = [];
+  if (scorers.home.length) parts.push(`<span>⚽ ${escapeHtml(event.home?.name || "Local")}: ${scorers.home.map(format).join(", ")}</span>`);
+  if (scorers.away.length) parts.push(`<span>⚽ ${escapeHtml(event.away?.name || "Visitante")}: ${scorers.away.map(format).join(", ")}</span>`);
+  if (scorers.unknown.length) parts.push(`<span>⚽ ${scorers.unknown.map(format).join(", ")}</span>`);
+  return `<div class="event-scorers">${parts.join("")}</div>`;
 }
 function eventMarkup(event) {
   const isExpanded = state.expandedEvent === event.providerId + ":" + event.id;
@@ -225,6 +244,7 @@ function eventMarkup(event) {
           <div class="event-competition">${escapeHtml(event.competition || sportLabel(event.sport))}</div>
           <div class="event-teams">${title}</div>
           <div class="event-meta">${escapeHtml(event.startTime ? formatDate(event.startTime, {time:true}) : event.eventDate ? formatDate(event.eventDate + "T12:00:00") + " · Hora no disponible" : "Fecha pendiente")} · ${escapeHtml(statusLabel(event.status))}${eventMatchesFavorite(event) && ["scheduled","live"].includes(event.status) ? ` · <span class="countdown-chip">⏳ ${escapeHtml(countdownLabel(event))}</span>` : ""}</div>
+          ${scorersLineMarkup(event)}
         </div>
         <div class="event-trailing">${score}<span class="expand-chevron">${isExpanded ? "−" : "+"}</span></div>
       </button>
@@ -764,7 +784,7 @@ async function deliverAlert(title,body,tag){
  try{const options={body,tag};if("serviceWorker" in navigator){const registration=await navigator.serviceWorker.ready;await registration.showNotification(title,options);}else{new Notification(title,options);}return true;}catch(error){console.warn("No se pudo mostrar el aviso:",error);return false;}
 }
 function matchToastMarkup(toast){
- const icon=toast.type==="started"?"▶":toast.type==="finished"?"✓":"↗";
+ const icon=toast.type==="started"?"▶":toast.type==="finished"?"✓":toast.type==="prematch"?"⏰":"↗";
  return '<article class="match-toast match-toast-'+escapeHtml(toast.type)+'" role="status">'+
   '<span class="match-toast-icon" aria-hidden="true">'+icon+'</span>'+
   '<div class="match-toast-copy"><strong>'+escapeHtml(toast.title)+'</strong><span>'+escapeHtml(toast.body)+'</span></div>'+
@@ -780,10 +800,11 @@ function renderMatchToasts(){
  }));
 }
 function pushMatchToast(update){
- const title=update.type==="started"?"Encuentro iniciado":update.type==="finished"?"Encuentro finalizado":"Marcador actualizado";
+ const title=update.type==="started"?"Encuentro iniciado":update.type==="finished"?"Encuentro finalizado":update.type==="prematch"?"Empieza en "+update.minutesUntil+" min":"Marcador actualizado";
  const teams=update.home&&update.away?update.home+" – "+update.away:update.title;
  const score=update.score&&update.score.home!==null&&update.score.away!==null?" · "+update.score.home+"-"+update.score.away:"";
- const toast={id:update.dedupeKey,title,body:teams+score+(update.competition?" · "+update.competition:""),type:update.type};
+ const kickoff=update.type==="prematch"&&update.startTime?" · "+formatDate(update.startTime,{time:true}):"";
+ const toast={id:update.dedupeKey,title,body:teams+score+kickoff+(update.competition?" · "+update.competition:""),type:update.type};
  state.matchToasts=[toast,...state.matchToasts.filter(item=>item.id!==toast.id)].slice(0,3);
  renderMatchToasts();
  window.setTimeout(()=>{
@@ -794,11 +815,21 @@ function pushMatchToast(update){
 async function checkFavoriteAlerts(){
  const current=state.sportsResult?.events||[];
  const updates=detectFavoriteEventUpdates(state.alertSnapshot,current,state.favorites);
+ // Aviso previo (0.7.0): toast dentro de la app siempre que esté abierta;
+ // notificación del sistema solo con alertas activadas y permiso. Conjuntos
+ // separados para que conceder el permiso después no pierda la notificación.
+ const preMatchToast=detectPreMatchAlerts(current,state.favorites,{leadMinutes:state.preMatchLead,emittedKeys:state.matchToastedKeys});
  const toasted=new Set(state.matchToastedKeys);
- for(const update of updates){if(!toasted.has(update.dedupeKey)){pushMatchToast(update);toasted.add(update.dedupeKey);}}
+ for(const update of [...preMatchToast,...updates]){if(!toasted.has(update.dedupeKey)){pushMatchToast(update);toasted.add(update.dedupeKey);}}
  state.matchToastedKeys=[...toasted];saveMatchToasted(state.matchToastedKeys);
  if(state.alertsEnabled){
   const notified=new Set(state.alertedEventKeys);
+  const preMatchNotify=detectPreMatchAlerts(current,state.favorites,{leadMinutes:state.preMatchLead,emittedKeys:state.alertedEventKeys});
+  for(const update of preMatchNotify){
+   const teams=update.home&&update.away?update.home+" vs "+update.away:update.title;
+   const body=teams+" · "+formatDate(update.startTime,{time:true})+(update.competition?" · "+update.competition:"");
+   if(await deliverAlert("Mi TV · empieza en "+update.minutesUntil+" min",body,update.dedupeKey))notified.add(update.dedupeKey);
+  }
   for(const update of updates){
    if(notified.has(update.dedupeKey))continue;
    const teams=update.home&&update.away?update.home+" vs "+update.away:update.title;
@@ -808,19 +839,22 @@ async function checkFavoriteAlerts(){
    if(await deliverAlert(title,body,update.dedupeKey))notified.add(update.dedupeKey);
   }
   state.alertedEventKeys=[...notified];saveAlerted(state.alertedEventKeys);
-  const now=Date.now();
-  for(const event of current){
-   if(!event.startTime||event.status!=="scheduled"||!eventMatchesFavorite(event))continue;
-   const key=event.providerId+":"+event.id+":starting",start=Date.parse(event.startTime);
-   if(!Number.isFinite(start)||start<now||start-now>10*60*1000||notified.has(key))continue;
-   const teams=event.home?.name&&event.away?.name?event.home.name+" vs "+event.away.name:event.title;
-   if(await deliverAlert("Mi TV · empieza en breve",teams+" · "+(event.competition||sportLabel(event.sport)),key))notified.add(key);
-  }
-  state.alertedEventKeys=[...notified];saveAlerted(state.alertedEventKeys);
  }
  checkGoalAndFreeAlerts(state.alertSnapshot?.events||state.alertSnapshot||[],current);
  state.alertSnapshot=mergeEventSnapshot(state.alertSnapshot,current);
  saveAlertSnapshot(state.alertSnapshot);
+}
+// Cada minuto con la app visible: si hay notificaciones se refrescan los
+// datos; si no, al menos se comprueba el aviso previo sobre los eventos ya
+// cargados para que el toast salga a su hora sin esperar al refresco de
+// 15 minutos. Con la app cerrada/suspendida iOS no ejecuta esto: declarado.
+function startAlertPoller(){
+ if(alertPoller)clearInterval(alertPoller);
+ alertPoller=setInterval(()=>{
+  if(document.visibilityState!=="visible")return;
+  if(state.alertsEnabled)refreshSports();
+  else checkFavoriteAlerts();
+ },60000);
 }
 async function toggleAlerts(){
  if(!("Notification" in window)){state.alertError="Este navegador no permite notificaciones web.";render();return;}
@@ -828,11 +862,12 @@ async function toggleAlerts(){
   const permission=await Notification.requestPermission();
   if(permission!=="granted"){state.alertError=permission==="denied"?"Has bloqueado las notificaciones en el navegador. Habilítalas en los ajustes del sitio.":"No se ha concedido permiso para notificaciones.";render();return;}
   state.alertsEnabled=true;state.alertError=null;saveAlertSetting(true);
-  if(alertPoller)clearInterval(alertPoller);
-  alertPoller=setInterval(()=>{if(document.visibilityState==="visible")refreshSports();},60000);
+  startAlertPoller();
   await refreshSports();
  }else{
-  state.alertsEnabled=false;saveAlertSetting(false);if(alertPoller)clearInterval(alertPoller);alertPoller=null;render();
+  // Sin notificaciones, el aviso previo sigue saliendo como aviso dentro
+  // de la app mientras esté abierta; el control cada minuto continúa.
+  state.alertsEnabled=false;saveAlertSetting(false);startAlertPoller();render();
  }
 }
 function moreView(){
@@ -841,11 +876,12 @@ function moreView(){
  const matched=(state.sportsResult?.events||[]).filter(eventMatchesFavorite);
  return "<section class=\"welcome-row\"><div><p class=\"eyebrow\">PERSONALIZA TU EXPERIENCIA</p><h1>Más</h1></div></section>"+
  "<section class=\"section-block alert-settings-card\"><div class=\"section-heading\"><div><p class=\"eyebrow\">AVISOS DEPORTIVOS</p><h2>Alertas de tus equipos</h2></div><span class=\"section-note\">"+(state.alertsEnabled?"ACTIVAS":"DESACTIVADAS")+"</span></div>"+
- "<p class=\"sports-hint\">Puedes recibir avisos de inicio, cambios de marcador y resultado final de los equipos que sigues, si el proveedor entrega esos cambios. También se avisa hasta 10 minutos antes del inicio cuando hay hora confirmada.</p>"+
- "<button class=\"primary-button alert-toggle\" id=\"toggle-alerts\" type=\"button\">"+(state.alertsEnabled?"Desactivar alertas":"Activar notificaciones")+"</button>"+
+ "<p class=\"sports-hint\">Antes de que empiece un partido de tus equipos verás un aviso dentro de Mi TV con la antelación que elijas, siempre que la app esté abierta y la fuente traiga la hora confirmada. Con las notificaciones activadas también llegan avisos de inicio, cambios de marcador y resultado final, si el proveedor entrega esos cambios.</p>"+
+ "<div class=\"share-actions\" role=\"group\" aria-label=\"Antelación del aviso previo\">"+PRE_MATCH_LEAD_OPTIONS.map(minutes=>"<button class=\"secondary-button\" type=\"button\" data-prematch-lead=\""+minutes+"\" aria-pressed=\""+(state.preMatchLead===minutes)+"\">Avisar "+minutes+" min antes</button>").join("")+"</div>"+
+ "<button class=\"primary-button alert-toggle\" id=\"toggle-alerts\" type=\"button\">"+(state.alertsEnabled?"Desactivar notificaciones":"Activar notificaciones")+"</button>"+
  "<p class=\"search-disclaimer\">Permiso del navegador: "+(permission==="unsupported"?"no compatible":permission==="granted"?"concedido":permission==="denied"?"bloqueado":"pendiente")+".</p>"+
  (state.alertError?"<p class=\"sports-error\">"+escapeHtml(state.alertError)+"</p>":"")+
- "<p class=\"search-disclaimer\">Importante: el control periódico funciona mientras Mi TV está abierta y el navegador permite ejecutar la página. iOS puede suspenderla al salir; no garantiza avisos con la app cerrada.</p></section>"+
+ "<p class=\"search-disclaimer\">Importante: Mi TV no tiene servidor de notificaciones push. El control cada minuto funciona mientras la app está abierta y el navegador permite ejecutar la página; iOS puede suspenderla al salir, así que no se garantizan avisos con la app cerrada.</p></section>"+
  "<section class=\"section-block\"><div class=\"section-heading\"><h2>Equipos que sigues</h2><span class=\"section-note\">"+teams.length+" EQUIPOS</span></div>"+
  (teams.map(item=>"<div class=\"favorite-row\"><strong>"+escapeHtml(item.name)+"</strong><small>Equipo</small></div>").join("")||"<p class=\"sports-hint\">Añade equipos desde Buscar para recibir avisos relacionados.</p>")+"</section>"+
  "<section class=\"section-block\"><div class=\"section-heading\"><h2>Eventos relacionados</h2><span class=\"section-note\">"+matched.length+" EN ESTA CONSULTA</span></div>"+
@@ -892,7 +928,7 @@ function playerMatchOverlayMarkup(event){
     ? '<section class="player-match-statistics" aria-label="Estadísticas del encuentro"><h3>Estadísticas</h3><div class="player-stat-head"><span>'+escapeHtml(event.home?.shortName||event.home?.name||"Local")+'</span><span>Dato</span><span>'+escapeHtml(event.away?.shortName||event.away?.name||"Visitante")+'</span></div>'+statistics.map(item=>'<div class="player-stat-row"><strong>'+escapeHtml(item.home??"–")+(item.unit||"")+'</strong><span>'+escapeHtml(item.label||"Estadística")+'</span><strong>'+escapeHtml(item.away??"–")+(item.unit||"")+'</strong></div>').join("")+'</section>'
     : '<section class="player-match-statistics player-match-statistics-empty"><h3>Estadísticas</h3><p>Esta fuente todavía no facilita estadísticas detalladas para este encuentro.</p><small>No se muestran estimaciones ni datos inventados.</small></section>';
   const incidents=Array.isArray(event.incidents)?event.incidents:[];
-  const incidentsMarkup=incidents.length?'<section class="player-match-timeline"><h3>Cronología</h3>'+incidents.map(item=>'<p><b>'+(item.minute!==null?escapeHtml(item.minute)+"′":"—")+'</b> · '+escapeHtml(item.type)+' · '+escapeHtml(item.player||item.team||item.detail||'Detalle no disponible')+'</p>').join('')+'</section>':'<section class="player-match-timeline player-match-statistics-empty"><h3>Cronología</h3><p>La fuente no facilita acontecimientos detallados.</p></section>';
+  const incidentsMarkup=incidents.length?'<section class="player-match-timeline"><h3>Cronología</h3>'+incidents.map(item=>'<p><b>'+(item.minuteLabel?escapeHtml(item.minuteLabel)+"′":item.minute!==null?escapeHtml(item.minute)+"′":"—")+'</b> · '+escapeHtml(item.type==="goal"?"Gol":item.type)+' · '+escapeHtml(item.player||item.team||'Detalle no disponible')+(item.detail&&item.player?' <small>('+escapeHtml(item.detail)+')</small>':"")+'</p>').join('')+'</section>':'<section class="player-match-timeline player-match-statistics-empty"><h3>Cronología</h3><p>La fuente no facilita acontecimientos detallados.</p></section>';
   const lineups=event.lineups;
   const lineupsMarkup=lineups?'<section class="player-match-lineups"><h3>Alineaciones</h3>'+['home','away'].map(side=>'<p><b>'+escapeHtml(event[side]?.name||side)+'</b></p><ul>'+(lineups[side]||[]).map(player=>'<li>'+escapeHtml(player.name)+'</li>').join('')+'</ul>').join('')+'</section>':'<section class="player-match-lineups player-match-statistics-empty"><h3>Alineaciones y banquillo</h3><p>La fuente no facilita esta información.</p></section>';
   return '<div class="player-match-card '+(live?"is-live":"")+'">'+
@@ -1150,8 +1186,8 @@ function homeView() {
         <button class="quick-card" data-go="more"><span class="quick-icon orange">✦</span><strong>Alertas</strong><small>Avisos de tus equipos</small></button>
       </div>
     </section>
-    <section class="section-block coming-section"><div class="section-heading"><div><p class="eyebrow">YA EN MI TV</p><h2>La experiencia Mi TV</h2></div><span class="section-note">0.6.2</span></div>
-      <p class="muted-copy">Competiciones y clasificaciones, perfiles de equipos y deportistas, alertas de tus favoritos con la app abierta, dónde verlo por vías autorizadas y radio deportiva española: todo eso ya está en Mi TV.</p>
+    <section class="section-block coming-section"><div class="section-heading"><div><p class="eyebrow">YA EN MI TV</p><h2>La experiencia Mi TV</h2></div><span class="section-note">0.7.0</span></div>
+      <p class="muted-copy">Aviso antes de que empiece el partido de tus favoritos (15, 30 o 60 minutos, con la app abierta), goleadores en los resultados cuando la fuente los publica, modo Málaga CF y Unicaja en una sola pantalla y efemérides deportivas verificadas con su fuente. Y como siempre: competiciones y clasificaciones, perfiles, dónde verlo por vías autorizadas y radio deportiva española.</p>
       <div class="quick-grid">
         <button class="quick-card" data-go="agenda"><span class="quick-icon green">▦</span><strong>Competiciones</strong><small>Agenda y clasificaciones</small></button>
         <button class="quick-card" data-go="search"><span class="quick-icon blue">⌕</span><strong>Perfiles</strong><small>Equipos y deportistas</small></button>
@@ -1172,6 +1208,7 @@ function render() {
     : state.active === "search" ? searchView()
     : state.active === "more" ? moreView()
     : state.active === "watch" ? watchView()
+    : state.active === "club" ? clubView()
     : homeView();
   app.innerHTML = `
     <div class="app-shell">
@@ -1194,6 +1231,12 @@ function render() {
     image.addEventListener("error", () => { image.hidden = true; }, { once: true });
   });
   app.querySelector("#toggle-alerts")?.addEventListener("click",toggleAlerts);
+  app.querySelectorAll("[data-prematch-lead]").forEach(button=>button.addEventListener("click",()=>{
+    state.preMatchLead=normalizePreMatchLead(button.dataset.prematchLead);
+    savePreMatchLead(state.preMatchLead);
+    render();
+    checkFavoriteAlerts();
+  }));
   app.querySelectorAll("[data-watch-tab]").forEach(button=>button.addEventListener("click",()=>{state.watchTab=button.dataset.watchTab;state.watchQuery="";render();}));
   app.querySelector("#watch-search-form")?.addEventListener("submit",event=>{event.preventDefault();state.watchQuery=app.querySelector("#watch-query")?.value||"";state.watchSport=app.querySelector("#watch-sport")?.value||state.watchSport;render();});
   app.querySelectorAll("[data-iptv-load]").forEach(button=>button.addEventListener("click",async()=>{
@@ -1838,8 +1881,134 @@ function alcarazBlockMarkup() {
   if (!upcoming.length && !results.length) return `<section class="section-block"><div class="section-heading"><div><p class="eyebrow">TENIS</p><h2>Carlos Alcaraz</h2></div></div><p class="sports-hint">Sin partidos de Alcaraz en la ventana cargada; no se rellena con otros tenistas.</p></section>`;
   return `<section class="section-block"><div class="section-heading"><div><p class="eyebrow">TENIS</p><h2>Carlos Alcaraz</h2></div></div>${[...upcoming.slice(0, 3), ...results.slice(0, 2)].map(eventMarkup).join("")}</section>`;
 }
+function efemeridesBlockMarkup() {
+  const todayEntries = efemeridesForDay(new Date());
+  const entryMarkup = entry => `<article class="efemeride-item">
+      <strong>${escapeHtml(entry.title)} <span class="efemeride-year">(${escapeHtml(entry.year)})</span></strong>
+      <p>${escapeHtml(entry.text)}</p>
+      <small>Fuente: <a href="${escapeHtml(entry.sourceUrl)}" target="_blank" rel="noopener noreferrer">${escapeHtml(entry.sourceName)} ↗</a></small>
+    </article>`;
+  let body;
+  if (todayEntries.length) {
+    body = todayEntries.map(entryMarkup).join("");
+  } else {
+    const next = nextEfemeride(new Date());
+    const nextDate = next ? formatDate(new Date(Date.now() + next.daysUntil * 86_400_000).toISOString()) : "";
+    body = `<p class="sports-hint">Hoy no hay efeméride curada en la lista; no se inventa ninguna.</p>`
+      + (next ? `<p class="sports-hint">Próxima efeméride curada: <strong>${escapeHtml(next.entry.title)}</strong> (${escapeHtml(next.entry.year)}), el ${escapeHtml(nextDate)}.</p>` : "");
+  }
+  return `<section class="section-block efemerides-block"><div class="section-heading"><div><p class="eyebrow">EFEMÉRIDES</p><h2>Un día como hoy</h2></div></div>${body}<p class="agenda-disclaimer">${escapeHtml(EFEMERIDES_NOTE)}</p></section>`;
+}
+function clubEntryMarkup() {
+  const malaga = clubScreen(allEvents(), state.news?.items || [], "malaga");
+  const unicaja = clubScreen(allEvents(), state.news?.items || [], "unicaja");
+  const line = screen => screen.next
+    ? `${escapeHtml(screen.next.home?.name || screen.next.title)} vs ${escapeHtml(screen.next.away?.name || "")} · ${screen.next.startTime ? escapeHtml(formatDate(screen.next.startTime, { time: true })) : "Hora no disponible"}`
+    : "Sin próximo partido en la ventana cargada";
+  return `<section class="section-block club-entry"><div class="section-heading"><div><p class="eyebrow">MODO CLUB</p><h2>Málaga CF y Unicaja</h2></div></div>
+    <div class="quick-grid club-entry-grid">
+      <button class="quick-card" type="button" data-open-club="malaga"><span class="quick-icon blue">💙🤍</span><strong>Málaga CF</strong><small>${line(malaga)}</small></button>
+      <button class="quick-card" type="button" data-open-club="unicaja"><span class="quick-icon green">💚</span><strong>Unicaja</strong><small>${line(unicaja)}</small></button>
+    </div>
+    <p class="agenda-disclaimer">Pantalla única del primer equipo: próximo partido, resultados, clasificación si la fuente la publica, noticias y dónde verlo por vías legales.</p></section>`;
+}
 function homeExtrasMarkup() {
-  return phraseBlockMarkup() + nextMatchBigMarkup() + liveScoreboardMarkup() + motorBlockMarkup() + alcarazBlockMarkup();
+  return phraseBlockMarkup() + efemeridesBlockMarkup() + clubEntryMarkup() + nextMatchBigMarkup() + liveScoreboardMarkup() + motorBlockMarkup() + alcarazBlockMarkup();
+}
+/* ===== Mi-TV 0.7.0 · Modo Málaga CF y Unicaja (mejora 10) ===== */
+async function loadClubStandings(clubId) {
+  const current = state.clubStandings[clubId];
+  if (current && ["loading", "ok", "no-data"].includes(current.status)) return;
+  state.clubStandings = { ...state.clubStandings, [clubId]: { status: "loading" } };
+  render();
+  const club = clubById(clubId);
+  try {
+    if (clubId === "malaga") {
+      let lastError = null;
+      for (const code of club.standingsCodes) {
+        const result = await fetchEspnStandings(code);
+        if (result.status === "ok") {
+          const context = standingsContext(result.rows, "malaga");
+          if (context) {
+            state.clubStandings = { ...state.clubStandings, malaga: { status: "ok", context, competitionName: result.competition?.name || code, message: result.message } };
+            render();
+            return;
+          }
+        } else if (result.status === "error") {
+          lastError = result;
+        }
+      }
+      state.clubStandings = { ...state.clubStandings, malaga: lastError
+        ? { status: "error", message: lastError.message }
+        : { status: "no-data", message: "ESPN no ha devuelto al Málaga CF en la clasificación de LaLiga Hypermotion ni en la de LaLiga en esta consulta. No se estima ninguna posición." } };
+    } else {
+      const details = await theSportsDbProvider.getCompetitionDetails({ id: club.theSportsDbLeagueId });
+      const context = standingsContext(details?.standings, "unicaja");
+      state.clubStandings = { ...state.clubStandings, unicaja: context
+        ? { status: "ok", context, competitionName: details.competition?.name || "Liga ACB", message: "Clasificación de TheSportsDB; puede ir por detrás de la oficial de la ACB." }
+        : { status: "no-data", message: "ESPN no ofrece la Liga ACB y TheSportsDB no ha publicado su tabla en esta consulta. La clasificación oficial está en acb.com; no se inventa ninguna posición." } };
+    }
+  } catch (error) {
+    state.clubStandings = { ...state.clubStandings, [clubId]: { status: "error", message: "No se pudo consultar la clasificación: " + (error.message || "error de red") + ". Puedes reintentarlo." } };
+  }
+  render();
+}
+function clubStandingsMarkup(clubId) {
+  const club = clubById(clubId);
+  const data = state.clubStandings[clubId];
+  let body;
+  if (!data || data.status === "loading") {
+    body = '<p class="sports-hint">Consultando la clasificación…</p>';
+  } else if (data.status === "ok") {
+    const rows = data.context.rows.map(row => {
+      const name = row.team?.name || row.team || "";
+      const gd = row.gd ?? row.goalDifference;
+      return `<tr class="${row.isClub ? "club-row" : ""}"><td>${escapeHtml(row.position ?? "–")}</td><td>${escapeHtml(name)}${row.isClub ? " " + club.emoji : ""}</td><td>${escapeHtml(row.played ?? "–")}</td><td>${escapeHtml(row.won ?? "–")}</td><td>${escapeHtml(row.drawn ?? "–")}</td><td>${escapeHtml(row.lost ?? "–")}</td><td>${escapeHtml(gd ?? "–")}</td><td><strong>${escapeHtml(row.points ?? "–")}</strong></td></tr>`;
+    }).join("");
+    body = `<p class="sports-hint">${escapeHtml(data.competitionName)} · ${data.context.totalTeams} equipos en la tabla de ${escapeHtml(club.standingsSource)}. Se muestra tu equipo con sus vecinos inmediatos.</p>
+      <div class="competition-table-wrap"><table class="competition-table club-table"><thead><tr><th>#</th><th>Equipo</th><th>PJ</th><th>G</th><th>E</th><th>P</th><th>Dif.</th><th>Pts</th></tr></thead><tbody>${rows}</tbody></table></div>
+      <p class="agenda-disclaimer">${escapeHtml(data.message || "")}</p>`;
+  } else {
+    body = `<p class="sports-hint">${escapeHtml(data.message)}</p>`
+      + (data.status === "error" ? `<button class="secondary-button" type="button" data-club-standings-retry="${escapeHtml(clubId)}">Reintentar clasificación</button>` : "");
+  }
+  return `<section class="section-block"><div class="section-heading"><div><p class="eyebrow">CLASIFICACIÓN</p><h2>${escapeHtml(club.name)} en la tabla</h2></div></div>${body}</section>`;
+}
+function clubView() {
+  const club = clubById(state.clubTab);
+  const screen = clubScreen(allEvents(), state.news?.items || [], club.id);
+  const tabs = Object.values(CLUBS).map(item =>
+    `<button class="agenda-tab ${state.clubTab === item.id ? "active" : ""}" type="button" role="tab" aria-selected="${state.clubTab === item.id}" data-club-tab="${item.id}">${item.emoji} ${escapeHtml(item.name)}</button>`).join("");
+  const nextMarkup = screen.next
+    ? `${eventMarkup(screen.next)}<p class="next-countdown">⏳ ${escapeHtml(countdownLabel(screen.next))}</p>${watchOptionsMarkup(screen.next)}`
+    : `<p class="sports-hint">${state.loadingSports && !state.sportsResult ? "Consultando la agenda…" : "Sin próximo partido del primer equipo en la ventana cargada (unos 30 días). No significa que no haya partido: la fuente puede no haberlo publicado todavía."}</p>`;
+  const upcomingMarkup = screen.upcoming.length
+    ? `<section class="section-block"><div class="section-heading"><div><p class="eyebrow">DESPUÉS</p><h2>Siguientes partidos</h2></div></div>${screen.upcoming.map(eventMarkup).join("")}</section>`
+    : "";
+  const resultsMarkup = screen.results.length
+    ? screen.results.map(eventMarkup).join("")
+    : '<p class="sports-hint">Sin resultados finalizados del primer equipo en la ventana cargada. En ACB/Euroliga la fuente gratuita puede no traer el pasado; no se inventan resultados.</p>';
+  const newsMarkup = state.newsLoading && !state.news
+    ? '<p class="sports-hint">Cargando titulares…</p>'
+    : state.newsError
+      ? `<p class="sports-hint">${escapeHtml(state.newsError)}</p><button class="secondary-button" type="button" id="retry-news">Reintentar</button>`
+      : screen.news.length
+        ? screen.news.map(item => `<article class="news-item"><a href="${escapeHtml(item.url)}" target="_blank" rel="noopener noreferrer"><strong>${club.emoji} ${escapeHtml(item.title)}</strong><small>${escapeHtml(item.source || "")}${item.publishedAt ? " · " + escapeHtml(formatDate(item.publishedAt, { time: true })) : ""}</small></a></article>`).join("")
+        : '<p class="sports-hint">Sin titulares del club en la última actualización de prensa. La clasificación de titulares es automática; no se inventan noticias.</p>';
+  return `
+    <section class="welcome-row"><div><p class="eyebrow">MODO CLUB</p><h1>${club.emoji} ${escapeHtml(club.name)}</h1></div>
+    <button class="secondary-button" type="button" data-go="home">← Inicio</button></section>
+    <div class="agenda-tabs club-tabs" role="tablist" aria-label="Club">${tabs}</div>
+    <section class="section-block"><div class="section-heading"><div><p class="eyebrow">PRÓXIMO PARTIDO</p><h2>${escapeHtml(club.name)}: lo siguiente</h2></div></div>${nextMarkup}</section>
+    ${upcomingMarkup}
+    <section class="section-block"><div class="section-heading"><div><p class="eyebrow">RESULTADOS</p><h2>Últimos resultados</h2></div><span class="section-note">${screen.results.length}</span></div>${resultsMarkup}</section>
+    ${clubStandingsMarkup(club.id)}
+    <section class="section-block"><div class="section-heading"><div><p class="eyebrow">NOTICIAS</p><h2>Titulares del club</h2></div></div>${newsMarkup}
+    <p class="agenda-disclaimer">Titulares de Marca, AS, Mundo Deportivo, Diario Sur y Málaga Hoy vía sus RSS públicos; Mi TV solo muestra el titular y enlaza al medio.</p></section>
+    <section class="section-block"><div class="section-heading"><div><p class="eyebrow">OFICIAL</p><h2>Enlaces oficiales</h2></div></div>
+    <div class="share-actions">${club.officialLinks.map(link => `<a class="secondary-button" href="${escapeHtml(link.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(link.label)} ↗</a>`).join("")}</div>
+    <p class="agenda-disclaimer">Solo webs oficiales verificadas; sin reventa. Primer equipo masculino: el femenino y el filial no se mezclan en esta pantalla. Datos según la ventana cargada (unos 30 días) y las fuentes declaradas en cada bloque.</p></section>
+    ${providerStatusMarkup()}`;
 }
 function eventInsightsMarkup(event) {
   if (!event.home?.name || !event.away?.name) return "";
@@ -1992,6 +2161,23 @@ function downloadTextFile(filename, text, type) {
   setTimeout(() => URL.revokeObjectURL(url), 4000);
 }
 function bindExtras(app) {
+  app.querySelectorAll("[data-open-club]").forEach(b => b.addEventListener("click", () => {
+    state.clubTab = b.dataset.openClub;
+    state.active = "club";
+    render();
+    loadClubStandings(state.clubTab);
+    if (!state.sportsResult) refreshSports();
+    if (!state.news && !state.newsLoading) refreshNews();
+  }));
+  app.querySelectorAll("[data-club-tab]").forEach(b => b.addEventListener("click", () => {
+    state.clubTab = b.dataset.clubTab;
+    render();
+    loadClubStandings(state.clubTab);
+  }));
+  app.querySelectorAll("[data-club-standings-retry]").forEach(b => b.addEventListener("click", () => {
+    state.clubStandings = { ...state.clubStandings, [b.dataset.clubStandingsRetry]: undefined };
+    loadClubStandings(b.dataset.clubStandingsRetry);
+  }));
   app.querySelector("#team-search-form")?.addEventListener("submit", e => { e.preventDefault(); state.teamSearchQuery = app.querySelector("#team-search-query")?.value || ""; render(); });
   app.querySelectorAll("[data-follow-team]").forEach(b => b.addEventListener("click", () => {
     const name = b.dataset.followTeam;
@@ -2148,12 +2334,18 @@ function runAutomaticRefresh() {
 }
 setInterval(runAutomaticRefresh, AUTO_REFRESH_MS);
 document.addEventListener("visibilitychange", () => {
-  if (document.visibilityState === "visible" && Date.now() - lastAutomaticRefresh >= AUTO_REFRESH_MS) {
+  if (document.visibilityState !== "visible") return;
+  // Al volver a primer plano, el aviso previo se comprueba enseguida con
+  // los datos ya cargados; iOS pudo suspender la app mientras tanto.
+  checkFavoriteAlerts();
+  if (Date.now() - lastAutomaticRefresh >= AUTO_REFRESH_MS) {
     runAutomaticRefresh();
   }
 });
 
-if(state.alertsEnabled && "Notification" in window && Notification.permission==="granted"){alertPoller=setInterval(()=>{if(document.visibilityState==="visible")refreshSports();},60000);}
+// Aviso previo de favoritos: control cada minuto con la app abierta,
+// haya o no permiso de notificaciones (sin permiso, aviso dentro de la app).
+startAlertPoller();
 if ("serviceWorker" in navigator && import.meta.env.PROD) {
   window.addEventListener("load", () => navigator.serviceWorker.register(new URL("./sw.js", document.baseURI)).then(async registration => {
     let hadController = Boolean(navigator.serviceWorker.controller);

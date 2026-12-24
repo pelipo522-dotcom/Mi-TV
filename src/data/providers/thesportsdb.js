@@ -117,6 +117,40 @@ function eventStatus(event, startTime) {
   return startTime && Date.parse(startTime) < Date.now() ? "unknown" : "scheduled";
 }
 
+// Goleadores que ya vienen en el payload (0.7.0, mejora 7): campos
+// strHomeGoalDetails/strAwayGoalDetails con formato tipo
+// "Jugador A 23'; Jugador B 67'" (verificado por búsqueda 2026-12-24).
+// Parser defensivo: cada fragmento debe traer nombre y minuto al final;
+// lo que no encaje se descarta, nunca se inventa un goleador. En
+// baloncesto/motor esos campos no aplican y quedan vacíos.
+function parseGoalDetails(value, teamName) {
+  if (typeof value !== "string" || !value.trim()) return [];
+  return value.split(";").map(part => {
+    const match = part.trim().match(/^(.+?)\s+(\d{1,3}(?:\+\d{1,2})?)'?$/);
+    if (!match) return null;
+    const player = match[1].trim();
+    if (!player) return null;
+    return {
+      type: "goal",
+      minute: Number(match[2].split("+")[0]),
+      minuteLabel: match[2],
+      team: teamName || null,
+      player,
+      detail: null
+    };
+  }).filter(Boolean);
+}
+
+function goalIncidents(event, sport) {
+  if (sport !== "football") return Array.isArray(event.incidents) ? event.incidents : null;
+  const incidents = [
+    ...parseGoalDetails(event.strHomeGoalDetails, event.strHomeTeam),
+    ...parseGoalDetails(event.strAwayGoalDetails, event.strAwayTeam)
+  ];
+  if (incidents.length) return incidents;
+  return Array.isArray(event.incidents) ? event.incidents : null;
+}
+
 function mapEvent(event, leagueConfig = null) {
   const sport = leagueConfig?.sport || sportOf(event);
   const eventDay = eventDate(event);
@@ -141,7 +175,7 @@ function mapEvent(event, leagueConfig = null) {
     score,
     statistics: event.statistics || null,
     lineups: event.lineups || null,
-    incidents: event.incidents || null,
+    incidents: goalIncidents(event, sport),
     venue: event.strVenue || null,
     round: event.intRound || null,
     sourceUrl: event.strVideo || null,
@@ -367,7 +401,10 @@ export const theSportsDbProvider = {
     let scheduleResult={status:"rejected"};
     if(selectedSeason){
       const requests=[];
-      if(String(competition.sport||"").toLowerCase().includes("soccer")){
+      // Tabla: fútbol y baloncesto (0.7.0: se intenta también la ACB; si
+      // TheSportsDB no la publica, standings queda vacío y la UI lo declara
+      // con enlace oficial, nunca se rellena).
+      if(/soccer|basketball/.test(String(competition.sport||"").toLowerCase())){
         const tableUrl=new URL(`${BASE}/lookuptable.php`);
         tableUrl.searchParams.set("l",String(id));
         tableUrl.searchParams.set("s",selectedSeason);

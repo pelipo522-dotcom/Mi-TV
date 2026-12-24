@@ -162,14 +162,55 @@ function normalizeIncidents(value) {
   return value.map(item => {
     if (!item || typeof item !== "object" || !allowed.has(item.type)) return null;
     const minute = finiteNumber(item.minute);
+    // Etiqueta de minuto tal como la publica la fuente ("45+2"); solo se
+    // acepta el formato minuto o minuto+descuento, nada de texto libre.
+    const minuteLabel = typeof item.minuteLabel === "string" && /^\d{1,3}(\+\d{1,2})?$/.test(item.minuteLabel.trim())
+      ? item.minuteLabel.trim()
+      : null;
     return {
       type: item.type,
       minute: minute !== null && minute >= 0 && minute <= 200 ? minute : null,
+      minuteLabel,
       team: text(item.team) || null,
       player: text(item.player) || null,
       detail: text(item.detail) || null
     };
   }).filter(Boolean).slice(0, 100);
+}
+
+/**
+ * Goleadores de un partido a partir de las incidencias que ya trae la
+ * fuente en su payload (Mi-TV 0.7.0, mejora 7). No se deduce ningún gol
+ * del marcador: si la fuente no publica goleadores, las listas quedan
+ * vacías y la UI lo declara. `team` es el nombre del equipo del goleador
+ * según la fuente; si no coincide con local/visitante va a `unknown`.
+ */
+export function scorersByTeam(event) {
+  const plain = value => String(value || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+  const homeName = plain(event?.home?.name);
+  const awayName = plain(event?.away?.name);
+  const result = { home: [], away: [], unknown: [] };
+  const goals = (Array.isArray(event?.incidents) ? event.incidents : [])
+    .filter(item => item && item.type === "goal" && (item.player || item.detail));
+  for (const goal of goals) {
+    const entry = {
+      player: goal.player || null,
+      minute: goal.minute ?? null,
+      minuteLabel: goal.minuteLabel || (goal.minute !== null && goal.minute !== undefined ? String(goal.minute) : null),
+      detail: goal.detail || null,
+      team: goal.team || null
+    };
+    const team = plain(goal.team);
+    if (team && homeName && team === homeName) result.home.push(entry);
+    else if (team && awayName && team === awayName) result.away.push(entry);
+    else result.unknown.push(entry);
+  }
+  const byMinute = (a, b) => (a.minute ?? 999) - (b.minute ?? 999);
+  result.home.sort(byMinute);
+  result.away.sort(byMinute);
+  result.unknown.sort(byMinute);
+  result.total = result.home.length + result.away.length + result.unknown.length;
+  return result;
 }
 
 function normalizeStatistics(value) {

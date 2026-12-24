@@ -5,6 +5,7 @@ export const ALERTS_KEY = "mi-tv:alerts:v1";
 export const ALERTED_KEY = "mi-tv:alerted:v1";
 export const ALERT_SNAPSHOT_KEY = "mi-tv:alert-snapshot:v1";
 export const MATCH_TOASTED_KEY = "mi-tv:match-toasted:v1";
+export const PRE_MATCH_LEAD_KEY = "mi-tv:prematch-lead:v1";
 export const RADIO_FAVORITES_KEY = "mi-tv:radio-favorites:v1";
 export const RADIO_RECENTS_KEY = "mi-tv:radio-recents:v1";
 export const PLAYBACK_MODE_KEY = "mi-tv:playback-mode:v1";
@@ -35,3 +36,7 @@ export function getAlertSnapshot(){try{return JSON.parse(localStorage.getItem(AL
 export function saveAlertSnapshot(v){try{localStorage.setItem(ALERT_SNAPSHOT_KEY,JSON.stringify(v))}catch{}}
 export function getMatchToasted(){try{return JSON.parse(localStorage.getItem(MATCH_TOASTED_KEY)||"[]")}catch{return[]}}
 export function saveMatchToasted(v){try{localStorage.setItem(MATCH_TOASTED_KEY,JSON.stringify(v.slice(-250)))}catch{}}
+// Antelación del aviso previo (minutos). La validación de valores vive en
+// alert-service (normalizePreMatchLead); aquí solo se guarda el número.
+export function getPreMatchLead(){try{const value=Number(localStorage.getItem(PRE_MATCH_LEAD_KEY));return Number.isFinite(value)&&value>0?value:null}catch{return null}}
+export function savePreMatchLead(v){try{localStorage.setItem(PRE_MATCH_LEAD_KEY,String(v))}catch{}}

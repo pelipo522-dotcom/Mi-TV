@@ -136,6 +136,47 @@ function statusOf(event) {
   return "unknown";
 }
 
+// Goleadores que ya vienen en el payload del scoreboard (0.7.0, mejora 7):
+// competitions[0].details[] con scoringPlay, team.id, clock.displayValue
+// ("45'+2'"), type.text ("Goal", "Penalty - Scored", "Own Goal") y
+// athletesInvolved[].displayName (verificado por búsqueda 2026-12-24).
+// Solo fútbol y solo goles en juego: la tanda de penaltis (shootout) no
+// son goleadores del partido. Si athletesInvolved viene vacío (pasa en
+// algún torneo), el gol se conserva sin nombre; no se inventa ninguno.
+function espnGoalIncidents(competition, home, away) {
+  const details = Array.isArray(competition?.details) ? competition.details : [];
+  const teamNameById = new Map();
+  for (const competitor of [home, away]) {
+    const id = competitor?.team?.id;
+    const name = competitor?.team?.displayName || competitor?.team?.name;
+    if (id !== undefined && id !== null && name) teamNameById.set(String(id), name);
+  }
+  const incidents = [];
+  for (const detail of details) {
+    if (!detail || detail.scoringPlay !== true || detail.shootout === true) continue;
+    const clock = String(detail.clock?.displayValue || "").replace(/['’\s]/g, "");
+    const minuteLabel = /^\d{1,3}(\+\d{1,2})?$/.test(clock) ? clock : null;
+    const minute = minuteLabel ? Number(minuteLabel.split("+")[0]) : null;
+    const athletes = Array.isArray(detail.athletesInvolved) ? detail.athletesInvolved : [];
+    const player = athletes.map(item => item?.displayName || item?.shortName).find(Boolean) || null;
+    const typeText = String(detail.type?.text || "").toLowerCase();
+    const detailLabel = detail.ownGoal === true || typeText.includes("own goal")
+      ? "En propia puerta"
+      : detail.penaltyKick === true || typeText.includes("penalty")
+        ? "Penalti"
+        : null;
+    incidents.push({
+      type: "goal",
+      minute,
+      minuteLabel,
+      team: teamNameById.get(String(detail.team?.id ?? "")) || null,
+      player,
+      detail: detailLabel
+    });
+  }
+  return incidents;
+}
+
 function mapEvent(event, league) {
   const competition = Array.isArray(event?.competitions) ? event.competitions[0] : null;
   const competitors = Array.isArray(competition?.competitors) ? competition.competitors : [];
@@ -172,6 +213,7 @@ function mapEvent(event, league) {
     eventDate: date ? date.slice(0, 10) : null,
     status: statusOf(event),
     score,
+    incidents: league[0] === "soccer" ? espnGoalIncidents(competition, home, away) : null,
     venue: competition?.venue?.fullName || null,
     round: event?.week?.text || null,
     updatedAt: null

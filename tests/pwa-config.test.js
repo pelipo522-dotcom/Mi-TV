@@ -37,7 +37,7 @@ test("el service worker desplegado construye la caché desde su ámbito instalad
   assert.match(serviceWorker, /new URL\("\.\/icons\/icon\.svg", scopeUrl\)/);
   assert.match(serviceWorker, /new URL\("\.\/icons\/icon-192\.png", scopeUrl\)/);
   assert.match(serviceWorker, /new URL\("\.\/icons\/apple-touch-icon\.png", scopeUrl\)/);
-  assert.match(serviceWorker, /const CACHE_NAME = "mi-tv-shell-v9"/);
+  assert.match(serviceWorker, /const CACHE_NAME = "mi-tv-shell-v10"/);
   assert.match(serviceWorker, /key\.startsWith\("mi-tv-shell-"\) && key !== CACHE_NAME/);
 });
 

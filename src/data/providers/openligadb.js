@@ -3,6 +3,39 @@ import { fetchJsonCached } from "./http-cache.js";
 
 const API = "https://api.openligadb.de";
 
+// Goleadores que ya vienen en el payload (0.7.0, mejora 7): goals[] con
+// goalGetterName, matchMinute, scoreTeam1/scoreTeam2 tras el gol,
+// isPenalty e isOwnGoal. El equipo se infiere del cambio de marcador que
+// publica la propia fuente; si no se puede inferir, queda sin equipo.
+function goalIncidents(match) {
+  const goals = Array.isArray(match?.goals) ? match.goals : [];
+  let previousHome = 0;
+  let previousAway = 0;
+  return goals.map(goal => {
+    if (!goal || typeof goal !== "object") return null;
+    const scoreHome = Number(goal.scoreTeam1);
+    const scoreAway = Number(goal.scoreTeam2);
+    let team = null;
+    if (Number.isFinite(scoreHome) && Number.isFinite(scoreAway)) {
+      if (scoreHome > previousHome) team = match?.team1?.teamName || null;
+      else if (scoreAway > previousAway) team = match?.team2?.teamName || null;
+      previousHome = scoreHome;
+      previousAway = scoreAway;
+    }
+    const minute = Number(goal.matchMinute);
+    return {
+      type: "goal",
+      minute: Number.isFinite(minute) && minute >= 0 ? minute : null,
+      minuteLabel: Number.isFinite(minute) && minute >= 0 ? String(minute) : null,
+      team,
+      player: typeof goal.goalGetterName === "string" && goal.goalGetterName.trim()
+        ? goal.goalGetterName.trim()
+        : null,
+      detail: goal.isOwnGoal ? "En propia puerta" : goal.isPenalty ? "Penalti" : null
+    };
+  }).filter(Boolean);
+}
+
 function parseMatch(match) {
   const home = match?.team1 || {};
   const away = match?.team2 || {};
@@ -24,6 +57,7 @@ function parseMatch(match) {
     startTime: validDate,
     status: match?.matchIsFinished ? "finished" : validDate && Date.parse(validDate) < Date.now() ? "unknown" : "scheduled",
     score: finalResult ? { home: finalResult.pointsTeam1, away: finalResult.pointsTeam2 } : null,
+    incidents: goalIncidents(match),
     venue: match?.location?.locationName || null,
     updatedAt: null
   }, "openligadb");

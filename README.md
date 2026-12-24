@@ -22,7 +22,9 @@ npm run build
 npm run preview
 ```
 
-## Current implementation (0.6.2)
+## Current implementation (0.7.0)
+
+New in 0.7.0 (tanda 1): pre-match alerts for favourite teams 15/30/60 minutes before kick-off (selectable in Más) as an in-app toast while Mi TV is open, plus a system notification when permission is granted; there is no push server, so iOS suspending/closing the PWA can prevent alerts and this is declared in the UI. Goal scorers in result lists when the source already publishes them in its payload (ESPN `competitions[0].details`, TheSportsDB `strHomeGoalDetails`/`strAwayGoalDetails`, OpenLigaDB `goals[]`), with penalty/own-goal labels and stoppage-time minutes; when the source does not publish scorers the detail view declares it instead of deriving them from the score. Club mode for Málaga CF and Unicaja: a single first-team screen with next match, following fixtures, latest results, standings context when the source publishes it (Málaga via ESPN Hypermotion/LaLiga; Unicaja via TheSportsDB ACB table attempt, otherwise declared with the official ACB link), club headlines and legal where-to-watch plus official links. Curated sports anniversaries ("Un día como hoy") on Inicio: 30 hand-verified entries with a cited source each, declared as curated because there is no reliable free daily feed; days without a curated entry say so and show the next one instead of inventing one.
 
 New in 0.6.2: the stale "EN DESARROLLO" block at the bottom of Inicio is finished and closed. Everything it promised (competitions, profiles, alerts, authorised watch search and Spanish radio) already ships in the app, so the block now presents it as available ("YA EN MI TV") with shortcuts to Agenda, Buscar, Ver and Más. The unreachable "Estamos preparando esta sección" placeholder view (including the never-built "Mi TV AI" promise) was removed; unknown sections fall back to Inicio. The player footnote no longer promises automatic video/radio synchronisation: it declares that Mi TV cannot measure the real offset and the radio delay is manual and orientative.
 
