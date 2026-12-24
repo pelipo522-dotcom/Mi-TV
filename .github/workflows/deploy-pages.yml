@@ -43,8 +43,21 @@ jobs:
     runs-on: ubuntu-latest
     environment:
       name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+      url: ${{ steps.deployment.outputs.page_url || steps.deployment_retry.outputs.page_url }}
     steps:
+      # Mismo reintento único que en fetch-news.yml: la API de Pages a
+      # veces no ve el artefacto recién subido. El primer fallo queda
+      # visible como aviso; si el reintento también falla, rojo.
       - name: Deploy to GitHub Pages
         id: deployment
+        uses: actions/deploy-pages@v5
+        continue-on-error: true
+      - name: Avisar y esperar antes de reintentar el despliegue
+        if: steps.deployment.outcome == 'failure'
+        run: |
+          echo "::warning::El primer intento de despliegue a Pages falló; se reintenta una vez tras 30 segundos. Si el reintento falla, el trabajo quedará en rojo."
+          sleep 30
+      - name: Deploy to GitHub Pages (reintento)
+        id: deployment_retry
+        if: steps.deployment.outcome == 'failure'
         uses: actions/deploy-pages@v5
