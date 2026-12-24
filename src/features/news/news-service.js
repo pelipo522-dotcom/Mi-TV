@@ -1,3 +1,5 @@
+import { fetchWithTimeout } from "../../data/providers/http-cache.js";
+
 /**
  * Noticias deportivas de prensa española. La PWA lee news.json del mismo
  * origen; lo genera un robot de GitHub Actions desde los RSS públicos de
@@ -37,10 +39,10 @@ export function parseNews(data) {
 }
 
 export async function loadNews(fetchImpl = fetch) {
-  const response = await fetchImpl(new URL("./news.json", document.baseURI), {
+  const response = await fetchWithTimeout(new URL("./news.json", document.baseURI), {
     headers: { Accept: "application/json" },
     cache: "no-cache"
-  });
+  }, 12_000, fetchImpl);
   if (!response.ok) throw new Error(`HTTP ${response.status} al leer las noticias.`);
   return parseNews(await response.json());
 }

@@ -17,6 +17,8 @@
 //   más allá de la próxima cita UCI ya existente; se declaran, no se
 //   fingen. Golf ya tenía PGA/DP World; se suma LPGA.
 
+import { fetchWithTimeout } from "../../data/providers/http-cache.js";
+
 export const TANDA2A_VERIFIED_AT = "2026-12-24";
 
 export const NEW_COMPETITIONS_NOTE =
@@ -102,7 +104,7 @@ export async function fetchTeamSeasonCalendar(events, teamName, { fetchImpl = fe
   }
   const urls = espnTeamScheduleUrls(identity);
   const results = await Promise.allSettled([urls.played, urls.upcoming].map(async url => {
-    const response = await fetchImpl(url, { headers: { Accept: "application/json" } });
+    const response = await fetchWithTimeout(url, { headers: { Accept: "application/json" } }, 12_000, fetchImpl);
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     return response.json();
   }));
@@ -164,7 +166,7 @@ export async function fetchLiveMatchStats(event, { fetchImpl = fetch } = {}) {
   const sport = event.sport === "football" ? "soccer" : event.sport === "american-football" ? "football" : event.sport;
   const url = `https://site.api.espn.com/apis/site/v2/sports/${sport}/${event.leagueCode}/summary?event=${encodeURIComponent(event.id)}`;
   try {
-    const response = await fetchImpl(url, { headers: { Accept: "application/json" } });
+    const response = await fetchWithTimeout(url, { headers: { Accept: "application/json" } }, 12_000, fetchImpl);
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     const rows = parseEspnSummaryStats(await response.json());
     return rows.length

@@ -1,5 +1,6 @@
 import "./styles.css";
 import { createSportsServices } from "./data/providers/index.js";
+import { fetchWithTimeout } from "./data/providers/http-cache.js";
 import { eventLocalDay as getEventLocalDay, scorersByTeam } from "./domain/sports.js";
 import { SportsSearchService } from "./features/search/search-service.js";
 import { theSportsDbProvider } from "./data/providers/thesportsdb.js";
@@ -34,7 +35,8 @@ import {
   rememberRadioSource, radioSourceIsFavorite, getFavorites, setFavorites,
   getAlertSetting, saveAlertSetting, getAlerted, saveAlerted,
   getAlertSnapshot, saveAlertSnapshot, getMatchToasted, saveMatchToasted,
-  getPreMatchLead, savePreMatchLead
+  getPreMatchLead, savePreMatchLead,
+  readThemeMode, readTextSize, readLocalArray, readLocalObject, readLocalBoolean, readPlainPreference
 } from "./core/local-storage.js";
 
 const navigation = [
@@ -77,33 +79,33 @@ const state = {
   shareEventKey: null,
   shareText: "",
   shareError: null,
-  theme: (() => { try { return localStorage.getItem("mi-tv-theme") === "light" ? "light" : "dark"; } catch { return "dark"; } })(),
-  textSize: (() => { try { return localStorage.getItem("mi-tv-text-size") === "large" ? "large" : "normal"; } catch { return "normal"; } })(),
+  theme: readPlainPreference("mi-tv-theme", ["dark", "light"], "dark"),
+  textSize: readTextSize(),
   homeOrder: (() => { try { return normalizeHomeOrder(JSON.parse(localStorage.getItem("mi-tv-home-order") || "[]")); } catch { return normalizeHomeOrder([]); } })(),
-  favCompetitions: (() => { try { return JSON.parse(localStorage.getItem("mi-tv-fav-competitions") || "[]"); } catch { return []; } })(),
-  porra: (() => { try { return JSON.parse(localStorage.getItem("mi-tv-porra") || "{}"); } catch { return {}; } })(),
-  quizAnswer: (() => { try { return JSON.parse(localStorage.getItem("mi-tv-quiz") || "null"); } catch { return null; } })(),
+  favCompetitions: readLocalArray("mi-tv-fav-competitions").filter(name => typeof name === "string" && name.trim()),
+  porra: readLocalObject("mi-tv-porra"),
+  quizAnswer: (() => { const value = readLocalObject("mi-tv-quiz"); return value.day ? value : null; })(),
   stadiumEventKey: null,
-  savedItems: (() => { try { return JSON.parse(localStorage.getItem("mi-tv-saved-items") || "[]"); } catch { return []; } })(),
-  quizHistory: (() => { try { return JSON.parse(localStorage.getItem("mi-tv-quiz-history") || "[]"); } catch { return []; } })(),
-  stadiumVisits: (() => { try { return JSON.parse(localStorage.getItem("mi-tv-stadium-visits") || "[]"); } catch { return []; } })(),
-  themeMode: (() => { try { return localStorage.getItem("mi-tv-theme-mode") || (localStorage.getItem("mi-tv-theme") === "light" ? "light" : "dark"); } catch { return "dark"; } })(),
-  nightMode: (() => { try { return JSON.parse(localStorage.getItem("mi-tv-night-mode") || "false"); } catch { return false; } })(),
-  vibrateOnGoal: (() => { try { return JSON.parse(localStorage.getItem("mi-tv-vibrate") || "false"); } catch { return false; } })(),
-  onlyTeam: (() => { try { return JSON.parse(localStorage.getItem("mi-tv-only-team") || "false"); } catch { return false; } })(),
+  savedItems: readLocalArray("mi-tv-saved-items").filter(item => item && typeof item === "object"),
+  quizHistory: readLocalArray("mi-tv-quiz-history").filter(item => item && typeof item === "object"),
+  stadiumVisits: readLocalArray("mi-tv-stadium-visits").filter(item => item && typeof item === "object"),
+  themeMode: readThemeMode(),
+  nightMode: readLocalBoolean("mi-tv-night-mode"),
+  vibrateOnGoal: readLocalBoolean("mi-tv-vibrate"),
+  onlyTeam: readLocalBoolean("mi-tv-only-team"),
   onlyTeamName: "Málaga CF",
   stakesOnly: false,
   collapsedYesterday: [],
-  goalAlertedIds: (() => { try { return JSON.parse(localStorage.getItem("mi-tv-goal-alerted") || "[]"); } catch { return []; } })(),
-  freeAlertedIds: (() => { try { return JSON.parse(localStorage.getItem("mi-tv-free-alerted") || "[]"); } catch { return []; } })(),
+  goalAlertedIds: readLocalArray("mi-tv-goal-alerted").filter(id => typeof id === "string"),
+  freeAlertedIds: readLocalArray("mi-tv-free-alerted").filter(id => typeof id === "string"),
   teamSearchQuery: "",
   monthOffset: 0,
   newsFilter: "todas",
-  readingMode: (() => { try { return JSON.parse(localStorage.getItem("mi-tv-reading") || "false"); } catch { return false; } })(),
+  readingMode: readLocalBoolean("mi-tv-reading"),
   weatherByEvent: {},
   backupMsg: null,
   contrast: (() => { try { return normalizeContrast(localStorage.getItem("mi-tv-contrast")); } catch { return "normal"; } })(),
-  transferSeen: (() => { try { return JSON.parse(localStorage.getItem("mi-tv-transfer-seen") || "[]"); } catch { return []; } })(),
+  transferSeen: readLocalArray("mi-tv-transfer-seen").filter(id => typeof id === "string"),
   speechMsg: null,
   liveStatsByEvent: {},
   seasonCalendar: null,
@@ -111,7 +113,7 @@ const state = {
   compareB: "",
   leadersTeam: "",
   rfefStandings: null,
-  expandedEvent:null,searchType:"team",searchQuery:"",searchSport:"all",searchLoading:false,searchError:null,searchResult:null,profileResult:null,profileLoading:false,profileError:null,competitionResult:null,competitionLoading:false,competitionError:null,competitionAnalyticsTeamId:null,comparisonSelection:[],comparisonResult:null,comparisonLoading:false,comparisonError:null,favorites:getFavorites(),alertsEnabled:getAlertSetting(),alertedEventKeys:getAlerted(),alertSnapshot:getAlertSnapshot(),matchToastedKeys:getMatchToasted(),matchToasts:[],alertError:null,preMatchLead:normalizePreMatchLead(getPreMatchLead()),clubTab:"malaga",clubStandings:{},watchQuery:"",watchSport:"all",watchTab:"video",iptvImportedChannels:[],iptvImportError:"",iptvRejectedCount:0,iptvLoadingId:"",iptvLoadedName:"",playbackMode:readPlaybackMode(),videoUrl:"",radioUrl:"",radioDelaySeconds:readRadioDelay(),selectedRadioSource:null,showRadioPortal:false,playbackError:"",playerEventKey:"",playerMatchCheckedAt:null,playerMatchRefreshState:"idle"
+  expandedEvent:null,searchType:"team",searchQuery:"",searchSport:"all",searchLoading:false,searchError:null,searchResult:null,profileResult:null,profileLoading:false,profileError:null,competitionResult:null,competitionLoading:false,competitionError:null,competitionAnalyticsTeamId:null,comparisonSelection:[],comparisonResult:null,comparisonLoading:false,comparisonError:null,favorites:getFavorites(),alertsEnabled:getAlertSetting(),alertedEventKeys:getAlerted(),alertSnapshot:getAlertSnapshot(),matchToastedKeys:getMatchToasted(),matchToasts:[],alertError:null,preMatchLead:normalizePreMatchLead(getPreMatchLead()),clubTab:"malaga",clubStandings:{},watchQuery:"",watchSport:"all",watchTab:"video",iptvImportedChannels:[],iptvImportError:"",iptvRejectedCount:0,iptvTruncatedCount:0,iptvLoadingId:"",iptvLoadedName:"",playbackMode:readPlaybackMode(),videoUrl:"",radioUrl:"",radioDelaySeconds:readRadioDelay(),selectedRadioSource:null,showRadioPortal:false,playbackError:"",playerEventKey:"",playerMatchCheckedAt:null,playerMatchRefreshState:"idle"
 };
 const restoredRadioId=readLastRadioId();
 state.selectedRadioSource=restoredRadioId?searchRadioSources("").find(source=>source.id===restoredRadioId)||null:null;
@@ -655,6 +657,7 @@ async function loadStats() {
     const entry = RFEF_STATS_ENTRIES.find(item => "rfef:" + item.id === code);
     try {
       const details = await searchService.competition({ id: entry.id, season: "2026-2027" });
+      if (state.statsCompetition !== code) return;
       const rows = (details?.standings || []).map(row => ({ ...row, team: { name: row.team }, gf: row.goalsFor, ga: row.goalsAgainst, gd: row.goalDifference }));
       state.statsStandings = rows.length
         ? { status: "ok", competition: entry.name, rows: rows.slice(0, 5) }
@@ -662,12 +665,23 @@ async function loadStats() {
     } catch (error) {
       state.statsStandings = { status: "error", competition: entry.name, rows: [], message: "No se pudo consultar TheSportsDB para " + entry.name + ". " + RFEF_COVERAGE_NOTICE };
     }
+    if (state.statsCompetition !== code) return; // cambió mientras cargaba
     state.statsLeaders = { goals: [], assists: [], cleanSheets: [], message: "La fuente no publica goleadores ni asistencias de Primera Federación; no se inventan." };
     state.statsLoading = false;
     render();
     return;
   }
-  const [standings, leaders] = await Promise.all([fetchEspnStandings(code), fetchEspnLeaders(code)]);
+  let standings, leaders;
+  try {
+    [standings, leaders] = await Promise.all([fetchEspnStandings(code), fetchEspnLeaders(code)]);
+  } catch (error) {
+    if (state.statsCompetition !== code) return;
+    state.statsStandings = { status: "error", rows: [], message: "No se pudo consultar la clasificación. Comprueba la conexión e inténtalo de nuevo." };
+    state.statsLeaders = { goals: [], assists: [], cleanSheets: [], message: "No se pudieron consultar los goleadores." };
+    state.statsLoading = false;
+    render();
+    return;
+  }
   if (state.statsCompetition !== code) return;
   state.statsStandings = standings;
   state.statsLeaders = leaders;
@@ -936,13 +950,15 @@ function startAlertPoller(){
  alertPoller=setInterval(()=>{
   if(document.visibilityState!=="visible")return;
   if(state.alertsEnabled)refreshSports();
-  else checkFavoriteAlerts();
+  else checkFavoriteAlerts().catch(error => console.warn("No se pudieron comprobar los avisos:", error));
  },60000);
 }
 async function toggleAlerts(){
  if(!("Notification" in window)){state.alertError="Este navegador no permite notificaciones web.";render();return;}
  if(!state.alertsEnabled){
-  const permission=await Notification.requestPermission();
+  let permission;
+  try{permission=await Notification.requestPermission();}
+  catch{state.alertError="No se pudo pedir permiso de notificaciones en este navegador.";render();return;}
   if(permission!=="granted"){state.alertError=permission==="denied"?"Has bloqueado las notificaciones en el navegador. Habilítalas en los ajustes del sitio.":"No se ha concedido permiso para notificaciones.";render();return;}
   state.alertsEnabled=true;state.alertError=null;saveAlertSetting(true);
   startAlertPoller();
@@ -1050,7 +1066,7 @@ function iptvImportMarkup(){
     '<label class="iptv-file-label">Seleccionar archivo M3U<input id="iptv-m3u-file" type="file" accept=".m3u,.m3u8,audio/x-mpegurl,application/vnd.apple.mpegurl"></label>'+
     (state.iptvLoadingId?'<p class="player-status" role="status">Cargando '+escapeHtml(state.iptvLoadedName||"lista de canales")+'…</p>':"")+
     (state.iptvImportError?'<p class="player-error" role="alert">'+escapeHtml(state.iptvImportError)+'</p>':"")+
-    (channels.length?'<p class="sports-hint"><strong>'+escapeHtml(state.iptvLoadedName||"Lista cargada")+'</strong> · '+channels.length+' canales en '+groups.size+' grupos. Abre un grupo para consultar sus canales.</p><div class="iptv-channel-groups">'+groupMarkup+'</div><p class="search-disclaimer">Se han omitido '+state.iptvRejectedCount+' direcciones no HTTPS. La reproducción depende del stream, territorio y compatibilidad del dispositivo. Tras seleccionar un canal, tendrás que pulsar ▶ en el reproductor.</p><button type="button" class="secondary-button" data-iptv-clear>Vaciar lista</button>': '<p class="search-disclaimer">Todavía no has cargado ninguna lista. Al cargarla, sus canales aparecerán agrupados aquí para que puedas elegirlos.</p>')+
+    (channels.length?'<p class="sports-hint"><strong>'+escapeHtml(state.iptvLoadedName||"Lista cargada")+'</strong> · '+channels.length+' canales en '+groups.size+' grupos. Abre un grupo para consultar sus canales.</p><div class="iptv-channel-groups">'+groupMarkup+'</div><p class="search-disclaimer">Se han omitido '+state.iptvRejectedCount+' direcciones no HTTPS.'+(state.iptvTruncatedCount?' La lista traía '+state.iptvTruncatedCount+' canales más y se han recortado por seguridad (máximo 3000).':'')+' La reproducción depende del stream, territorio y compatibilidad del dispositivo. Tras seleccionar un canal, tendrás que pulsar ▶ en el reproductor.</p><button type="button" class="secondary-button" data-iptv-clear>Vaciar lista</button>': '<p class="search-disclaimer">Todavía no has cargado ninguna lista. Al cargarla, sus canales aparecerán agrupados aquí para que puedas elegirlos.</p>')+
     '</section>';
 }
 function playbackView() {
@@ -1269,7 +1285,7 @@ function homeView() {
         <button class="quick-card" data-go="more"><span class="quick-icon orange">✦</span><strong>Alertas</strong><small>Avisos de tus equipos</small></button>
       </div>
     </section>
-    <section class="section-block coming-section"><div class="section-heading"><div><p class="eyebrow">YA EN MI TV</p><h2>La experiencia Mi TV</h2></div><span class="section-note">0.9.0</span></div>
+    <section class="section-block coming-section"><div class="section-heading"><div><p class="eyebrow">YA EN MI TV</p><h2>La experiencia Mi TV</h2></div><span class="section-note">0.9.1</span></div>
       <p class="muted-copy">Radio legal por partido, modo derbi, alertas de fichajes, jugadores favoritos, agenda del finde por WhatsApp, partidos por canal, calendario de temporada, estadísticas en directo, provisional en vivo y nuevas competiciones: Segunda Federación, ASOBAL, UFC, LPGA y NWSL. Y lo de antes: aviso previo, goleadores, modo Málaga CF y Unicaja y efemérides verificadas. Y como siempre: competiciones y clasificaciones, perfiles, dónde verlo por vías autorizadas y radio deportiva española.</p>
       <div class="quick-grid">
         <button class="quick-card" data-go="agenda"><span class="quick-icon green">▦</span><strong>Competiciones</strong><small>Agenda y clasificaciones</small></button>
@@ -1287,6 +1303,14 @@ function render() {
   document.documentElement.dataset.text = state.textSize;
   document.documentElement.dataset.contrast = state.contrast;
   const app = document.querySelector("#app");
+  // render() reconstruye todo el DOM: sin esto, cualquier refresco cortaba
+  // el vídeo/radio en reproducción y robaba el foco del teclado/lector.
+  const mediaSnapshot = ["#mi-tv-video", "#mi-tv-audio"].map(selector => {
+    const media = app.querySelector(selector);
+    return media ? { selector, src: media.getAttribute("src"), time: media.currentTime,
+      paused: media.paused, ended: media.ended, duration: media.duration } : null;
+  }).filter(Boolean);
+  const focusedId = document.activeElement?.id || null;
   const content = state.active === "home" ? homeView()
     : state.active === "agenda" ? agendaView()
     : state.active === "search" ? searchView()
@@ -1319,7 +1343,7 @@ function render() {
     state.preMatchLead=normalizePreMatchLead(button.dataset.prematchLead);
     savePreMatchLead(state.preMatchLead);
     render();
-    checkFavoriteAlerts();
+    checkFavoriteAlerts().catch(error => console.warn("No se pudieron comprobar los avisos:", error));
   }));
   app.querySelectorAll("[data-watch-tab]").forEach(button=>button.addEventListener("click",()=>{state.watchTab=button.dataset.watchTab;state.watchQuery="";render();}));
   app.querySelector("#watch-search-form")?.addEventListener("submit",event=>{event.preventDefault();state.watchQuery=app.querySelector("#watch-query")?.value||"";state.watchSport=app.querySelector("#watch-sport")?.value||state.watchSport;render();});
@@ -1328,13 +1352,13 @@ function render() {
     if(!playlist)return;
     state.iptvLoadingId=playlist.id;state.iptvLoadedName=playlist.name;state.iptvImportError="";render();
     try{
-      const response=await fetch(playlist.url,{headers:{Accept:"application/x-mpegURL, application/vnd.apple.mpegurl, text/plain"}});
+      const response=await fetchWithTimeout(playlist.url,{headers:{Accept:"application/x-mpegURL, application/vnd.apple.mpegurl, text/plain"}},20000);
       if(!response.ok)throw new Error("La lista no está disponible ahora (HTTP "+response.status+").");
       const text=await response.text();
       if(text.length>10*1024*1024)throw new Error("La lista supera el límite de 10 MB para proteger el iPhone.");
       const parsed=parseM3U(text);
       if(!parsed.channels.length)throw new Error("La lista respondió, pero no contiene canales HTTPS reproducibles o el servidor impide leerla desde Safari.");
-      state.iptvImportedChannels=parsed.channels;state.iptvRejectedCount=parsed.rejected;state.iptvImportError="";
+      state.iptvImportedChannels=parsed.channels;state.iptvRejectedCount=parsed.rejected;state.iptvTruncatedCount=parsed.truncated||0;state.iptvImportError="";
       state.watchTab="player";state.playbackMode="video";savePlaybackMode(state.playbackMode);
     }catch(error){state.iptvImportError=(error.message||"No se pudo cargar la lista.")+" Si el servidor bloquea el acceso desde Safari (CORS), prueba otra lista o impórtala desde Archivos.";}
     finally{state.iptvLoadingId="";render();}
@@ -1348,6 +1372,7 @@ function render() {
       if(!parsed.channels.length)throw new Error("No se encontraron canales con direcciones HTTPS reproducibles en el archivo.");
       state.iptvImportedChannels=parsed.channels;
       state.iptvRejectedCount=parsed.rejected;
+      state.iptvTruncatedCount=parsed.truncated||0;
       state.iptvImportError="";
     }catch(error){state.iptvImportError=error.message||"No se pudo leer la lista M3U.";}
     render();
@@ -1361,7 +1386,7 @@ function render() {
     render();
   }));
   app.querySelector("[data-iptv-clear]")?.addEventListener("click",()=>{
-    state.iptvImportedChannels=[];state.iptvRejectedCount=0;state.iptvImportError="";render();
+    state.iptvImportedChannels=[];state.iptvRejectedCount=0;state.iptvTruncatedCount=0;state.iptvImportError="";render();
   });
   app.querySelectorAll("[data-radio-source]").forEach(button=>button.addEventListener("click",()=>{
     const source=searchRadioSources("").find(item=>item.id===button.dataset.radioSource);
@@ -1787,8 +1812,14 @@ app.querySelector('[data-playback-action="resync-radio"]')?.addEventListener("cl
     render();
   }));
   app.querySelectorAll("[data-theme]").forEach(button => button.addEventListener("click", () => {
-    state.theme = button.dataset.theme;
-    try { localStorage.setItem("mi-tv-theme", state.theme); } catch { /* preferencia no guardada: se declara en Más */ }
+    // Un solo ajuste manda: el modo (auto/oscuro/claro). Sin esto, render()
+    // reaplicaba el modo guardado y este botón parecía no hacer nada.
+    state.themeMode = button.dataset.theme === "light" ? "light" : "dark";
+    state.theme = state.themeMode;
+    try {
+      localStorage.setItem("mi-tv-theme", state.theme);
+      localStorage.setItem("mi-tv-theme-mode", state.themeMode);
+    } catch { /* preferencia no guardada: se declara en Más */ }
     render();
   }));
   app.querySelectorAll("[data-text-size]").forEach(button => button.addEventListener("click", () => {
@@ -1869,12 +1900,27 @@ app.querySelector('[data-playback-action="resync-radio"]')?.addEventListener("cl
     render();
   });
   bindExtras(app);
+  for (const snap of mediaSnapshot) {
+    const media = app.querySelector(snap.selector);
+    if (!media || media.getAttribute("src") !== snap.src || snap.paused || snap.ended) continue;
+    if (Number.isFinite(snap.duration) && snap.time > 0) {
+      try { media.currentTime = snap.time; } catch { /* directo sin seek */ }
+    }
+    media.play().catch(() => { /* Safari puede exigir gesto: quedan los controles */ });
+  }
+  if (focusedId && document.activeElement === document.body) {
+    app.querySelector("#" + CSS.escape(focusedId))?.focus({ preventScroll: true });
+  }
+}
+function playerIsActive() {
+  return state.active === "watch" && state.watchTab === "player"
+    && Boolean(state.videoUrl || state.radioUrl || state.showRadioPortal);
 }
 async function refreshSports() {
   const requestId = ++agendaRequestId;
   state.loadingSports = true;
   state.sportsError = null;
-  render();
+  if (!playerIsActive()) render();
   try {
     const result = await sportsServices.sports.getAgenda({
       // Desde ayer para que «Ayer y resultados» tenga datos también el
@@ -1886,7 +1932,7 @@ async function refreshSports() {
       onPartial: partial => {
         if (requestId !== agendaRequestId) return;
         state.sportsResult = partial;
-        render();
+        if (!playerIsActive()) render();
       }
     });
     if (requestId !== agendaRequestId) return;
@@ -1902,14 +1948,14 @@ async function refreshSports() {
   } finally {
     if (requestId === agendaRequestId) {
       state.loadingSports = false;
-      render();
+      if (!playerIsActive()) render();
     }
   }
 }
 async function refreshNews() {
   state.newsLoading = true;
   state.newsError = null;
-  render();
+  if (!playerIsActive()) render();
   try {
     state.news = await loadNews();
   } catch (error) {
@@ -1917,7 +1963,7 @@ async function refreshNews() {
     console.warn("News unavailable:", error);
   } finally {
     state.newsLoading = false;
-    render();
+    if (!playerIsActive()) render();
   }
 }
 /* ===== Mi-TV 0.6.0 · Mejoras 1-50 + Primera Federación (integración UI) ===== */
@@ -2255,7 +2301,7 @@ function applyThemeMode() {
   if (state.themeMode === "auto") {
     const hour = new Date().getHours();
     state.theme = hour >= 8 && hour < 20 ? "light" : "dark";
-  } else state.theme = state.themeMode;
+  } else state.theme = state.themeMode === "light" ? "light" : "dark";
 }
 function downloadTextFile(filename, text, type) {
   const blob = new Blob([text], { type });
@@ -2361,7 +2407,7 @@ function bindExtras(app) {
     try {
       const url = buildOpenMeteoUrl(event, event.startTime);
       if (!url) throw new Error("Sin coordenadas del estadio en la fuente.");
-      const response = await fetch(url);
+      const response = await fetchWithTimeout(url, {}, 12000);
       if (!response.ok) throw new Error("Open-Meteo no respondió (HTTP " + response.status + ").");
       const parsed = parseOpenMeteoForKickoff(await response.json(), event.startTime);
       state.weatherByEvent[key] = parsed
@@ -2386,7 +2432,7 @@ function bindExtras(app) {
   });
   app.querySelectorAll("[data-month]").forEach(b => b.addEventListener("click", () => { state.monthOffset = (state.monthOffset || 0) + Number(b.dataset.month); render(); }));
   app.querySelectorAll("[data-theme-mode]").forEach(b => b.addEventListener("click", () => {
-    state.themeMode = b.dataset.themeMode; saveLocal("mi-tv-theme-mode", state.themeMode); applyThemeMode(); render();
+    state.themeMode = b.dataset.themeMode; try { localStorage.setItem("mi-tv-theme-mode", state.themeMode); } catch { /* se avisa en Más si no se guarda */ } applyThemeMode(); render();
   }));
   app.querySelector("#night-mode")?.addEventListener("click", () => { state.nightMode = !state.nightMode; saveLocal("mi-tv-night-mode", state.nightMode); render(); });
   app.querySelector("#vibrate-toggle")?.addEventListener("click", () => { state.vibrateOnGoal = !state.vibrateOnGoal; saveLocal("mi-tv-vibrate", state.vibrateOnGoal); render(); });
@@ -2401,7 +2447,7 @@ function bindExtras(app) {
   app.querySelector("#reading-toggle")?.addEventListener("click", () => { state.readingMode = !state.readingMode; saveLocal("mi-tv-reading", state.readingMode); render(); });
   app.querySelector("#backup-export")?.addEventListener("click", () => {
     try {
-      const text = serializeBackup({ favorites: state.favorites, favoriteCompetitions: state.favCompetitions, porra: state.porra, quizAnswer: state.quizAnswer, quizHistory: state.quizHistory, savedItems: state.savedItems, stadiumVisits: state.stadiumVisits, settings: { theme: state.theme, textSize: state.textSize, homeOrder: state.homeOrder, alertsEnabled: state.alertsEnabled } });
+      const text = serializeBackup({ favorites: state.favorites, favoriteCompetitions: state.favCompetitions, porra: state.porra, quizAnswer: state.quizAnswer, quizHistory: state.quizHistory, savedItems: state.savedItems, stadiumVisits: state.stadiumVisits, settings: { theme: state.theme, themeMode: state.themeMode, textSize: state.textSize, homeOrder: state.homeOrder, alertsEnabled: state.alertsEnabled } });
       downloadTextFile("mi-tv-copia.json", text, "application/json;charset=utf-8");
       state.backupMsg = "Copia exportada: guárdala donde quieras; contiene solo tus datos locales de Mi-TV.";
     } catch (error) { state.backupMsg = "No se pudo exportar: " + error.message; }
@@ -2410,6 +2456,7 @@ function bindExtras(app) {
   app.querySelector("#backup-import")?.addEventListener("change", async e => {
     const file = e.target.files?.[0]; if (!file) return;
     try {
+      if (file.size > 5 * 1024 * 1024) throw new Error("La copia supera el límite local de 5 MB; no se ha aplicado nada.");
       const data = importBackup(await file.text());
       state.favorites = data.favorites || []; setFavorites(state.favorites);
       state.favCompetitions = data.favoriteCompetitions || []; saveLocal("mi-tv-fav-competitions", state.favCompetitions);
@@ -2418,8 +2465,25 @@ function bindExtras(app) {
       state.savedItems = data.savedItems || []; saveLocal(SAVED_ITEMS_KEY, state.savedItems);
       state.stadiumVisits = data.stadiumVisits || []; saveLocal(STADIUM_VISITS_KEY, state.stadiumVisits);
       if (data.settings?.homeOrder) { state.homeOrder = normalizeHomeOrder(data.settings.homeOrder); saveLocal("mi-tv-home-order", state.homeOrder); }
-      if (data.settings?.textSize) { state.textSize = data.settings.textSize; saveLocal("mi-tv-text-size", state.textSize); }
-      state.backupMsg = "Copia importada correctamente.";
+      // Texto plano, como lo lee readTextSize: con saveLocal quedaba
+      // entrecomillado y el ajuste se perdía al reabrir la app.
+      if (data.settings?.textSize) { state.textSize = data.settings.textSize; try { localStorage.setItem("mi-tv-text-size", state.textSize); } catch { /* declarado abajo */ } }
+      if (data.settings?.themeMode || data.settings?.theme) {
+        state.themeMode = data.settings.themeMode || data.settings.theme;
+        try {
+          localStorage.setItem("mi-tv-theme-mode", state.themeMode);
+          if (data.settings.theme) localStorage.setItem("mi-tv-theme", data.settings.theme);
+        } catch { /* declarado abajo */ }
+      }
+      if (typeof data.settings?.alertsEnabled === "boolean") {
+        state.alertsEnabled = data.settings.alertsEnabled;
+        saveAlertSetting(state.alertsEnabled);
+        startAlertPoller();
+      }
+      state.backupMsg = "Copia importada correctamente."
+        + (state.alertsEnabled && (!("Notification" in window) || Notification.permission !== "granted")
+          ? " Las alertas vienen activadas en la copia, pero este dispositivo aún no ha dado permiso de notificaciones: actívalo en «Alertas de tus equipos»."
+          : "");
     } catch (error) { state.backupMsg = error.message || "Copia no válida; no se ha aplicado nada."; }
     render();
   });
@@ -2482,7 +2546,7 @@ document.addEventListener("visibilitychange", () => {
   if (document.visibilityState !== "visible") return;
   // Al volver a primer plano, el aviso previo se comprueba enseguida con
   // los datos ya cargados; iOS pudo suspender la app mientras tanto.
-  checkFavoriteAlerts();
+  checkFavoriteAlerts().catch(error => console.warn("No se pudieron comprobar los avisos:", error));
   if (Date.now() - lastAutomaticRefresh >= AUTO_REFRESH_MS) {
     runAutomaticRefresh();
   }

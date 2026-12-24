@@ -22,7 +22,11 @@ npm run build
 npm run preview
 ```
 
-## Current implementation (0.9.0)
+## Current implementation (0.9.1)
+
+0.9.1 is a full audit fix release over 0.9.0: theme/text-size preferences saved by earlier versions are read back correctly (they were stored JSON-quoted and lost on reopen), malformed local preferences can no longer crash startup, "matches by channel" never groups under a free option blocked outside Spain, every network call has a timeout, the news robot only counts sources that actually contributed headlines towards its 3-source/10-headline fail-red rule, light theme text is readable throughout, the service worker no longer hangs navigation on slow networks or caches headlines, the CSP frame list is restricted to the official radio portals, background refresh no longer interrupts playback or steals focus, and backup import applies theme/alert settings too.
+
+## Previous implementation (0.9.0)
 
 New in 0.9.0 (tanda 2B): legal sports radio per match (official regional + national stations linked, narration never guaranteed), improved live favourites scoreboard with scorers, upcoming matches grouped by TV channel from the legal where-to-watch data, comparator completed with form and head-to-head from the loaded window, favourite players with upcoming matches and headlines, transfer alerts for followed teams from the news robot headlines (press headlines, not confirmed signings), derby mode with countdown when two favourites meet, full 6-month porra/quiz history chart, one-tap WhatsApp weekend agenda, and accessibility: large text, high contrast and spoken results via iOS speech synthesis.
 

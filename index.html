@@ -11,11 +11,11 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <!--
       CSP: scripts solo propios. connect-src permite los proveedores deportivos
-      y la lista TDTChannels; media/img/frame permiten HTTPS porque el usuario
-      puede reproducir medios directos autorizados y abrir portales oficiales
-      de radio. No se permiten objetos, plugins ni scripts inline.
+      y la lista TDTChannels; media/img permiten HTTPS porque el usuario puede
+      reproducir medios directos autorizados; frame-src solo admite los
+      portales oficiales de radio del catálogo. No se permiten objetos, plugins ni scripts inline.
     -->
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob: https:; media-src 'self' blob: https:; connect-src 'self' https://site.api.espn.com https://www.thesportsdb.com https://api.openf1.org https://api.jolpi.ca https://api.openligadb.de https://www.tdtchannels.com https://api.open-meteo.com; frame-src https:; worker-src 'self'; manifest-src 'self'; font-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob: https:; media-src 'self' blob: https:; connect-src 'self' https://site.api.espn.com https://www.thesportsdb.com https://api.openf1.org https://api.jolpi.ca https://api.openligadb.de https://www.tdtchannels.com https://api.open-meteo.com; frame-src https://www.rtve.es https://www.canalsur.es https://cadenaser.com https://www.ondacero.es https://www.cope.es https://www.rac1.cat https://www.3cat.cat https://agalegaaudio.gal https://www.eitb.eus https://www.cartv.es https://www.marca.com; worker-src 'self'; manifest-src 'self'; font-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'" />
     <link rel="manifest" href="./manifest.webmanifest" />
     <link rel="icon" href="./icons/icon.svg" type="image/svg+xml" />
     <link rel="icon" href="./icons/icon-192.png" sizes="192x192" type="image/png" />

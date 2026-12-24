@@ -11,6 +11,8 @@ function safeLogoUrl(value) {
   }
 }
 
+export const MAX_M3U_CHANNELS = 3000;
+
 export function parseM3U(input) {
   const lines = String(input || "").replace(/^\uFEFF/, "").split(/\r?\n/);
   const channels = [];
@@ -48,5 +50,8 @@ export function parseM3U(input) {
     seen.add(channel.url);
     return true;
   });
-  return { channels: unique, rejected };
+  // Tope de seguridad: una lista gigante (o maliciosa) no debe colgar el
+  // iPhone pintando decenas de miles de filas. Se declara el recorte.
+  const truncated = Math.max(0, unique.length - MAX_M3U_CHANNELS);
+  return { channels: unique.slice(0, MAX_M3U_CHANNELS), rejected, truncated };
 }

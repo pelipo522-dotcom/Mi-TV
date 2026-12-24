@@ -109,15 +109,15 @@ test("lectura de resultados y contraste", () => {
   assert.equal(normalizeContrast("otro"), "normal");
 });
 
-test("UI 0.9.0: versión, SW v12 y cableado B", async () => {
+test("UI 0.9.1: versión, SW v13 y cableado B", async () => {
   const [main, pkg, sw] = await Promise.all([
     readFile(new URL("../src/main.js", import.meta.url), "utf8"),
     readFile(new URL("../package.json", import.meta.url), "utf8"),
     readFile(new URL("../public/sw.js", import.meta.url), "utf8")
   ]);
-  assert.equal(JSON.parse(pkg).version, "0.9.0");
-  assert.match(sw, /mi-tv-shell-v12/);
-  assert.match(main, /section-note">0\.9\.0</);
+  assert.equal(JSON.parse(pkg).version, "0.9.1");
+  assert.match(sw, /mi-tv-shell-v13/);
+  assert.match(main, /section-note">0\.9\.1</);
   assert.match(main, /Radio deportiva legal/);
   assert.match(main, /MODO DERBI/);
   assert.match(main, /Alertas de fichajes/);

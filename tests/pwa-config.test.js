@@ -37,7 +37,7 @@ test("el service worker desplegado construye la caché desde su ámbito instalad
   assert.match(serviceWorker, /new URL\("\.\/icons\/icon\.svg", scopeUrl\)/);
   assert.match(serviceWorker, /new URL\("\.\/icons\/icon-192\.png", scopeUrl\)/);
   assert.match(serviceWorker, /new URL\("\.\/icons\/apple-touch-icon\.png", scopeUrl\)/);
-  assert.match(serviceWorker, /const CACHE_NAME = "mi-tv-shell-v12"/);
+  assert.match(serviceWorker, /const CACHE_NAME = "mi-tv-shell-v13"/);
   assert.match(serviceWorker, /key\.startsWith\("mi-tv-shell-"\) && key !== CACHE_NAME/);
 });
 
@@ -50,7 +50,7 @@ test("el service worker desplegado espera el guardado en caché y evita respuest
 
 test("la lista en abierto muestra el directorio de canales y nunca reproducen automáticamente", () => {
   assert.match(main, /data-iptv-load/);
-  assert.match(main, /fetch\(playlist\.url/);
+  assert.match(main, /fetchWithTimeout\(playlist\.url/);
   assert.match(main, /parseM3U\(text\)/);
   assert.match(main, /Cargar canales en Mi TV/);
   assert.match(main, /class="iptv-channel-list"/);

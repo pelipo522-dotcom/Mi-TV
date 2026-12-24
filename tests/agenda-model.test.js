@@ -147,7 +147,7 @@ test("robot de noticias: tope por fuente y decisión de publicación visible", (
   assert.equal(doc.sources[0].status, "ok");
   assert.equal(publishDecision(doc).publish, false);
   assert.equal(publishDecision({
-    sources: [{ status: "ok" }, { status: "fallback" }, { status: "ok" }, { status: "error" }],
+    sources: [{ status: "ok", items: 5 }, { status: "fallback", items: 4 }, { status: "ok", items: 3 }, { status: "error", items: 0 }],
     items: Array.from({ length: 12 })
   }).publish, true);
 });

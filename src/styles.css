@@ -893,3 +893,59 @@ html[data-contrast="alto"][data-theme="light"] .sports-hint,
 html[data-contrast="alto"][data-theme="light"] .agenda-disclaimer { color:#0b1524; }
 .monthly-row{grid-template-columns:64px 1fr 76px 1fr 64px}
 @media (max-width:520px){.monthly-row{grid-template-columns:52px 1fr 64px 1fr 54px;font-size:11px}}
+
+/* 0.9.1 · auditoría: variables que faltaban (--text/--surface/--border/
+   --accent se usaban sin definir y caían a fondos oscuros con texto oscuro
+   en modo claro) y legibilidad completa del tema claro. */
+:root { --text:#f4f7fb; --surface:#101820; --surface-2:rgba(255,255,255,.035);
+  --border:rgba(255,255,255,.12); --accent:#31d6a0; }
+html[data-theme="light"] { --text:#16202e; --surface:#ffffff;
+  --surface-2:#eef2f7; --border:rgba(22,32,46,.14); --accent:#0a7a5c; }
+html[data-theme="light"] .primary-button,
+html[data-theme="light"] .watch-open-link,
+html[data-theme="light"] .watch-option-link { color:#ffffff; }
+html[data-theme="light"] .section-note { color:#54657c; }
+html[data-theme="light"] .watch-source-description { color:#24344a; }
+html[data-theme="light"] .watch-source-meta,
+html[data-theme="light"] .watch-source-foot { color:#54657c; }
+html[data-theme="light"] .watch-source-limit { background:#eef2f7; color:#3c4c61; }
+html[data-theme="light"] .watch-source-limit strong { color:#16202e; }
+html[data-theme="light"] .watch-intro { background:linear-gradient(120deg,#d8f3e8,#e3ecf9); }
+html[data-theme="light"] .watch-intro p { color:#3c4c61; }
+html[data-theme="light"] .watch-safety-note { background:#fdf3e3; }
+html[data-theme="light"] .watch-safety-note strong { color:#8a5a00; }
+html[data-theme="light"] .watch-safety-note p { color:#5c4a26; }
+html[data-theme="light"] .search-tabs button,
+html[data-theme="light"] .watch-mode-tabs button,
+html[data-theme="light"] .player-tab { background:#eef2f7; color:#3c4c61; }
+html[data-theme="light"] .search-tabs button.selected,
+html[data-theme="light"] .watch-mode-tabs button.selected { background:#d8f3e8; color:#0a7a5c; }
+html[data-theme="light"] .search-input-wrap input,
+html[data-theme="light"] .player-source-form input,
+html[data-theme="light"] .player-match-picker select,
+html[data-theme="light"] .radio-delay-control select { background:#ffffff; color:#16202e; }
+html[data-theme="light"] .favorite-toggle,
+html[data-theme="light"] .favorite-row button { background:#eef2f7; color:#8a5a00; }
+html[data-theme="light"] .player-mode-grid button { background:#eef2f7; color:#16202e; }
+html[data-theme="light"] .player-mode-grid button.selected { background:#d8f3e8; color:#0a7a5c; }
+html[data-theme="light"] .player-placeholder { background:#eef2f7; }
+html[data-theme="light"] .watch-options { background:#ffffff; }
+html[data-theme="light"] .watch-options h3,
+html[data-theme="light"] .watch-option-service { color:#16202e; }
+html[data-theme="light"] .watch-option-note { color:#3c4c61; }
+html[data-theme="light"] .watch-option-badge { background:#eef2f7; color:#24344a; }
+html[data-theme="light"] .watch-option-badge.free { background:#d8f3e8; color:#0a7a5c; }
+html[data-theme="light"] .watch-option-badge.paid { background:#fdf3e3; color:#8a5a00; }
+html[data-theme="light"] .watch-option-badge.check { background:#e8f1fc; color:#1d5fa8; }
+html[data-theme="light"] .watch-option-badge.blocked { background:#fdecec; color:#a11f1f; }
+html[data-theme="light"] .derby-block { background:linear-gradient(125deg,#fdecec,#e3ecf9); }
+html[data-theme="light"] .player-match-card { background:linear-gradient(115deg,#eef2f7,#ffffff); }
+html[data-theme="light"] .player-match-team strong,
+html[data-theme="light"] .player-match-score { color:#16202e; }
+html[data-theme="light"] .player-match-competition,
+html[data-theme="light"] .player-match-sport,
+html[data-theme="light"] .player-match-foot,
+html[data-theme="light"] .player-match-state { color:#54657c; }
+html[data-theme="light"] .agenda-tab { color:#3c4c61; }
+html[data-theme="light"] .competition-table th { color:#54657c; }
+html[data-theme="light"] .empty-state { background:#ffffff; }

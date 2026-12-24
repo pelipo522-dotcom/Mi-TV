@@ -1017,6 +1017,9 @@ function validateSettings(settings) {
   if (clone.theme !== undefined && !["dark", "light"].includes(clone.theme)) {
     throw backupError("el tema de los ajustes no es válido.");
   }
+  if (clone.themeMode !== undefined && !["auto", "dark", "light"].includes(clone.themeMode)) {
+    throw backupError("el modo de tema de los ajustes no es válido.");
+  }
   if (clone.textSize !== undefined && !["normal", "large"].includes(clone.textSize)) {
     throw backupError("el tamaño de texto de los ajustes no es válido.");
   }
@@ -1247,6 +1250,7 @@ export function createBackup(state = {}, now = new Date()) {
     ? (source.settings ?? source.ajustes)
     : {
       ...(source.theme !== undefined ? { theme: source.theme } : {}),
+      ...(source.themeMode !== undefined ? { themeMode: source.themeMode } : {}),
       ...(source.textSize !== undefined ? { textSize: source.textSize } : {}),
       ...(source.homeOrder !== undefined ? { homeOrder: source.homeOrder } : {}),
       ...(source.alertsEnabled !== undefined

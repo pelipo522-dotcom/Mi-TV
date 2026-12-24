@@ -140,7 +140,9 @@ export function buildNews(feedResults, nowMs = Date.now()) {
           section: entry.feed.section || null,
           publishedAt: Number.isFinite(published) ? new Date(published).toISOString() : null,
           summary: item.description ? item.description.slice(0, 200) : null,
-          imageUrl: item.image || null
+          // Solo HTTPS: un http:// lo bloquearía la CSP de la PWA y
+          // quedaría como imagen rota; mejor sin imagen que rota.
+          imageUrl: /^https:\/\//.test(item.image || "") ? item.image : null
         };
       })
       .filter(item => item.title && /^https:\/\//.test(item.url)
@@ -174,7 +176,10 @@ export function buildNews(feedResults, nowMs = Date.now()) {
 // si no, el robot falla (código 1) y la versión anterior sigue en Pages.
 // Los fallos no se esconden: GitHub avisa del workflow en rojo.
 export function publishDecision(doc) {
-  const okSources = (doc?.sources || []).filter(source => source.status !== "error").length;
+  // Una fuente que responde pero no aporta ningún titular utilizable no
+  // cuenta como fuente válida: si contara, el robot publicaría en verde
+  // con menos de 3 fuentes reales y el fallo quedaría escondido.
+  const okSources = (doc?.sources || []).filter(source => source.status !== "error" && source.items > 0).length;
   const items = doc?.items?.length || 0;
   return { publish: okSources >= 3 && items >= 10, okSources, items };
 }

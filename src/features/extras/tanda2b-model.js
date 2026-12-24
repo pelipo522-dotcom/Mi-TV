@@ -49,11 +49,25 @@ export function upcomingByChannel(events, watchOptionsFor, { now = Date.now(), d
     try {
       const result = watchOptionsFor(event);
       const options = Array.isArray(result) ? result : result?.options || [];
-      const best = options.find(o => o.accessType === "gratis") || options.find(o => o.accessType === "pago") || options[0];
-      if (best?.service) { channel = best.service; access = best.accessType || "comprobar"; }
+      // Solo vías utilizables desde España: un «gratis» bloqueado en otro
+      // territorio (CazéTV, SportyTV) o no recomendado nunca encabeza el
+      // grupo, porque se leería como canal disponible aquí.
+      const usable = options.filter(o => o && o.recommended !== false && o.spainAccess !== "no");
+      const best = usable.find(o => o.accessType === "gratis" && o.spainAccess === "si")
+        || usable.find(o => o.accessType === "pago")
+        || usable.find(o => o.accessType === "comprobar")
+        || usable.find(o => o.accessType === "gratis")
+        || usable[0];
+      if (best?.service) {
+        channel = best.service;
+        access = best.accessType === "gratis"
+          ? (best.spainAccess === "si" ? "gratis confirmado en España" : "gratis a comprobar en España")
+          : best.accessType === "pago" ? "pago" : "comprobar";
+      }
     } catch { /* canal por confirmar, declarado */ }
-    if (!groups.has(channel)) groups.set(channel, { channel, access, events: [] });
-    groups.get(channel).events.push(event);
+    const groupKey = channel + "|" + access;
+    if (!groups.has(groupKey)) groups.set(groupKey, { channel, access, events: [] });
+    groups.get(groupKey).events.push(event);
   }
   return [...groups.values()]
     .map(g => ({ ...g, events: g.events.sort((a, b) => Date.parse(a.startTime) - Date.parse(b.startTime)).slice(0, limitPerChannel) }))
