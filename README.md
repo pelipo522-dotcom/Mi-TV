@@ -22,7 +22,11 @@ npm run build
 npm run preview
 ```
 
-## Current implementation (0.9.2)
+## Current implementation (0.10.0)
+
+0.10.0 is tanda 1 of the 2026-12-25 approved list (items 1, 2, 8, 9, 10). Item 1 (real push for goals/kick-off): Web Push on iOS needs the PWA installed on the home screen (iOS 16.4+) **and** a push server with VAPID keys sending the messages; Mi TV has no backend, so there is no real push with the app closed and the app says so plainly in Más, with a per-device capability check, a local test notification, the subscription request prepared (`buildPushSubscriptionRequest`, no fake subscription without a server key) and `push`/`notificationclick` handlers in the service worker ready for a future server. Local alerts (pre-match, kick-off, score change, final, goal) keep working while the app is open or in the background until iOS suspends it. Item 2 (next-matches widget): a PWA cannot create a native iOS widget (WidgetKit needs a native app), declared in the app; instead there is a shareable "Próximos partidos" card (WhatsApp/iOS share sheet), a `?vista=proximos` deep link to build an iOS Shortcut home-screen access, manifest shortcuts, and the app-icon badge (live favourite matches) where the browser exposes it. Item 8: second-screen mode with big score, scorers/incidents and match statistics from the source only, refreshed every minute while open. Item 9: spoken day summary (live, recent results, next favourites, headlines) via iOS speech synthesis, declaring whatever the sources did not return. Item 10: "Tu temporada" PDF generated on-device (no libraries, no server) with porra, quiz, followed teams/competitions, monthly history, stadium visits and saved items; downloadable to Files or shared as a file where iOS allows.
+
+## Previous implementation (0.9.2)
 
 0.9.2 fixes the "Ayer y resultados" (yesterday & results) tab, which broke whenever yesterday had results: `yesterdayMarkup()` called `.map` on the `{ day, total, groups… }` object returned by `yesterdayResultsByCompetition()` instead of on `.groups`, throwing "o.map is not a function" and silently leaving the previous view on screen. The view render now lives in `src/features/agenda/yesterday-view.js` (using `.groups`, with a regression render test on fictitious data), and any render failure in that tab shows a visible error alert instead of failing silently.
 

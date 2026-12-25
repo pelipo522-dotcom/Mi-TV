@@ -35,5 +35,20 @@
       "type": "image/svg+xml",
       "purpose": "any"
     }
+  ],
+  "shortcuts": [
+    {
+      "name": "Próximos partidos",
+      "short_name": "Próximos",
+      "description": "Tarjeta resumen de próximos partidos de tus favoritos",
+      "url": "./?vista=proximos",
+      "icons": [
+        {
+          "src": "./icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    }
   ]
 }

@@ -23,12 +23,14 @@ import { safeYesterdayMarkup } from "./features/agenda/yesterday-view.js";
 import { getWatchOptions } from "./features/watch/watch-options.js";
 import { nextMatchPerFavorite, teamCalendar, headToHead, freeMatchesThisWeek, dailyQuiz, settlePrediction, porraStats, toggleFavoriteCompetition, normalizeHomeOrder, moveHomeBlock, normalizedName } from "./features/extras/extras-model.js";
 import { lineupsAndSubstitutions, teamStreak, teamFormAndSplits, standingsZone, standingsZoneLegend, leadersForTeam, unavailablePlayers, matchReferee, teamSeasonStats, compareTeams, filterMatchesWithStakes, matchStatistics } from "./features/extras/match-insights.js";
-import { buildPorraShare, porraHistory, monthlyPorraRanking, SAVED_ITEMS_KEY, toggleSavedItem, removeSavedItem, hasSavedItem, listSavedItems, dailySportPhrase, QUIZ_HISTORY_KEY, recordQuizAnswer, quizStreaks, buildQuizStreakCalendar, buildSeasonSummary, STADIUM_VISITS_KEY, addStadiumVisit, removeStadiumVisit, hasStadiumVisit, stadiumVisitStats, followedTeamCrests, serializeBackup, importBackup } from "./features/extras/personal-model.js";
+import { buildPorraShare, porraHistory, monthlyPorraRanking, SAVED_ITEMS_KEY, toggleSavedItem, removeSavedItem, hasSavedItem, listSavedItems, dailySportPhrase, QUIZ_HISTORY_KEY, recordQuizAnswer, quizStreaks, buildQuizStreakCalendar, buildSeasonSummary, STADIUM_VISITS_KEY, addStadiumVisit, removeStadiumVisit, hasStadiumVisit, listStadiumVisits, stadiumVisitStats, followedTeamCrests, serializeBackup, importBackup } from "./features/extras/personal-model.js";
 import { detectGoalAlerts, searchTeams, nextMatchCard, monthCalendar, onlyMyTeam, freeMatchAlerts, buildFavoritesIcs, motorSessions, alcarazEvents, liveFavoritesScoreboard, quickActionsForEvent } from "./features/extras/agenda-extras.js";
 import { filterNewsForTeam, filterTransferNews, filterUnicajaNews, unicajaMatches, venueCoordinates, buildOpenMeteoUrl, parseOpenMeteoForKickoff, stadiumDirectionsLinks, officialTicketsLink, officialHighlightsLink, officialPreviewLink, clubAnthemLink, academyAndWomensLinks, parseSquadsForEvent, NULL_LINK_NOTE } from "./features/extras/links-model.js";
 import { RFEF_COVERAGE_NOTICE, RFEF_OFFICIAL_LINKS, RFEF_STATS_ENTRIES, isPrimeraFederacionCompetition } from "./features/extras/rfef-model.js";
 import { NEW_COMPETITIONS_NOTE, fetchTeamSeasonCalendar, fetchLiveMatchStats, provisionalStandings } from "./features/extras/tanda2a-model.js";
 import { radioForEvent, upcomingByChannel, compareFormAndH2H, favoritePlayerDigest, transferAlerts, derbyMatch, monthlyHistory, weekendAgendaText, resultsSpeechText, normalizeContrast } from "./features/extras/tanda2b-model.js";
+import { PUSH_LIMIT_NOTE, PUSH_SERVER_NEEDED, WIDGET_LIMIT_NOTE, pushCapability, buildPushSubscriptionRequest, badgeCountFor, upcomingSummary, upcomingSummaryText, upcomingWhatsAppUrl, summaryViewFromSearch, secondScreenPick, secondScreenStats, secondScreenIncidents, daySpeechText, buildSeasonPdf } from "./features/extras/tanda1-2026-model.js";
+
 import {
   RADIO_FAVORITES_KEY, RADIO_RECENTS_KEY, VIDEO_VOLUME_KEY, RADIO_VOLUME_KEY,
   readPlaybackMode, savePlaybackMode, readLastRadioId, readRadioDelay, saveRadioDelay,
@@ -39,6 +41,8 @@ import {
   getPreMatchLead, savePreMatchLead,
   readThemeMode, readTextSize, readLocalArray, readLocalObject, readLocalBoolean, readPlainPreference
 } from "./core/local-storage.js";
+
+const APP_VERSION = "0.10.0";
 
 const navigation = [
   { id: "home", label: "Inicio", icon: "⌂" },
@@ -108,6 +112,11 @@ const state = {
   contrast: (() => { try { return normalizeContrast(localStorage.getItem("mi-tv-contrast")); } catch { return "normal"; } })(),
   transferSeen: readLocalArray("mi-tv-transfer-seen").filter(id => typeof id === "string"),
   speechMsg: null,
+  pushMsg: null,
+  summaryShareMsg: null,
+  seasonPdfMsg: null,
+  secondScreenOpen: false,
+  secondScreenKey: "",
   liveStatsByEvent: {},
   seasonCalendar: null,
   compareA: "",
@@ -439,7 +448,8 @@ function eventExtrasMarkup(event) {
     : "";
   const favComp = event.competition ? `<button class="secondary-button" type="button" data-fav-competition="${escapeHtml(event.competition)}">${state.favCompetitions.some(n => normalizedName(n) === normalizedName(event.competition)) ? "★ Competición favorita" : "☆ Seguir competición"}</button>` : "";
   const stadium = `<button class="secondary-button" type="button" data-stadium="${escapeHtml(key)}">🏟 Modo estadio</button>`;
-  return `<div class="event-extras">${h2hMarkup}${venueMarkup}<section class="event-analysis-block"><h3>Tu porra</h3>${porraResult}${porraForm}<div class="share-actions">${favComp}${stadium}</div></section></div>` + eventInsightsMarkup(event);
+  const secondScreen = `<button class="secondary-button" type="button" data-second-screen="${escapeHtml(key)}">📺 Segunda pantalla</button>`;
+  return `<div class="event-extras">${h2hMarkup}${venueMarkup}<section class="event-analysis-block"><h3>Tu porra</h3>${porraResult}${porraForm}<div class="share-actions">${favComp}${stadium}${secondScreen}</div></section></div>` + eventInsightsMarkup(event);
 }
 function stadiumOverlayMarkup() {
   if (!state.stadiumEventKey) return "";
@@ -865,6 +875,25 @@ async function deliverAlert(title,body,tag){
  if(!("Notification" in window)||Notification.permission!=="granted")return false;
  try{const options={body,tag};if("serviceWorker" in navigator){const registration=await navigator.serviceWorker.ready;await registration.showNotification(title,options);}else{new Notification(title,options);}return true;}catch(error){console.warn("No se pudo mostrar el aviso:",error);return false;}
 }
+// Globo en el icono (item 2): solo si el navegador lo expone; cuenta los
+// directos de tus favoritos. Sin API no se simula nada.
+async function updateAppBadge(){
+ const count=badgeCountFor(state.sportsResult?.events||[],state.favorites);
+ try{
+  if(count>0&&"setAppBadge" in navigator)await navigator.setAppBadge(count);
+  else if("clearAppBadge" in navigator)await navigator.clearAppBadge();
+ }catch(error){console.warn("No se pudo actualizar el globo del icono:",error);}
+}
+function pushEnvironment(){
+ return {
+  notification:"Notification" in window,
+  serviceWorker:"serviceWorker" in navigator,
+  pushManager:"PushManager" in window,
+  standalone:Boolean(window.matchMedia&&window.matchMedia("(display-mode: standalone)").matches)||window.navigator.standalone===true,
+  badge:"setAppBadge" in navigator,
+  permission:("Notification" in window)?Notification.permission:"unsupported"
+ };
+}
 function matchToastMarkup(toast){
  const icon=toast.type==="started"?"▶":toast.type==="finished"?"✓":toast.type==="prematch"?"⏰":"↗";
  return '<article class="match-toast match-toast-'+escapeHtml(toast.type)+'" role="status">'+
@@ -925,16 +954,19 @@ async function checkFavoriteAlerts(){
  checkGoalAndFreeAlerts(state.alertSnapshot?.events||state.alertSnapshot||[],current);
  state.alertSnapshot=mergeEventSnapshot(state.alertSnapshot,current);
  saveAlertSnapshot(state.alertSnapshot);
+ updateAppBadge();
 }
-// Cada minuto con la app visible: si hay notificaciones se refrescan los
-// datos; si no, al menos se comprueba el aviso previo sobre los eventos ya
-// cargados para que el toast salga a su hora sin esperar al refresco de
-// 15 minutos. Con la app cerrada/suspendida iOS no ejecuta esto: declarado.
+// Cada minuto mientras la app vive (visible o en segundo plano sin que
+// iOS la suspenda): si hay notificaciones o la segunda pantalla abierta
+// se refrescan los datos; si no, al menos se comprueba el aviso previo
+// sobre los eventos ya cargados. Sin servidor push, con la app cerrada
+// o suspendida iOS no ejecuta esto y no llega ningún aviso: declarado
+// en Más (item 1). El navegador puede limitar los temporizadores en
+// segundo plano; tampoco se promete lo contrario.
 function startAlertPoller(){
  if(alertPoller)clearInterval(alertPoller);
  alertPoller=setInterval(()=>{
-  if(document.visibilityState!=="visible")return;
-  if(state.alertsEnabled)refreshSports();
+  if((state.alertsEnabled||state.secondScreenOpen)&&!state.loadingSports)refreshSports();
   else checkFavoriteAlerts().catch(error => console.warn("No se pudieron comprobar los avisos:", error));
  },60000);
 }
@@ -965,7 +997,12 @@ function moreView(){
  "<button class=\"primary-button alert-toggle\" id=\"toggle-alerts\" type=\"button\">"+(state.alertsEnabled?"Desactivar notificaciones":"Activar notificaciones")+"</button>"+
  "<p class=\"search-disclaimer\">Permiso del navegador: "+(permission==="unsupported"?"no compatible":permission==="granted"?"concedido":permission==="denied"?"bloqueado":"pendiente")+".</p>"+
  (state.alertError?"<p class=\"sports-error\">"+escapeHtml(state.alertError)+"</p>":"")+
- "<p class=\"search-disclaimer\">Importante: Mi TV no tiene servidor de notificaciones push. El control cada minuto funciona mientras la app está abierta y el navegador permite ejecutar la página; iOS puede suspenderla al salir, así que no se garantizan avisos con la app cerrada.</p></section>"+
+ "<p class=\"search-disclaimer\">"+escapeHtml(PUSH_LIMIT_NOTE)+"</p>"+
+ "<p class=\"search-disclaimer\">"+escapeHtml(PUSH_SERVER_NEEDED)+"</p>"+
+ (()=>{const cap=pushCapability(pushEnvironment());return "<div class=\"push-capability\"><h3>Qué puede hacer este dispositivo</h3>"+cap.lines.map(line=>"<p class=\"sports-hint\">"+escapeHtml(line)+"</p>").join("")+"</div>";})()+
+ "<div class=\"share-actions\"><button class=\"secondary-button\" type=\"button\" data-push-check>Comprobar suscripción push</button>"+
+ "<button class=\"secondary-button\" type=\"button\" data-push-test>Probar aviso ahora</button></div>"+
+ (state.pushMsg?"<p class=\"sports-hint\">"+escapeHtml(state.pushMsg)+"</p>":"")+"</section>"+
  "<section class=\"section-block\"><div class=\"section-heading\"><h2>Equipos que sigues</h2><span class=\"section-note\">"+teams.length+" EQUIPOS</span></div>"+
  (teams.map(item=>"<div class=\"favorite-row\"><strong>"+escapeHtml(item.name)+"</strong><small>Equipo</small></div>").join("")||"<p class=\"sports-hint\">Añade equipos desde Buscar para recibir avisos relacionados.</p>")+"</section>"+
  "<section class=\"section-block\"><div class=\"section-heading\"><h2>Eventos relacionados</h2><span class=\"section-note\">"+matched.length+" EN ESTA CONSULTA</span></div>"+
@@ -1270,8 +1307,8 @@ function homeView() {
         <button class="quick-card" data-go="more"><span class="quick-icon orange">✦</span><strong>Alertas</strong><small>Avisos de tus equipos</small></button>
       </div>
     </section>
-    <section class="section-block coming-section"><div class="section-heading"><div><p class="eyebrow">YA EN MI TV</p><h2>La experiencia Mi TV</h2></div><span class="section-note">0.9.2</span></div>
-      <p class="muted-copy">Radio legal por partido, modo derbi, alertas de fichajes, jugadores favoritos, agenda del finde por WhatsApp, partidos por canal, calendario de temporada, estadísticas en directo, provisional en vivo y nuevas competiciones: Segunda Federación, ASOBAL, UFC, LPGA y NWSL. Y lo de antes: aviso previo, goleadores, modo Málaga CF y Unicaja y efemérides verificadas. Y como siempre: competiciones y clasificaciones, perfiles, dónde verlo por vías autorizadas y radio deportiva española.</p>
+    <section class="section-block coming-section"><div class="section-heading"><div><p class="eyebrow">YA EN MI TV</p><h2>La experiencia Mi TV</h2></div><span class="section-note">0.10.0</span></div>
+      <p class="muted-copy">Nuevo en 0.10.0: tarjeta de próximos partidos compartible con acceso directo para atajo de iOS, segunda pantalla de estadísticas, resumen hablado del día, tu temporada en PDF y avisos locales con el límite push de iOS declarado sin fingir servidor. Y lo de antes: radio legal por partido, modo derbi, alertas de fichajes, jugadores favoritos, agenda del finde por WhatsApp, partidos por canal, calendario de temporada, estadísticas en directo, provisional en vivo y nuevas competiciones: Segunda Federación, ASOBAL, UFC, LPGA y NWSL. Y lo de antes: aviso previo, goleadores, modo Málaga CF y Unicaja y efemérides verificadas. Y como siempre: competiciones y clasificaciones, perfiles, dónde verlo por vías autorizadas y radio deportiva española.</p>
       <div class="quick-grid">
         <button class="quick-card" data-go="agenda"><span class="quick-icon green">▦</span><strong>Competiciones</strong><small>Agenda y clasificaciones</small></button>
         <button class="quick-card" data-go="search"><span class="quick-icon blue">⌕</span><strong>Perfiles</strong><small>Equipos y deportistas</small></button>
@@ -2028,7 +2065,7 @@ function clubEntryMarkup() {
     <p class="agenda-disclaimer">Pantalla única del primer equipo: próximo partido, resultados, clasificación si la fuente la publica, noticias y dónde verlo por vías legales.</p></section>`;
 }
 function homeExtrasMarkup() {
-  return phraseBlockMarkup() + derbyMarkup() + efemeridesBlockMarkup() + clubEntryMarkup() + nextMatchBigMarkup() + liveScoreboardMarkup() + transferAlertsMarkup() + favoritePlayersMarkup() + weekendMarkup() + byChannelMarkup() + motorBlockMarkup() + alcarazBlockMarkup();
+  return phraseBlockMarkup() + daySpeechBlockMarkup() + upcomingCardMarkup() + secondScreenMarkup() + derbyMarkup() + efemeridesBlockMarkup() + clubEntryMarkup() + nextMatchBigMarkup() + liveScoreboardMarkup() + transferAlertsMarkup() + favoritePlayersMarkup() + weekendMarkup() + byChannelMarkup() + motorBlockMarkup() + alcarazBlockMarkup();
 }
 /* ===== Mi-TV 0.7.0 · Modo Málaga CF y Unicaja (mejora 10) ===== */
 async function loadClubStandings(clubId) {
@@ -2226,7 +2263,11 @@ function seasonSummaryMarkup() {
   return `<section class="section-block"><div class="section-heading"><div><p class="eyebrow">TU TEMPORADA EN MI-TV</p><h2>Tu resumen</h2></div></div>
     <p class="sports-hint">Porra: <strong>${summary.porra?.points ?? 0} pts</strong> (${summary.porra?.accuracyPercent ?? "–"}% acierto) · Quiz: <strong>${summary.quiz?.correct ?? 0}/${summary.quiz?.played ?? 0}</strong> · Mejor racha: <strong>${summary.bestStreak?.value ?? 0}</strong> · Sigues ${summary.followed?.teamCount ?? state.favorites.filter(f => f.type === "team").length} equipo(s) y ${summary.followed?.competitionCount ?? state.favCompetitions.length} competición(es).</p>
     ${crests.length ? `<div class="crest-row">${crests.map(c => c.hasCrest && c.crestUrl ? `<img class="crest-img big" src="${escapeHtml(c.crestUrl)}" alt="${escapeHtml(c.name)}" title="${escapeHtml(c.name)}" data-hide-on-error>` : `<span class="crest-initial" title="${escapeHtml(c.name)}">${escapeHtml(c.initial || "?")}</span>`).join("")}</div><p class="sports-hint">Escudos de tus equipos seguidos; si la fuente no trae escudo, se muestra la inicial.</p>` : ""}
-    <p class="sports-hint">Estadios visitados: <strong>${visits.distinctStadiums ?? 0}</strong>${visits.stadiums?.length ? " · " + visits.stadiums.map(s => escapeHtml(s.stadium || s.name)).join(", ") : " — marca «Estuve allí» en la ficha de un partido."}</p></section>`;
+    <p class="sports-hint">Estadios visitados: <strong>${visits.distinctStadiums ?? 0}</strong>${visits.stadiums?.length ? " · " + visits.stadiums.map(s => escapeHtml(s.stadium || s.name)).join(", ") : " — marca «Estuve allí» en la ficha de un partido."}</p>
+    <div class="share-actions"><button class="secondary-button" type="button" data-season-pdf>⬇ Exportar tu temporada en PDF</button>
+    <button class="secondary-button" type="button" data-season-pdf-share>Compartir PDF</button></div>
+    ${state.seasonPdfMsg ? `<p class="sports-hint">${escapeHtml(state.seasonPdfMsg)}</p>` : ""}
+    <p class="agenda-disclaimer">El PDF se genera en tu iPhone con tus datos locales (porra, quiz, equipos seguidos, estadios y guardados); nada se envía a ningún servidor.</p></section>`;
 }
 function byKeyEventsList() { return eventsByKey(); }
 function savedMarkup() {
@@ -2274,6 +2315,7 @@ function accessibilityMarkup() {
       <button class="secondary-button" type="button" data-contrast="normal" aria-pressed="${state.contrast === "normal"}">Contraste normal</button>
       <button class="secondary-button" type="button" data-contrast="alto" aria-pressed="${state.contrast === "alto"}">Contraste alto</button>
       <button class="secondary-button" type="button" data-speak-results>🔊 Escuchar resultados</button>
+      <button class="secondary-button" type="button" data-speak-day>🔊 Resumen hablado del día</button>
       <button class="secondary-button" type="button" data-speak-stop>⏹ Parar voz</button>
     </div>
     ${state.speechMsg ? `<p class="sports-hint">${escapeHtml(state.speechMsg)}</p>` : ""}
@@ -2295,6 +2337,107 @@ function downloadTextFile(filename, text, type) {
   link.href = url; link.download = filename;
   document.body.appendChild(link); link.click(); link.remove();
   setTimeout(() => URL.revokeObjectURL(url), 4000);
+}
+/* ===== Mi-TV 0.10.0 · Tanda 1 (items 1, 2, 8, 9, 10) ===== */
+function upcomingCardMarkup() {
+  const summary = upcomingSummary(allEvents(), { favorites: state.favorites, favoriteCompetitions: state.favCompetitions, limit: 5 });
+  const rows = summary.items.map(item => `<div class="favorite-row upcoming-row"><strong>${escapeHtml(item.title)}</strong><small>${escapeHtml(formatDate(item.startTime, { time: true }))}${item.competition ? " · " + escapeHtml(item.competition) : ""}${item.venue ? " · " + escapeHtml(item.venue) : ""}</small></div>`).join("");
+  const when = value => formatDate(value, { time: true });
+  return `<section class="section-block upcoming-card" id="proximos-partidos"><div class="section-heading"><div><p class="eyebrow">TARJETA RESUMEN</p><h2>Próximos partidos</h2></div><span class="section-note">${summary.scope === "favoritos" ? "TUS FAVORITOS" : "AGENDA"}</span></div>
+    ${rows || '<p class="sports-hint">Sin próximos partidos con hora confirmada en la ventana cargada.</p>'}
+    <p class="sports-hint">${escapeHtml(summary.note)}</p>
+    <div class="share-actions"><a class="secondary-button" href="${escapeHtml(upcomingWhatsAppUrl(summary, { formatWhen: when }))}" target="_blank" rel="noopener noreferrer">Compartir por WhatsApp ↗</a>
+    <button class="secondary-button" type="button" data-share-upcoming>Compartir tarjeta</button>
+    <button class="secondary-button" type="button" data-copy-shortcut>Copiar acceso directo</button></div>
+    ${state.summaryShareMsg ? `<p class="sports-hint">${escapeHtml(state.summaryShareMsg)}</p>` : ""}
+    <p class="agenda-disclaimer">${escapeHtml(WIDGET_LIMIT_NOTE)} Para el atajo: en la app Atajos de iOS crea «Abrir URL» con el acceso directo copiado y añádelo a la pantalla de inicio; abrirá Mi TV justo en esta tarjeta.</p></section>`;
+}
+function daySpeechBlockMarkup() {
+  return `<section class="section-block day-speech"><div class="section-heading"><div><p class="eyebrow">TU DÍA DEPORTIVO</p><h2>Resumen hablado del día</h2></div></div>
+    <p class="sports-hint">Directos, resultados recientes, lo próximo de tus favoritos y titulares, leídos con la voz de tu iPhone. Solo datos cargados en la app; lo que la fuente no trae se declara en la propia lectura.</p>
+    <div class="share-actions"><button class="primary-button" type="button" data-speak-day>🔊 Escuchar el resumen del día</button>
+    <button class="secondary-button" type="button" data-speak-stop>⏹ Parar voz</button></div>
+    ${state.speechMsg ? `<p class="sports-hint">${escapeHtml(state.speechMsg)}</p>` : ""}</section>`;
+}
+function secondScreenMarkup() {
+  if (!state.secondScreenOpen) {
+    return `<section class="section-block"><div class="section-heading"><div><p class="eyebrow">PARA VER EL PARTIDO</p><h2>Segunda pantalla</h2></div></div>
+      <p class="sports-hint">Marcador grande, goleadores e incidencias y estadísticas del partido en directo que elijas, para dejarlo abierto mientras lo ves en la tele. Solo datos de la fuente; se refresca cada minuto con la app abierta.</p>
+      <div class="share-actions"><button class="primary-button" type="button" data-second-screen-open>📺 Abrir segunda pantalla</button></div></section>`;
+  }
+  const pick = secondScreenPick(allEvents(), { favorites: state.favorites, favoriteCompetitions: state.favCompetitions, selectedKey: state.secondScreenKey });
+  const event = pick.event;
+  const options = allEvents()
+    .filter(e => ["live", "scheduled"].includes(e.status))
+    .sort((a, b) => (a.status === b.status ? String(a.startTime || "").localeCompare(String(b.startTime || "")) : a.status === "live" ? -1 : 1))
+    .slice(0, 24)
+    .map(e => { const k = e.providerId + ":" + e.id; return `<option value="${escapeHtml(k)}" ${event && k === event.providerId + ":" + event.id ? "selected" : ""}>${e.status === "live" ? "🔴 " : ""}${escapeHtml(e.home?.name || e.title)} vs ${escapeHtml(e.away?.name || "")}${e.competition ? " · " + escapeHtml(e.competition) : ""}</option>`; }).join("");
+  if (!event) {
+    return `<section class="section-block second-screen" id="segunda-pantalla"><div class="section-heading"><div><p class="eyebrow">SEGUNDA PANTALLA</p><h2>Sin partido que mostrar</h2></div>
+      <button class="secondary-button" type="button" data-second-screen-close>✕ Cerrar</button></div>
+      <p class="sports-hint">Las fuentes no han devuelto partidos en directo ni próximos en la ventana cargada. No se inventa ningún partido; actualiza la agenda y vuelve.</p>
+      <div class="share-actions"><button class="secondary-button" type="button" data-second-screen-refresh>↻ Actualizar datos</button></div></section>`;
+  }
+  const key = event.providerId + ":" + event.id;
+  const liveData = state.liveStatsByEvent[key];
+  const rows = secondScreenStats(event, liveData?.rows || []);
+  const incidents = secondScreenIncidents(event);
+  const score = event.score && (event.score.home !== null || event.score.away !== null)
+    ? `${escapeHtml(event.score.home ?? "–")} - ${escapeHtml(event.score.away ?? "–")}` : "– : –";
+  const statsBody = rows.length
+    ? `<div class="player-stat-head"><span>${escapeHtml(event.home?.name || "Local")}</span><span>Dato</span><span>${escapeHtml(event.away?.name || "Visitante")}</span></div>`
+      + rows.map(r => `<div class="player-stat-row"><strong>${escapeHtml(r.home)}${escapeHtml(r.unit)}</strong><span>${escapeHtml(r.label)}</span><strong>${escapeHtml(r.away)}${escapeHtml(r.unit)}</strong></div>`).join("")
+    : `<p class="sports-hint">${liveData?.message ? escapeHtml(liveData.message) : "La fuente no ha publicado estadísticas de este partido en los datos cargados; no se estiman."}</p>`;
+  return `<section class="section-block second-screen" id="segunda-pantalla"><div class="section-heading"><div><p class="eyebrow">SEGUNDA PANTALLA · ${escapeHtml(statusLabel(event.status).toUpperCase())}</p><h2>${escapeHtml(event.competition || "Partido")}</h2></div>
+    <button class="secondary-button" type="button" data-second-screen-close>✕ Cerrar</button></div>
+    <label class="filter-label">Partido<select id="second-screen-pick">${options}</select></label>
+    <div class="second-screen-score"><span>${escapeHtml(event.home?.name || event.title)}</span><strong>${score}</strong><span>${escapeHtml(event.away?.name || "")}</span></div>
+    <p class="sports-hint">${event.startTime ? escapeHtml(formatDate(event.startTime, { time: true })) : "Hora no disponible"}${event.venue ? " · " + escapeHtml(event.venue) : ""} · Se refresca cada minuto mientras Mi TV esté abierta; con la app cerrada iOS la suspende y el marcador se queda en el último dato.</p>
+    ${scorersLineMarkup(event)}
+    <h3>Estadísticas</h3>${statsBody}
+    ${liveData?.status === "loading" ? '<p class="sports-hint">Consultando estadísticas en la fuente…</p>' : ""}
+    <h3>Incidencias</h3>
+    ${incidents.length ? incidents.map(i => `<div class="favorite-row"><strong>${escapeHtml(i.minute)} · ${escapeHtml(i.who)}</strong><small>${escapeHtml(i.type)}${i.detail ? " · " + escapeHtml(i.detail) : ""}</small></div>`).join("") : '<p class="sports-hint">La fuente no ha publicado incidencias ni goleadores de este partido en los datos cargados; no se deducen del marcador.</p>'}
+    <div class="share-actions"><button class="secondary-button" type="button" data-second-screen-refresh>↻ Actualizar ahora</button>
+    ${["live", "finished"].includes(event.status) ? `<button class="secondary-button" type="button" data-live-stats="${escapeHtml(key)}">📊 Estadísticas de la fuente (ESPN)</button>` : ""}</div>
+    </section>`;
+}
+async function loadSecondScreenStats() {
+  const pick = secondScreenPick(allEvents(), { favorites: state.favorites, favoriteCompetitions: state.favCompetitions, selectedKey: state.secondScreenKey });
+  const event = pick.event;
+  if (!event || !["live", "finished"].includes(event.status)) return;
+  const key = event.providerId + ":" + event.id;
+  if (state.liveStatsByEvent[key]?.status === "loading") return;
+  state.liveStatsByEvent = { ...state.liveStatsByEvent, [key]: { status: "loading", rows: state.liveStatsByEvent[key]?.rows || [] } };
+  render();
+  const result = await fetchLiveMatchStats(event);
+  state.liveStatsByEvent = { ...state.liveStatsByEvent, [key]: result };
+  render();
+}
+function speakText(text) {
+  if (!("speechSynthesis" in window)) { state.speechMsg = "Este navegador no ofrece lectura en voz alta; en Safari de iPhone debería estar disponible."; render(); return; }
+  window.speechSynthesis.cancel();
+  const utterance = new SpeechSynthesisUtterance(text);
+  utterance.lang = "es-ES";
+  const voice = window.speechSynthesis.getVoices().find(v => v.lang && v.lang.toLowerCase().startsWith("es"));
+  if (voice) utterance.voice = voice;
+  window.speechSynthesis.speak(utterance);
+  state.speechMsg = "Leyendo: " + text;
+  render();
+}
+function seasonPdfFile() {
+  const summary = buildSeasonSummary({ porra: state.porra, events: byKeyEventsList(), quizHistory: state.quizHistory, favorites: state.favorites, favoriteCompetitions: state.favCompetitions, today: localDayISO() });
+  const history = porraHistory(state.porra, eventsByKey());
+  const monthlyRows = monthlyHistory({ porraSeries: history.chartSeries || [], quizHistory: state.quizHistory, months: 6 });
+  const result = buildSeasonPdf({
+    summary,
+    stadiumVisits: listStadiumVisits(state.stadiumVisits),
+    savedItems: listSavedItems(state.savedItems),
+    monthlyRows,
+    generatedAtLabel: formatDate(new Date().toISOString()),
+    appVersion: APP_VERSION
+  });
+  return { ...result, blob: new Blob([result.bytes], { type: "application/pdf" }) };
 }
 function bindExtras(app) {
   app.querySelectorAll("[data-contrast]").forEach(b => b.addEventListener("click", () => {
@@ -2478,6 +2621,108 @@ function bindExtras(app) {
     else state.backupMsg = result.message || "Sin partidos próximos de favoritos con hora confirmada para exportar.";
     render();
   });
+  app.querySelectorAll("[data-speak-day]").forEach(b => b.addEventListener("click", () => {
+    speakText(daySpeechText(allEvents(), {
+      favorites: state.favorites, favoriteCompetitions: state.favCompetitions,
+      newsItems: state.news?.items || [],
+      formatWhen: value => formatDate(value, { time: true })
+    }));
+  }));
+  app.querySelectorAll("[data-share-upcoming]").forEach(b => b.addEventListener("click", async () => {
+    const summary = upcomingSummary(allEvents(), { favorites: state.favorites, favoriteCompetitions: state.favCompetitions, limit: 5 });
+    const text = upcomingSummaryText(summary, { formatWhen: value => formatDate(value, { time: true }) });
+    try {
+      if (navigator.share) { await navigator.share({ title: "Mi TV · Próximos partidos", text }); state.summaryShareMsg = "Tarjeta compartida."; }
+      else if (navigator.clipboard?.writeText) { await navigator.clipboard.writeText(text); state.summaryShareMsg = "Este navegador no ofrece hoja de compartir aquí: tarjeta copiada al portapapeles."; }
+      else state.summaryShareMsg = "Compartir no está disponible en este navegador; usa el botón de WhatsApp.";
+    } catch (error) {
+      state.summaryShareMsg = error?.name === "AbortError" ? "Compartir cancelado; no se ha enviado nada." : "No se pudo compartir: " + (error.message || "error desconocido") + ". Prueba con WhatsApp.";
+    }
+    render();
+  }));
+  app.querySelectorAll("[data-copy-shortcut]").forEach(b => b.addEventListener("click", async () => {
+    const url = new URL("./?vista=proximos", document.baseURI).href;
+    try {
+      if (navigator.clipboard?.writeText) { await navigator.clipboard.writeText(url); state.summaryShareMsg = "Acceso directo copiado: " + url + " — pégalo en un atajo «Abrir URL» de iOS y añádelo a la pantalla de inicio."; }
+      else state.summaryShareMsg = "Copia este acceso directo para tu atajo de iOS: " + url;
+    } catch { state.summaryShareMsg = "Copia este acceso directo para tu atajo de iOS: " + url; }
+    render();
+  }));
+  app.querySelectorAll("[data-second-screen-open]").forEach(b => b.addEventListener("click", () => {
+    state.secondScreenOpen = true; render(); loadSecondScreenStats();
+    document.querySelector("#segunda-pantalla")?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }));
+  app.querySelectorAll("[data-second-screen]").forEach(b => b.addEventListener("click", () => {
+    state.secondScreenKey = b.dataset.secondScreen;
+    state.secondScreenOpen = true;
+    state.active = "home";
+    render(); loadSecondScreenStats();
+    document.querySelector("#segunda-pantalla")?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }));
+  app.querySelectorAll("[data-second-screen-close]").forEach(b => b.addEventListener("click", () => { state.secondScreenOpen = false; render(); }));
+  app.querySelectorAll("[data-second-screen-refresh]").forEach(b => b.addEventListener("click", async () => {
+    b.disabled = true;
+    await refreshSports();
+    await loadSecondScreenStats();
+  }));
+  app.querySelector("#second-screen-pick")?.addEventListener("change", e => {
+    state.secondScreenKey = e.target.value; render(); loadSecondScreenStats();
+  });
+  app.querySelectorAll("[data-season-pdf]").forEach(b => b.addEventListener("click", () => {
+    try {
+      const file = seasonPdfFile();
+      const url = URL.createObjectURL(file.blob);
+      const link = document.createElement("a");
+      link.href = url; link.download = file.filename;
+      document.body.appendChild(link); link.click(); link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 4000);
+      state.seasonPdfMsg = `PDF generado en tu dispositivo (${file.pages} página(s)): guárdalo en Archivos. Contiene solo tus datos locales de Mi-TV.`;
+    } catch (error) { state.seasonPdfMsg = "No se pudo generar el PDF: " + (error.message || "error desconocido") + ". Tus datos no se han tocado."; }
+    render();
+  }));
+  app.querySelectorAll("[data-season-pdf-share]").forEach(b => b.addEventListener("click", async () => {
+    try {
+      const file = seasonPdfFile();
+      const pdfFile = new File([file.blob], file.filename, { type: "application/pdf" });
+      if (navigator.canShare && navigator.canShare({ files: [pdfFile] })) {
+        await navigator.share({ files: [pdfFile], title: "Mi TV · Tu temporada" });
+        state.seasonPdfMsg = "PDF compartido desde tu dispositivo.";
+      } else {
+        state.seasonPdfMsg = "Este navegador no permite compartir el archivo aquí; usa «Exportar tu temporada en PDF» para descargarlo en Archivos.";
+      }
+    } catch (error) {
+      state.seasonPdfMsg = error?.name === "AbortError" ? "Compartir cancelado; no se ha enviado nada." : "No se pudo compartir el PDF: " + (error.message || "error desconocido") + ".";
+    }
+    render();
+  }));
+  app.querySelectorAll("[data-push-check]").forEach(b => b.addEventListener("click", async () => {
+    b.disabled = true;
+    try {
+      const cap = pushCapability(pushEnvironment());
+      if (!cap.pushManager || !cap.serviceWorker) {
+        state.pushMsg = "Este navegador no expone PushManager aquí: no puede haber suscripción push desde esta ventana. " + PUSH_LIMIT_NOTE;
+      } else {
+        const registration = await navigator.serviceWorker.ready;
+        const subscription = await registration.pushManager.getSubscription();
+        if (subscription) {
+          state.pushMsg = "Existe una suscripción push en este dispositivo, pero Mi TV no tiene servidor que le envíe avisos: sin servidor VAPID no llegará ningún push con la app cerrada. " + PUSH_SERVER_NEEDED;
+        } else {
+          const request = buildPushSubscriptionRequest("");
+          state.pushMsg = "Sin suscripción push (correcto: no se crea ninguna falsa). " + request.message;
+        }
+      }
+    } catch (error) {
+      state.pushMsg = "No se pudo comprobar la suscripción: " + (error.message || "error desconocido") + ". Los avisos locales con la app abierta no se ven afectados.";
+    }
+    render();
+  }));
+  app.querySelectorAll("[data-push-test]").forEach(b => b.addEventListener("click", async () => {
+    if (!("Notification" in window)) { state.pushMsg = "Este navegador no permite notificaciones web aquí. En iPhone: iOS 16.4+ y Mi TV en la pantalla de inicio."; render(); return; }
+    if (Notification.permission !== "granted") { state.pushMsg = "Primero activa las notificaciones con el botón de arriba y concede el permiso; sin permiso no se puede probar el aviso."; render(); return; }
+    const ok = await deliverAlert("Mi TV · aviso de prueba", "Así se vería un aviso local de gol o comienzo mientras Mi TV vive en tu iPhone. Con la app cerrada no hay push real sin servidor.", "mi-tv-prueba");
+    state.pushMsg = ok ? "Aviso de prueba enviado a las notificaciones del sistema. Es un aviso local, no push de servidor." : "El sistema no ha mostrado el aviso de prueba; revisa el permiso de notificaciones de Mi TV en Ajustes de iOS.";
+    render();
+  }));
   app.querySelector("#compare-a")?.addEventListener("change", e => { state.compareA = e.target.value; render(); });
   app.querySelector("#compare-b")?.addEventListener("change", e => { state.compareB = e.target.value; render(); });
   app.querySelector("#leaders-team")?.addEventListener("change", e => { state.leadersTeam = e.target.value; render(); });
@@ -2500,7 +2745,14 @@ function checkGoalAndFreeAlerts(previousEvents, currentEvents) {
   saveLocal("mi-tv-free-alerted", state.freeAlertedIds.slice(-200));
 }
 
+// Acceso directo del atajo de iOS (item 2): ?vista=proximos abre Inicio
+// justo en la tarjeta de próximos partidos.
+const summaryView = summaryViewFromSearch(window.location.search);
+if (summaryView === "proximos") state.active = "home";
 render();
+if (summaryView === "proximos") {
+  window.setTimeout(() => document.querySelector("#proximos-partidos")?.scrollIntoView({ block: "start" }), 350);
+}
 refreshSports();
 refreshNews();
 

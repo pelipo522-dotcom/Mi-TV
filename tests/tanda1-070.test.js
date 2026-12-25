@@ -282,10 +282,10 @@ test("UI 0.7.0: versión, aviso previo, modo club y efemérides presentes", asyn
     readFile(new URL("../src/main.js", import.meta.url), "utf8"),
     readFile(new URL("../package.json", import.meta.url), "utf8")
   ]);
-  assert.match(JSON.parse(pkg).version, /^0\.[7-9]\./);
-  assert.match(main, /section-note">0\.[7-9]\./);
+  assert.match(JSON.parse(pkg).version, /^0\.(?:[7-9]|1\d)\./);
+  assert.match(main, /section-note">0\.(?:[7-9]|1\d)\./);
   assert.match(main, /data-prematch-lead/);
-  assert.match(main, /no tiene servidor de notificaciones push/);
+  assert.match(main, /PUSH_LIMIT_NOTE/); // el texto «no tiene servidor de notificaciones push» vive en tanda1-2026-model.js
   assert.match(main, /data-open-club="malaga"/);
   assert.match(main, /MODO CLUB/);
   assert.match(main, /Un día como hoy/);

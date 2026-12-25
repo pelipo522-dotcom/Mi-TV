@@ -1,4 +1,4 @@
-const CACHE_NAME = "mi-tv-shell-v14";
+const CACHE_NAME = "mi-tv-shell-v15";
 const scopeUrl = new URL(self.registration.scope);
 // Núcleo imprescindible para arrancar sin red; los iconos son opcionales:
 // si uno falla (404 transitorio de Pages), la instalación no debe caerse.
@@ -85,4 +85,42 @@ self.addEventListener("fetch", event => {
       return Response.error();
     }
   })());
+});
+
+// Mi-TV 0.10.0 (item 1): recepción push PREPARADA. Hoy no hay servidor
+// con claves VAPID, así que ningún push real puede llegar; si algún día
+// existe ese servidor, estos manejadores muestran el aviso y abren la
+// app al tocarlo. Sin servidor no se finge nada: ver Más en la app.
+self.addEventListener("push", event => {
+  let payload = {};
+  try { payload = event.data ? event.data.json() : {}; } catch { payload = {}; }
+  const title = typeof payload.title === "string" && payload.title ? payload.title : "Mi TV";
+  const body = typeof payload.body === "string" && payload.body
+    ? payload.body : "Hay novedades de tus equipos en Mi TV.";
+  event.waitUntil(self.registration.showNotification(title, {
+    body,
+    tag: typeof payload.tag === "string" ? payload.tag : "mi-tv-push",
+    icon: new URL("./icons/icon-192.png", self.registration.scope).href,
+    badge: new URL("./icons/icon-192.png", self.registration.scope).href,
+    data: { url: typeof payload.url === "string" ? payload.url : "./" }
+  }));
+});
+self.addEventListener("notificationclick", event => {
+  event.notification.close();
+  const target = new URL(event.notification.data?.url || "./", self.registration.scope).href;
+  event.waitUntil((async () => {
+    const clients = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+    for (const client of clients) {
+      if (client.url.startsWith(self.registration.scope) && "focus" in client) {
+        await client.focus();
+        return;
+      }
+    }
+    await self.clients.openWindow(target);
+  })());
+});
+// Si el navegador rota la suscripción, sin servidor VAPID no hay clave
+// con la que renovarla: se declara en consola y la app lo explica en Más.
+self.addEventListener("pushsubscriptionchange", () => {
+  console.warn("Suscripción push caducada/rotada: sin servidor VAPID no se puede renovar.");
 });
