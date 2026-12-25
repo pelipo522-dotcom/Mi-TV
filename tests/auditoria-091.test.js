@@ -125,9 +125,9 @@ test("CSP: frame-src solo portales oficiales de radio, sin https genérico", asy
   assert.match(frameSrc, /https:\/\/www\.canalsur\.es/);
 });
 
-test("SW v15: no cachea titulares y reclama clientes dentro de waitUntil", async () => {
+test("SW v16: no cachea titulares y reclama clientes dentro de waitUntil", async () => {
   const sw = await readFile(new URL("../public/sw.js", import.meta.url), "utf8");
-  assert.match(sw, /mi-tv-shell-v15/);
+  assert.match(sw, /mi-tv-shell-v16/);
   assert.match(sw, /isNews/);
   assert.match(sw, /await self\.clients\.claim\(\)/);
   assert.match(sw, /NAVIGATION_TIMEOUT_MS/);

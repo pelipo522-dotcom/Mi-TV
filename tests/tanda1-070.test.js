@@ -252,8 +252,12 @@ test("efemérides: todas con fecha válida y fuente https citada", () => {
     assert.ok(entry.title && entry.text, entry.monthDay);
     assert.ok(entry.sourceName, entry.title);
     assert.match(entry.sourceUrl, /^https:\/\//, entry.title);
-    assert.ok(!seen.has(entry.monthDay), `fecha duplicada ${entry.monthDay}`);
-    seen.add(entry.monthDay);
+    // 0.11.0: un mismo día puede tener varias efemérides de años distintos
+    // (p. ej. 29-06: Eurocopa 2008 y nacimiento del Málaga CF en 1994);
+    // lo que no puede duplicarse es la misma entrada.
+    const key = `${entry.monthDay}-${entry.year}-${entry.title}`;
+    assert.ok(!seen.has(key), `efeméride duplicada ${key}`);
+    seen.add(key);
   }
 });
 

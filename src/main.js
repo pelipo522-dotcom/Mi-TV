@@ -6,7 +6,8 @@ import { SportsSearchService } from "./features/search/search-service.js";
 import { theSportsDbProvider } from "./data/providers/thesportsdb.js";
 import { detectFavoriteEventUpdates, mergeEventSnapshot, detectPreMatchAlerts, normalizePreMatchLead, PRE_MATCH_LEAD_OPTIONS } from "./features/alerts/alert-service.js";
 import { CLUBS, clubById, clubScreen, standingsContext } from "./features/club/club-mode-model.js";
-import { efemeridesForDay, nextEfemeride, EFEMERIDES_NOTE } from "./features/extras/efemerides.js";
+import { efemeridesForDay, nextEfemeride, upcomingEfemerides, anniversaryLabel, EFEMERIDES_NOTE } from "./features/extras/efemerides.js";
+import { LOTERIAS_RESULTS_URL, LOTERIAS_QUINIELA_URL, QUINIELA_NOTE, parseLoteriasResults, CLUB_HISTORY_NOTE, clubHistory, clubTrophyCount } from "./features/extras/tanda2-2026-model.js";
 import { searchWatchSources, searchRadioSources } from "./features/watch/source-catalog.js";
 import { searchIptvPlaylists } from "./features/watch/iptv-playlists.js";
 import { parseM3U } from "./features/watch/m3u-parser.js";
@@ -42,7 +43,7 @@ import {
   readThemeMode, readTextSize, readLocalArray, readLocalObject, readLocalBoolean, readPlainPreference
 } from "./core/local-storage.js";
 
-const APP_VERSION = "0.10.0";
+const APP_VERSION = "0.11.0";
 
 const navigation = [
   { id: "home", label: "Inicio", icon: "⌂" },
@@ -115,6 +116,7 @@ const state = {
   pushMsg: null,
   summaryShareMsg: null,
   seasonPdfMsg: null,
+  quiniela: { status: "idle", data: null, message: "" },
   secondScreenOpen: false,
   secondScreenKey: "",
   liveStatsByEvent: {},
@@ -1307,8 +1309,8 @@ function homeView() {
         <button class="quick-card" data-go="more"><span class="quick-icon orange">✦</span><strong>Alertas</strong><small>Avisos de tus equipos</small></button>
       </div>
     </section>
-    <section class="section-block coming-section"><div class="section-heading"><div><p class="eyebrow">YA EN MI TV</p><h2>La experiencia Mi TV</h2></div><span class="section-note">0.10.0</span></div>
-      <p class="muted-copy">Nuevo en 0.10.0: tarjeta de próximos partidos compartible con acceso directo para atajo de iOS, segunda pantalla de estadísticas, resumen hablado del día, tu temporada en PDF y avisos locales con el límite push de iOS declarado sin fingir servidor. Y lo de antes: radio legal por partido, modo derbi, alertas de fichajes, jugadores favoritos, agenda del finde por WhatsApp, partidos por canal, calendario de temporada, estadísticas en directo, provisional en vivo y nuevas competiciones: Segunda Federación, ASOBAL, UFC, LPGA y NWSL. Y lo de antes: aviso previo, goleadores, modo Málaga CF y Unicaja y efemérides verificadas. Y como siempre: competiciones y clasificaciones, perfiles, dónde verlo por vías autorizadas y radio deportiva española.</p>
+    <section class="section-block coming-section"><div class="section-heading"><div><p class="eyebrow">YA EN MI TV</p><h2>La experiencia Mi TV</h2></div><span class="section-note">0.11.0</span></div>
+      <p class="muted-copy">Nuevo en 0.11.0: Quiniela y Quinigol con resultados oficiales de Loterías y Apuestas del Estado (intento de lectura de su página oficial y enlace oficial siempre visible), efemérides ampliadas con aniversarios («hace X años») y próximas fechas, e historia y palmarés verificados de Málaga CF y Unicaja en Modo Club. Y lo de antes: tarjeta de próximos partidos compartible con acceso directo para atajo de iOS, segunda pantalla de estadísticas, resumen hablado del día, tu temporada en PDF y avisos locales con el límite push de iOS declarado sin fingir servidor. Y lo de antes: radio legal por partido, modo derbi, alertas de fichajes, jugadores favoritos, agenda del finde por WhatsApp, partidos por canal, calendario de temporada, estadísticas en directo, provisional en vivo y nuevas competiciones: Segunda Federación, ASOBAL, UFC, LPGA y NWSL. Y lo de antes: aviso previo, goleadores, modo Málaga CF y Unicaja y efemérides verificadas. Y como siempre: competiciones y clasificaciones, perfiles, dónde verlo por vías autorizadas y radio deportiva española.</p>
       <div class="quick-grid">
         <button class="quick-card" data-go="agenda"><span class="quick-icon green">▦</span><strong>Competiciones</strong><small>Agenda y clasificaciones</small></button>
         <button class="quick-card" data-go="search"><span class="quick-icon blue">⌕</span><strong>Perfiles</strong><small>Equipos y deportistas</small></button>
@@ -2034,22 +2036,100 @@ function alcarazBlockMarkup() {
   return `<section class="section-block"><div class="section-heading"><div><p class="eyebrow">TENIS</p><h2>Carlos Alcaraz</h2></div></div>${[...upcoming.slice(0, 3), ...results.slice(0, 2)].map(eventMarkup).join("")}</section>`;
 }
 function efemeridesBlockMarkup() {
-  const todayEntries = efemeridesForDay(new Date());
-  const entryMarkup = entry => `<article class="efemeride-item">
-      <strong>${escapeHtml(entry.title)} <span class="efemeride-year">(${escapeHtml(entry.year)})</span></strong>
+  const now = new Date();
+  const todayEntries = efemeridesForDay(now);
+  const entryMarkup = entry => {
+    const anniversary = anniversaryLabel(entry, now);
+    return `<article class="efemeride-item">
+      <strong>${escapeHtml(entry.title)} <span class="efemeride-year">(${escapeHtml(entry.year)})</span>${anniversary ? ` <span class="efemeride-anniversary">${escapeHtml(anniversary)}</span>` : ""}</strong>
       <p>${escapeHtml(entry.text)}</p>
       <small>Fuente: <a href="${escapeHtml(entry.sourceUrl)}" target="_blank" rel="noopener noreferrer">${escapeHtml(entry.sourceName)} ↗</a></small>
     </article>`;
+  };
   let body;
   if (todayEntries.length) {
     body = todayEntries.map(entryMarkup).join("");
   } else {
-    const next = nextEfemeride(new Date());
+    const next = nextEfemeride(now);
     const nextDate = next ? formatDate(new Date(Date.now() + next.daysUntil * 86_400_000).toISOString()) : "";
     body = `<p class="sports-hint">Hoy no hay efeméride curada en la lista; no se inventa ninguna.</p>`
       + (next ? `<p class="sports-hint">Próxima efeméride curada: <strong>${escapeHtml(next.entry.title)}</strong> (${escapeHtml(next.entry.year)}), el ${escapeHtml(nextDate)}.</p>` : "");
   }
-  return `<section class="section-block efemerides-block"><div class="section-heading"><div><p class="eyebrow">EFEMÉRIDES</p><h2>Un día como hoy</h2></div></div>${body}<p class="agenda-disclaimer">${escapeHtml(EFEMERIDES_NOTE)}</p></section>`;
+  const upcoming = upcomingEfemerides(now, 3);
+  const upcomingMarkup = upcoming.length
+    ? `<h3 class="efemerides-upcoming-title">Próximos aniversarios</h3>` + upcoming.map(item => {
+        const when = formatDate(new Date(Date.now() + item.daysUntil * 86_400_000).toISOString());
+        const anniversary = anniversaryLabel(item.entry, new Date(Date.now() + item.daysUntil * 86_400_000));
+        return `<div class="favorite-row"><strong>${escapeHtml(item.entry.title)} <span class="efemeride-year">(${escapeHtml(item.entry.year)})</span></strong><small>${escapeHtml(when)} · en ${item.daysUntil} día(s)${anniversary ? " · " + escapeHtml(anniversary.toLowerCase()) : ""} · Fuente: <a href="${escapeHtml(item.entry.sourceUrl)}" target="_blank" rel="noopener noreferrer">${escapeHtml(item.entry.sourceName)} ↗</a></small></div>`;
+      }).join("")
+    : "";
+  return `<section class="section-block efemerides-block"><div class="section-heading"><div><p class="eyebrow">EFEMÉRIDES</p><h2>Un día como hoy</h2></div></div>${body}${upcomingMarkup}<p class="agenda-disclaimer">${escapeHtml(EFEMERIDES_NOTE)}</p></section>`;
+}
+/* ===== Mi-TV 0.11.0 · Tanda 2 (items 3, 4, 5) ===== */
+function quinielaGameMarkup(title, game, isQuiniela) {
+  const rows = game.matches.map(item => `<div class="favorite-row quiniela-row"><strong>${item.number}. ${escapeHtml(item.home)} - ${escapeHtml(item.away)}</strong><small>${escapeHtml(item.score)} · <strong class="quiniela-sign">${escapeHtml(item.sign)}</strong></small></div>`).join("");
+  const pleno = isQuiniela && game.pleno15
+    ? `<div class="favorite-row quiniela-row"><strong>P-15. ${escapeHtml(game.pleno15.home)} - ${escapeHtml(game.pleno15.away)}</strong><small>${escapeHtml(game.pleno15.score)} · <strong class="quiniela-sign">${escapeHtml(game.pleno15.sign)}</strong></small></div>` : "";
+  const prizes = game.prizes?.length
+    ? `<p class="sports-hint">Escrutinio oficial: ${game.prizes.map(prize => `${escapeHtml(prize.category)}: ${escapeHtml(prize.winners)} acertante(s), ${escapeHtml(prize.prize)}`).join(" · ")}.</p>` : "";
+  return `<h3 class="quiniela-game-title">${escapeHtml(title)}${game.jornada ? ` · Jornada ${game.jornada}` : ""}${game.dateLabel ? ` · ${escapeHtml(game.dateLabel)}` : ""}</h3>
+    <p class="quiniela-column">${escapeHtml(game.column)}${isQuiniela && game.pleno15 ? ` · Pleno al 15: ${escapeHtml(game.pleno15.sign)}` : ""}</p>${rows}${pleno}${prizes}`;
+}
+function quinielaBlockMarkup() {
+  const q = state.quiniela;
+  let body;
+  if (q.status === "loading") {
+    body = '<p class="sports-hint">Consultando la página oficial de resultados de Loterías y Apuestas del Estado…</p>';
+  } else if (q.status === "ok" && q.data) {
+    body = quinielaGameMarkup("La Quiniela", q.data.quiniela, true)
+      + quinielaGameMarkup("El Quinigol", q.data.quinigol, false)
+      + `<p class="sports-hint">Leído de la página oficial de SELAE en esta consulta. Comprueba tu boleto en la fuente oficial antes de darlo por bueno.</p>`;
+  } else if (q.status === "error") {
+    body = `<p class="sports-hint">${escapeHtml(q.message)}</p>`;
+  } else {
+    body = '<p class="sports-hint">Consulta la última jornada oficial de La Quiniela y El Quinigol. Mi TV intenta leer la página oficial de Loterías y Apuestas del Estado; si tu navegador lo bloquea, te lo dirá y podrás abrirla directamente.</p>';
+  }
+  return `<section class="section-block quiniela-block"><div class="section-heading"><div><p class="eyebrow">LOTERÍAS Y APUESTAS DEL ESTADO</p><h2>Quiniela y Quinigol</h2></div><span class="section-note">OFICIAL</span></div>
+    ${body}
+    <div class="share-actions">
+      <button class="secondary-button" type="button" data-quiniela-load ${q.status === "loading" ? "disabled" : ""}>${q.status === "loading" ? "Consultando…" : q.status === "ok" ? "Actualizar resultados oficiales" : "Consultar resultados oficiales"}</button>
+      <a class="secondary-button" href="${escapeHtml(LOTERIAS_RESULTS_URL)}" target="_blank" rel="noopener noreferrer">Resultados oficiales SELAE ↗</a>
+      <a class="secondary-button" href="${escapeHtml(LOTERIAS_QUINIELA_URL)}" target="_blank" rel="noopener noreferrer">La Quiniela oficial ↗</a>
+    </div>
+    <p class="agenda-disclaimer">${escapeHtml(QUINIELA_NOTE)}</p></section>`;
+}
+async function loadQuinielaResults() {
+  if (state.quiniela.status === "loading") return;
+  state.quiniela = { status: "loading", data: null, message: "" };
+  render();
+  try {
+    const response = await fetchWithTimeout(LOTERIAS_RESULTS_URL, { headers: { Accept: "text/html" } }, 15000);
+    if (!response.ok) throw new Error("La página oficial respondió HTTP " + response.status + ".");
+    const html = await response.text();
+    const doc = new DOMParser().parseFromString(html, "text/html");
+    const parsed = parseLoteriasResults(doc.body?.textContent || "");
+    if (!parsed) throw new Error("La página oficial respondió, pero Mi TV no reconoció la estructura de la Quiniela y el Quinigol (puede haber cambiado el formato). No se muestra ningún resultado sin verificar: ábrela en el enlace oficial.");
+    state.quiniela = { status: "ok", data: parsed, message: "" };
+  } catch (error) {
+    const detail = error?.message || "error de red";
+    state.quiniela = { status: "error", data: null, message: "No se pudieron leer los resultados oficiales dentro de Mi TV (" + detail + "). Loterías y Apuestas del Estado no ofrece una API pública y Safari puede bloquear la lectura entre webs (CORS). Abre los resultados oficiales con el botón de abajo; no se inventa ninguna columna." };
+  }
+  render();
+}
+function clubHistoryMarkup(clubId) {
+  const history = clubHistory(clubId);
+  if (!history) return "";
+  const trophies = history.trophies.map(trophy =>
+    `<div class="favorite-row"><strong>🏆 ${escapeHtml(trophy.title)} (${trophy.seasons.length})</strong><small>${escapeHtml(trophy.seasons.join(" · "))}</small></div>`).join("");
+  const facts = history.facts.map(fact => `<li>${escapeHtml(fact)}</li>`).join("");
+  const sources = history.sources.map(source =>
+    `<a class="secondary-button" href="${escapeHtml(source.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(source.label)} ↗</a>`).join("");
+  return `<section class="section-block club-history"><div class="section-heading"><div><p class="eyebrow">HISTORIA VERIFICADA</p><h2>Historia y palmarés · ${escapeHtml(history.name)}</h2></div><span class="section-note">${clubTrophyCount(clubId)} TÍTULOS</span></div>
+    <p class="sports-hint">${escapeHtml(history.summary)}</p>
+    ${trophies}
+    <ul class="club-history-facts">${facts}</ul>
+    <div class="share-actions">${sources}</div>
+    <p class="agenda-disclaimer">${escapeHtml(CLUB_HISTORY_NOTE)}${clubId === "malaga" ? " El palmarés listado es el de la denominación Málaga CF; no se cuentan trofeos amistosos." : ""}</p></section>`;
 }
 function clubEntryMarkup() {
   const malaga = clubScreen(allEvents(), state.news?.items || [], "malaga");
@@ -2065,7 +2145,7 @@ function clubEntryMarkup() {
     <p class="agenda-disclaimer">Pantalla única del primer equipo: próximo partido, resultados, clasificación si la fuente la publica, noticias y dónde verlo por vías legales.</p></section>`;
 }
 function homeExtrasMarkup() {
-  return phraseBlockMarkup() + daySpeechBlockMarkup() + upcomingCardMarkup() + secondScreenMarkup() + derbyMarkup() + efemeridesBlockMarkup() + clubEntryMarkup() + nextMatchBigMarkup() + liveScoreboardMarkup() + transferAlertsMarkup() + favoritePlayersMarkup() + weekendMarkup() + byChannelMarkup() + motorBlockMarkup() + alcarazBlockMarkup();
+  return phraseBlockMarkup() + daySpeechBlockMarkup() + upcomingCardMarkup() + secondScreenMarkup() + derbyMarkup() + efemeridesBlockMarkup() + quinielaBlockMarkup() + clubEntryMarkup() + nextMatchBigMarkup() + liveScoreboardMarkup() + transferAlertsMarkup() + favoritePlayersMarkup() + weekendMarkup() + byChannelMarkup() + motorBlockMarkup() + alcarazBlockMarkup();
 }
 /* ===== Mi-TV 0.7.0 · Modo Málaga CF y Unicaja (mejora 10) ===== */
 async function loadClubStandings(clubId) {
@@ -2157,6 +2237,7 @@ function clubView() {
     ${clubStandingsMarkup(club.id)}
     <section class="section-block"><div class="section-heading"><div><p class="eyebrow">NOTICIAS</p><h2>Titulares del club</h2></div></div>${newsMarkup}
     <p class="agenda-disclaimer">Titulares de Marca, AS, Mundo Deportivo, Diario Sur y Málaga Hoy vía sus RSS públicos; Mi TV solo muestra el titular y enlaza al medio.</p></section>
+    ${clubHistoryMarkup(club.id)}
     <section class="section-block"><div class="section-heading"><div><p class="eyebrow">OFICIAL</p><h2>Enlaces oficiales</h2></div></div>
     <div class="share-actions">${club.officialLinks.map(link => `<a class="secondary-button" href="${escapeHtml(link.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(link.label)} ↗</a>`).join("")}</div>
     <p class="agenda-disclaimer">Solo webs oficiales verificadas; sin reventa. Primer equipo masculino: el femenino y el filial no se mezclan en esta pantalla. Datos según la ventana cargada (unos 30 días) y las fuentes declaradas en cada bloque.</p></section>
@@ -2493,6 +2574,7 @@ function bindExtras(app) {
     render();
     loadClubStandings(state.clubTab);
   }));
+  app.querySelectorAll("[data-quiniela-load]").forEach(b => b.addEventListener("click", () => { loadQuinielaResults(); }));
   app.querySelectorAll("[data-club-standings-retry]").forEach(b => b.addEventListener("click", () => {
     state.clubStandings = { ...state.clubStandings, [b.dataset.clubStandingsRetry]: undefined };
     loadClubStandings(b.dataset.clubStandingsRetry);

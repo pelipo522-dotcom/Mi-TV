@@ -1,4 +1,4 @@
-const CACHE_NAME = "mi-tv-shell-v15";
+const CACHE_NAME = "mi-tv-shell-v16";
 const scopeUrl = new URL(self.registration.scope);
 // Núcleo imprescindible para arrancar sin red; los iconos son opcionales:
 // si uno falla (404 transitorio de Pages), la instalación no debe caerse.

@@ -959,3 +959,11 @@ html[data-theme="light"] .empty-state { background:#ffffff; }
 .push-capability h3{margin:12px 0 6px}
 .day-speech .primary-button,.upcoming-card .secondary-button{min-height:44px}
 html[data-theme="light"] .second-screen-score strong{color:#0b1524}
+
+/* Mi-TV 0.11.0 · Quiniela/Quinigol, efemérides e historia de club */
+.efemeride-anniversary{color:var(--accent,#7dd3fc);font-weight:700;font-size:12px}
+.efemerides-upcoming-title{margin:16px 0 6px;font-size:15px}
+.quiniela-game-title{margin:16px 0 6px;font-size:16px}
+.quiniela-column{font-size:18px;font-weight:800;letter-spacing:2px;margin:6px 0 10px;overflow-wrap:anywhere}
+.quiniela-sign{font-size:15px}
+.club-history-facts{margin:12px 0;padding-left:20px;color:var(--muted);font-size:13px;line-height:1.6}
