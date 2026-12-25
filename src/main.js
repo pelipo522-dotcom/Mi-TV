@@ -8,6 +8,7 @@ import { detectFavoriteEventUpdates, mergeEventSnapshot, detectPreMatchAlerts, n
 import { CLUBS, clubById, clubScreen, standingsContext } from "./features/club/club-mode-model.js";
 import { efemeridesForDay, nextEfemeride, upcomingEfemerides, anniversaryLabel, EFEMERIDES_NOTE } from "./features/extras/efemerides.js";
 import { LOTERIAS_RESULTS_URL, LOTERIAS_QUINIELA_URL, QUINIELA_NOTE, parseLoteriasResults, CLUB_HISTORY_NOTE, clubHistory, clubTrophyCount } from "./features/extras/tanda2-2026-model.js";
+import { STADIUM_DISTANCE_NOTE, TICKETS_NOTE, TICKETS_UNVERIFIED, stadiumsByDistance, officialTicketsForEvent } from "./features/extras/tanda3-2026-model.js";
 import { searchWatchSources, searchRadioSources } from "./features/watch/source-catalog.js";
 import { searchIptvPlaylists } from "./features/watch/iptv-playlists.js";
 import { parseM3U } from "./features/watch/m3u-parser.js";
@@ -43,7 +44,7 @@ import {
   readThemeMode, readTextSize, readLocalArray, readLocalObject, readLocalBoolean, readPlainPreference
 } from "./core/local-storage.js";
 
-const APP_VERSION = "0.11.0";
+const APP_VERSION = "0.12.0";
 
 const navigation = [
   { id: "home", label: "Inicio", icon: "⌂" },
@@ -1309,8 +1310,8 @@ function homeView() {
         <button class="quick-card" data-go="more"><span class="quick-icon orange">✦</span><strong>Alertas</strong><small>Avisos de tus equipos</small></button>
       </div>
     </section>
-    <section class="section-block coming-section"><div class="section-heading"><div><p class="eyebrow">YA EN MI TV</p><h2>La experiencia Mi TV</h2></div><span class="section-note">0.11.0</span></div>
-      <p class="muted-copy">Nuevo en 0.11.0: Quiniela y Quinigol con resultados oficiales de Loterías y Apuestas del Estado (intento de lectura de su página oficial y enlace oficial siempre visible), efemérides ampliadas con aniversarios («hace X años») y próximas fechas, e historia y palmarés verificados de Málaga CF y Unicaja en Modo Club. Y lo de antes: tarjeta de próximos partidos compartible con acceso directo para atajo de iOS, segunda pantalla de estadísticas, resumen hablado del día, tu temporada en PDF y avisos locales con el límite push de iOS declarado sin fingir servidor. Y lo de antes: radio legal por partido, modo derbi, alertas de fichajes, jugadores favoritos, agenda del finde por WhatsApp, partidos por canal, calendario de temporada, estadísticas en directo, provisional en vivo y nuevas competiciones: Segunda Federación, ASOBAL, UFC, LPGA y NWSL. Y lo de antes: aviso previo, goleadores, modo Málaga CF y Unicaja y efemérides verificadas. Y como siempre: competiciones y clasificaciones, perfiles, dónde verlo por vías autorizadas y radio deportiva española.</p>
+    <section class="section-block coming-section"><div class="section-heading"><div><p class="eyebrow">YA EN MI TV</p><h2>La experiencia Mi TV</h2></div><span class="section-note">0.12.0</span></div>
+      <p class="muted-copy">Nuevo en 0.12.0: mapa de estadios con distancias en línea recta desde Marbella y ruta en Mapas/Google, y entradas oficiales de 14 clubes verificadas (en Inicio y en Más; Marbella FC declarado sin portal verificado). Y lo de antes: Quiniela y Quinigol con resultados oficiales de Loterías y Apuestas del Estado (intento de lectura de su página oficial y enlace oficial siempre visible), efemérides ampliadas con aniversarios («hace X años») y próximas fechas, e historia y palmarés verificados de Málaga CF y Unicaja en Modo Club. Y lo de antes: tarjeta de próximos partidos compartible con acceso directo para atajo de iOS, segunda pantalla de estadísticas, resumen hablado del día, tu temporada en PDF y avisos locales con el límite push de iOS declarado sin fingir servidor. Y lo de antes: radio legal por partido, modo derbi, alertas de fichajes, jugadores favoritos, agenda del finde por WhatsApp, partidos por canal, calendario de temporada, estadísticas en directo, provisional en vivo y nuevas competiciones: Segunda Federación, ASOBAL, UFC, LPGA y NWSL. Y lo de antes: aviso previo, goleadores, modo Málaga CF y Unicaja y efemérides verificadas. Y como siempre: competiciones y clasificaciones, perfiles, dónde verlo por vías autorizadas y radio deportiva española.</p>
       <div class="quick-grid">
         <button class="quick-card" data-go="agenda"><span class="quick-icon green">▦</span><strong>Competiciones</strong><small>Agenda y clasificaciones</small></button>
         <button class="quick-card" data-go="search"><span class="quick-icon blue">⌕</span><strong>Perfiles</strong><small>Equipos y deportistas</small></button>
@@ -2145,7 +2146,7 @@ function clubEntryMarkup() {
     <p class="agenda-disclaimer">Pantalla única del primer equipo: próximo partido, resultados, clasificación si la fuente la publica, noticias y dónde verlo por vías legales.</p></section>`;
 }
 function homeExtrasMarkup() {
-  return phraseBlockMarkup() + daySpeechBlockMarkup() + upcomingCardMarkup() + secondScreenMarkup() + derbyMarkup() + efemeridesBlockMarkup() + quinielaBlockMarkup() + clubEntryMarkup() + nextMatchBigMarkup() + liveScoreboardMarkup() + transferAlertsMarkup() + favoritePlayersMarkup() + weekendMarkup() + byChannelMarkup() + motorBlockMarkup() + alcarazBlockMarkup();
+  return phraseBlockMarkup() + daySpeechBlockMarkup() + upcomingCardMarkup() + secondScreenMarkup() + derbyMarkup() + efemeridesBlockMarkup() + quinielaBlockMarkup() + stadiumsHomeMarkup() + clubEntryMarkup() + nextMatchBigMarkup() + liveScoreboardMarkup() + transferAlertsMarkup() + favoritePlayersMarkup() + weekendMarkup() + byChannelMarkup() + motorBlockMarkup() + alcarazBlockMarkup();
 }
 /* ===== Mi-TV 0.7.0 · Modo Málaga CF y Unicaja (mejora 10) ===== */
 async function loadClubStandings(clubId) {
@@ -2259,11 +2260,11 @@ function eventInsightsMarkup(event) {
   const weather = state.weatherByEvent[event.providerId + ":" + event.id];
   const coords = venueCoordinates(event);
   const links = [
-    linkBtn(officialTicketsLink(event), "🎟 Entradas oficiales"),
+    linkBtn(officialTicketsForEvent(event) || officialTicketsLink(event), "🎟 Entradas oficiales"),
     linkBtn(officialHighlightsLink(event), "▶ Resumen oficial"),
     linkBtn(officialPreviewLink(event), "📰 Previa oficial"),
-    directions?.apple ? `<a class="secondary-button" href="${escapeHtml(directions.apple)}" target="_blank" rel="noopener noreferrer">🧭 Cómo llegar (Mapas) ↗</a>` : "",
-    directions?.google ? `<a class="secondary-button" href="${escapeHtml(directions.google)}" target="_blank" rel="noopener noreferrer">Cómo llegar (Google) ↗</a>` : ""
+    directions?.appleMaps ? `<a class="secondary-button" href="${escapeHtml(directions.appleMaps)}" target="_blank" rel="noopener noreferrer">🧭 Cómo llegar (Mapas) ↗</a>` : "",
+    directions?.googleMaps ? `<a class="secondary-button" href="${escapeHtml(directions.googleMaps)}" target="_blank" rel="noopener noreferrer">Cómo llegar (Google) ↗</a>` : ""
   ].join("");
   const clubLinks = [event.home.name, event.away.name].flatMap(name => {
     const anthem = clubAnthemLink(name); const academy = academyAndWomensLinks(name);
@@ -2402,8 +2403,42 @@ function accessibilityMarkup() {
     ${state.speechMsg ? `<p class="sports-hint">${escapeHtml(state.speechMsg)}</p>` : ""}
     <p class="sports-hint">La voz la pone iOS (Ajustes → Accesibilidad → Contenido leído); Mi TV solo le pasa el texto de los marcadores cargados.</p></section>`;
 }
+
+/* ===== Mi-TV 0.12.0 · Tanda 3 (ítems 6 y 7) ===== */
+function stadiumRowMarkup(item, maxKm) {
+  const pct = maxKm > 0 ? Math.max(2, Math.round((item.km / maxKm) * 100)) : 2;
+  return `<div class="stadium-row"><div class="stadium-row-head"><strong>${escapeHtml(item.stadium)}</strong><span class="stadium-km">${escapeHtml(item.kmLabel)}</span></div>
+    <small>${escapeHtml(item.club)} · ${escapeHtml(item.city)} · en línea recta desde Marbella</small>
+    <div class="stadium-bar" aria-hidden="true"><span style="width:${pct}%"></span></div>
+    ${item.note ? `<p class="sports-hint">${escapeHtml(item.note)}</p>` : ""}
+    <div class="share-actions">
+      <a class="secondary-button" href="${escapeHtml(item.route.appleMaps)}" target="_blank" rel="noopener noreferrer">🧭 Ruta en Mapas ↗</a>
+      <a class="secondary-button" href="${escapeHtml(item.route.googleMaps)}" target="_blank" rel="noopener noreferrer">Ruta en Google ↗</a>
+      ${item.ticketsUrl ? `<a class="secondary-button" href="${escapeHtml(item.ticketsUrl)}" target="_blank" rel="noopener noreferrer">🎟 Entradas oficiales ↗</a>` : '<span class="sports-hint">🎟 Sin portal oficial de entradas verificado (25-12-2026)</span>'}
+    </div></div>`;
+}
+function stadiumsMarkup() {
+  const items = stadiumsByDistance();
+  const maxKm = items.length ? items[items.length - 1].km : 0;
+  const unverified = TICKETS_UNVERIFIED.map(u => `<p class="sports-hint"><strong>${escapeHtml(u.club)}:</strong> ${escapeHtml(u.note)}</p>`).join("");
+  return `<section class="section-block stadiums-block" id="mapa-estadios"><div class="section-heading"><div><p class="eyebrow">DESDE MARBELLA · 0.12.0</p><h2>Mapa de estadios y entradas oficiales</h2></div><span class="section-note">${items.length} RECINTOS</span></div>
+    <p class="sports-hint">${escapeHtml(STADIUM_DISTANCE_NOTE)}</p>
+    ${items.map(item => stadiumRowMarkup(item, maxKm)).join("")}
+    <h3>Entradas oficiales</h3>
+    <p class="sports-hint">${escapeHtml(TICKETS_NOTE)}</p>
+    ${unverified}</section>`;
+}
+function stadiumsHomeMarkup() {
+  const items = stadiumsByDistance();
+  const nearest = items.slice(0, 5);
+  const maxKm = items.length ? items[items.length - 1].km : 0;
+  return `<section class="section-block stadiums-block"><div class="section-heading"><div><p class="eyebrow">DESDE MARBELLA · NUEVO EN 0.12.0</p><h2>Mapa de estadios y entradas oficiales</h2></div><span class="section-note">${items.length} RECINTOS</span></div>
+    <p class="sports-hint">Los más cercanos en línea recta desde Marbella. La lista completa, con ruta en Mapas/Google y entradas oficiales verificadas de 14 clubes, está en Más.</p>
+    ${nearest.map(item => stadiumRowMarkup(item, maxKm)).join("")}
+    <div class="share-actions"><button class="secondary-button" type="button" data-go="more">Ver todos en Más</button></div></section>`;
+}
 function moreExtrasMarkup() {
-  return appearanceExtrasMarkup() + accessibilityMarkup() + seasonSummaryMarkup() + monthlyHistoryMarkup() + porraExtrasMarkup() + quizStreakMarkup() + monthCalendarMarkup() + savedMarkup() + backupMarkup();
+  return stadiumsMarkup() + appearanceExtrasMarkup() + accessibilityMarkup() + seasonSummaryMarkup() + monthlyHistoryMarkup() + porraExtrasMarkup() + quizStreakMarkup() + monthCalendarMarkup() + savedMarkup() + backupMarkup();
 }
 function applyThemeMode() {
   if (state.themeMode === "auto") {

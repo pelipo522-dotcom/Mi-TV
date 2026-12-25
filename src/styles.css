@@ -967,3 +967,14 @@ html[data-theme="light"] .second-screen-score strong{color:#0b1524}
 .quiniela-column{font-size:18px;font-weight:800;letter-spacing:2px;margin:6px 0 10px;overflow-wrap:anywhere}
 .quiniela-sign{font-size:15px}
 .club-history-facts{margin:12px 0;padding-left:20px;color:var(--muted);font-size:13px;line-height:1.6}
+
+/* Mi-TV 0.12.0 · Mapa de estadios desde Marbella y entradas oficiales */
+.stadium-row{padding:12px 0;border-bottom:1px solid var(--border)}
+.stadium-row:last-of-type{border-bottom:none}
+.stadium-row-head{display:flex;justify-content:space-between;gap:12px;align-items:baseline}
+.stadium-row-head strong{font-size:15px}
+.stadium-km{font-weight:800;color:var(--accent,#7dd3fc);white-space:nowrap}
+.stadium-row small{display:block;color:var(--muted);margin:2px 0 8px}
+.stadium-bar{height:6px;border-radius:3px;background:var(--surface-2);overflow:hidden;margin-bottom:10px}
+.stadium-bar span{display:block;height:100%;background:var(--accent,#31d6a0);border-radius:3px}
+.stadiums-block h3{margin:16px 0 6px}
