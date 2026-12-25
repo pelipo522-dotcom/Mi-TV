@@ -165,9 +165,9 @@ function isCheckBeforePromisingFree(option) {
  *   checkExcludedCount,// recuento de los anteriores, para declararlo en la UI
  *   totalCount         // eventos examinados
  * }
- * Con el catálogo actual de watch-options.js no existe ninguna opción
- * gratis + spainAccess "si", así que `events` saldrá vacío y casi todo lo
- * potencialmente gratuito caerá en checkExcluded: la UI debe decirlo así.
+ * Solo entra lo gratis + spainAccess "si" confirmado (p. ej. promociones
+ * fechadas de DAZN en Navidad 2026, que caducan); lo demás potencialmente
+ * gratuito cae en checkExcluded y la UI debe decirlo así.
  */
 export function filterFreeInSpain(events, watchOptionsFor) {
   if (typeof watchOptionsFor !== "function") {

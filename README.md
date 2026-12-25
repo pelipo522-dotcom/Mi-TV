@@ -22,7 +22,11 @@ npm run build
 npm run preview
 ```
 
-## Current implementation (0.12.0)
+## Current implementation (0.12.1)
+
+0.12.1 adds the dated «gratis en DAZN con registro» notice in «Dónde verlo» and the «Solo gratis en España» filter for Premier League Boxing Day (26-12-2026, verified on DAZN) and Liga Endesa (27 and 30-12-2026, verified on ACB), expiring at the end of each match day (Europe/Madrid) so no stale free claim remains; outside those dates both competitions show DAZN as paid in Spain.
+
+## Previous implementation (0.12.0)
 
 0.12.0 is tanda 3 of the 2026-12-25 approved list (items 6, 7). Item 6 (stadium map with distances from Marbella): 15 venues (Marbella FC's provisional Banús Football Center, La Rosaleda, Martín Carpena, Sánchez-Pizjuán, La Cartuja as Real Betis' provisional home since 2025/26, Nuevo Mirandilla, Nuevo Los Cármenes, UD Almería Stadium, Nuevo Arcángel, Mestalla, Bernabéu, Metropolitano, Spotify Camp Nou with partial capacity in 2026/27, San Mamés, Anoeta) with coordinates consulted on 2026-12-25, straight-line (haversine) distance from a Marbella reference point declared as such (never road kilometres or travel times, which the maps app computes), and Apple Maps/Google Maps route links from Marbella to each venue; provisional venues are declared. Item 7 (official tickets for more clubs): official club ticket portals verified on 2026-12-25 for 14 clubs (Málaga CF, Unicaja, Sevilla FC, Real Betis, Cádiz CF, Granada CF, UD Almería, Córdoba CF, Real Madrid, FC Barcelona, Atlético de Madrid, Athletic Club, Real Sociedad, Valencia CF), shown in the stadium list and on match cards when the home club matches; Marbella FC is declared without a verified general ticket portal and no link is invented for it or any unlisted club; no resale is linked. Also fixes the match-card "Cómo llegar" buttons, which read the wrong property names and never appeared. The news robot and local data are untouched.
 

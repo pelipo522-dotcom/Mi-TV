@@ -51,7 +51,7 @@ export function watchOptionsMarkup(event) {
           <span class="watch-option-badge check">${escapeHtml(option.territory)} · ${escapeHtml(registrationLabel(option))}</span>
         </div>
         <p class="watch-option-note">${escapeHtml(option.note)}</p>
-        <p class="watch-option-note">Datos verificados el ${escapeHtml(option.verifiedAt)} · fuente ${escapeHtml(option.sourceType)}.</p>
+        <p class="watch-option-note">Datos verificados el ${escapeHtml(option.verifiedAt)} · fuente ${escapeHtml(option.sourceType)}${option.expiresAt ? ` · aviso con caducidad: ${escapeHtml(option.expiresAt.slice(0, 10))}` : ""}.</p>
       </div>
       ${option.url && option.recommended !== false
         ? `<a class="watch-option-link" href="${escapeHtml(option.url)}" target="_blank" rel="noopener noreferrer">Abrir servicio oficial ↗</a>`

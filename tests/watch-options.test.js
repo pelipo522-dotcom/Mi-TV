@@ -122,14 +122,18 @@ test("competición desconocida: sin opciones y nota honesta, sin inventar", () =
   assert.deepEqual(getWatchOptions("").options, []);
 });
 
-test("Premier League no cae en LaLiga", () => {
+test("Premier League no cae en LaLiga: DAZN de pago fuera de promoción", () => {
   const { options } = getWatchOptions({
     competition: "Premier League",
     title: "Arsenal vs Chelsea",
     sport: "football",
-  });
+    startTime: "2026-12-19T15:00:00.000Z",
+  }, { now: new Date("2026-12-19T10:00:00.000Z") });
 
-  assert.deepEqual(options, []);
+  assert.equal(options.length, 1);
+  assert.equal(options[0].id, "premier-league-dazn");
+  assert.equal(options[0].accessType, "pago");
+  assert.equal(options.some((item) => item.service.includes("LaLiga")), false);
 });
 
 test("UEFA Youth League: gratis en UEFA.tv con acceso en España a comprobar", () => {

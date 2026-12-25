@@ -31,6 +31,8 @@ const URLS = {
   nwslPlus: "https://plus.nwslsoccer.com/",
   fiba3x3Youtube: "https://www.youtube.com/@FIBA3x3",
   redBullTv: "https://www.redbull.tv/en_US",
+  daznBoxingDay2026: "https://www.dazn.com/es-ES/news/futbol/boxing-day-partidos-fechas-horarios-canal-tv-donde-ver-online-premier-league-navidad-espana/5njoykah16xx1xz329g5oup06",
+  acbDaznNavidad2026: "https://acb.com/es/liga/noticias/dazn-regala-liga-endesa-por-navidad-todos-los-partidos-del-27-y-30-de-diciembre-gratis-146752",
 };
 
 // Rellena los campos comunes de una opción. Cada opción devuelta por
@@ -375,6 +377,31 @@ export const watchOptionRules = [
     ],
   },
   {
+    id: "premier-league",
+    label: "Premier League",
+    patterns: ["premier league"],
+    excludePatterns: ["femenina", "women", "womens"],
+    excludeSports: NON_FOOTBALL_SPORTS,
+    options: [
+      daznPagoEspana(
+        "premier-league-dazn",
+        "Premier League en España en DAZN; comprueba que este partido entra en el paquete contratado.",
+      ),
+    ],
+  },
+  {
+    id: "liga-endesa-acb",
+    label: "Liga Endesa ACB",
+    patterns: ["liga endesa", "liga acb", "spanish liga acb"],
+    excludePatterns: ["femenina", "women", "minicopa", "copa del rey"],
+    options: [
+      daznPagoEspana(
+        "liga-endesa-dazn",
+        "Liga Endesa en España en DAZN; comprueba que este partido entra en el paquete contratado.",
+      ),
+    ],
+  },
+  {
     id: "nfl",
     label: "NFL",
     patterns: ["nfl", "national football league"],
@@ -667,10 +694,71 @@ function buildNote(rule, options) {
   return parts.join(" ");
 }
 
+
+// Promociones gratuitas verificadas y fechadas (Navidad 2026). Cada aviso
+// solo se aplica a partidos de su competición en la fecha indicada
+// (Europe/Madrid) y caduca al terminar ese día: pasada la caducidad no se
+// muestra, para que nunca quede un «gratis» obsoleto en la app.
+const DATED_FREE_PROMOS = [
+  {
+    ruleId: "premier-league",
+    dates: ["2026-12-26"],
+    option: option({
+      id: "premier-league-boxing-day-dazn-gratis-2026",
+      service: "DAZN — gratis con registro",
+      accessType: "gratis",
+      territory: "España",
+      spainAccess: "si",
+      registration: "si",
+      url: URLS.daznBoxingDay2026,
+      verifiedAt: "2026-12-25",
+      note: "Boxing Day gratis en DAZN con registro, sin plan de pago, según DAZN (campaña navideña de 7 días). Aviso válido solo para los partidos de Premier League del 26-12-2026; caduca al terminar ese día.",
+    }),
+  },
+  {
+    ruleId: "liga-endesa-acb",
+    dates: ["2026-12-27", "2026-12-30"],
+    option: option({
+      id: "liga-endesa-dazn-gratis-navidad-2026",
+      service: "DAZN — gratis con registro",
+      accessType: "gratis",
+      territory: "España",
+      spainAccess: "si",
+      registration: "si",
+      url: URLS.acbDaznNavidad2026,
+      verifiedAt: "2026-12-25",
+      note: "Liga Endesa gratis en DAZN con registro, sin suscripción, según la ACB: todos los partidos del 27 y del 30-12-2026. Aviso válido solo para esos días; caduca al terminar el día del partido.",
+    }),
+  },
+];
+
+function madridDateISO(value) {
+  const time = value instanceof Date ? value.getTime() : Date.parse(value ?? "");
+  if (!Number.isFinite(time)) return null;
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Europe/Madrid", year: "numeric", month: "2-digit", day: "2-digit",
+  }).format(new Date(time));
+}
+
+function activePromo(rule, event, now) {
+  if (!rule || !event || typeof event !== "object") return null;
+  const eventDate = madridDateISO(event.startTime ?? event.eventDate);
+  if (!eventDate) return null;
+  const promo = DATED_FREE_PROMOS.find(
+    (item) => item.ruleId === rule.id && item.dates.includes(eventDate),
+  );
+  if (!promo) return null;
+  // Caduca al terminar el día del partido en Madrid (23:59:59 CET = 22:59:59Z).
+  const expiresAt = `${eventDate}T22:59:59.000Z`;
+  const nowTime = now instanceof Date ? now.getTime() : Date.parse(now ?? "");
+  if (Number.isFinite(nowTime) && nowTime > Date.parse(expiresAt)) return null;
+  return { ...promo.option, expiresAt };
+}
+
 // Devuelve dónde ver un evento de forma legal según su competición/título.
 // Función pura: no muta el evento ni las reglas, y devuelve copias de las
 // opciones. Sin regla conocida: { options: [], note: <nota honesta> }.
-export function getWatchOptions(event) {
+export function getWatchOptions(event, { now = new Date() } = {}) {
   const { haystack, sport } = eventTexts(event);
   const rule = watchOptionRules.find((candidate) => ruleMatches(candidate, haystack, sport));
 
@@ -681,6 +769,12 @@ export function getWatchOptions(event) {
     };
   }
 
-  const options = rule.options.map((item) => ({ ...item }));
+  let options = rule.options.map((item) => ({ ...item }));
+  const promo = activePromo(rule, event, now);
+  if (promo) {
+    // La promoción sustituye a la opción DAZN de pago de ese día para no
+    // mostrar a la vez «gratis con registro» y «pago» del mismo servicio.
+    options = [promo, ...options.filter((item) => item.service !== "DAZN")];
+  }
   return { options, note: buildNote(rule, options) };
 }
