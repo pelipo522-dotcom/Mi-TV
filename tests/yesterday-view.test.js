@@ -77,15 +77,15 @@ test("regresión: si el render de la vista falla, el error es visible (nunca sil
   assert.match(html, /o\.map is not a function/);
 });
 
-test("0.12.1 (regresión 0.9.2): versión, SW v18 y cableado de la vista segura en main", async () => {
+test("0.12.2 (regresión 0.9.2): versión, SW v19 y cableado de la vista segura en main", async () => {
   const [main, pkg, sw] = await Promise.all([
     readFile(new URL("../src/main.js", import.meta.url), "utf8"),
     readFile(new URL("../package.json", import.meta.url), "utf8"),
     readFile(new URL("../public/sw.js", import.meta.url), "utf8")
   ]);
-  assert.equal(JSON.parse(pkg).version, "0.12.1");
-  assert.match(sw, /mi-tv-shell-v18/);
-  assert.match(main, /section-note">0\.12\.1</);
+  assert.equal(JSON.parse(pkg).version, "0.12.2");
+  assert.match(sw, /mi-tv-shell-v19/);
+  assert.match(main, /section-note">0\.12\.2</);
   assert.match(main, /safeYesterdayMarkup\(/);
   assert.doesNotMatch(main, /yesterdayGroups\.map/);
 });

@@ -1,6 +1,6 @@
-// Mi-TV 0.12.1 · Aviso «gratis en DAZN con registro» Navidad 2026:
-// Boxing Day Premier League 26-12 y Liga Endesa 27/30-12, verificado en
-// DAZN/ACB, con caducidad al terminar el día del partido (Europe/Madrid).
+// Mi-TV 0.12.2 · Aviso «gratis en DAZN con registro» Navidad 2026:
+// Premier League 26/27/29/30-12 (jornadas 17 y 18) y Liga Endesa 27/30-12,
+// verificado en DAZN/ACB, caducidad al terminar el día (Europe/Madrid).
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
@@ -20,9 +20,9 @@ test("Boxing Day 26-12: gratis en DAZN con registro, sin DAZN de pago a la vez",
   assert.equal(promo.accessType, "gratis");
   assert.equal(promo.spainAccess, "si");
   assert.equal(promo.registration, "si");
-  assert.equal(promo.verifiedAt, "2026-12-25");
+  assert.equal(promo.verifiedAt, "2026-12-26");
   assert.match(promo.url, /^https:\/\/www\.dazn\.com\//);
-  assert.match(promo.note, /26-12-2026/);
+  assert.match(promo.note, /26, 27, 29 y 30-12-2026/);
   assert.equal(promo.expiresAt, "2026-12-26T22:59:59.000Z");
   assert.equal(options.some((o) => o.accessType === "pago"), false);
   assert.doesNotMatch(note, /No consta una opción gratuita/);
@@ -39,9 +39,26 @@ test("Liga Endesa 27 y 30-12: gratis en DAZN con registro según ACB", () => {
   }
 });
 
-test("fuera de fecha no hay gratis: Premier 27-12 y Endesa 28-12 vuelven a pago", () => {
-  const pl27 = getWatchOptions({ ...boxing, startTime: "2026-12-27T14:00:00.000Z" }, BEFORE);
-  assert.equal(pl27.options.some((o) => o.accessType === "gratis"), false);
+test("Premier 27, 29 y 30-12: también gratis en DAZN con registro", () => {
+  const dias = [
+    ["2026-12-27T14:00:00.000Z", "Coventry City vs Chelsea"],
+    ["2026-12-29T19:30:00.000Z", "Tottenham vs Brighton"],
+    ["2026-12-30T20:15:00.000Z", "Aston Villa vs Liverpool"],
+  ];
+  for (const [startTime, title] of dias) {
+    const { options } = getWatchOptions({ ...boxing, startTime, title }, BEFORE);
+    assert.equal(options[0].service, "DAZN — gratis con registro", title);
+    assert.equal(options[0].accessType, "gratis", title);
+    assert.equal(options.some((o) => o.accessType === "pago"), false, title);
+    assert.equal(options[0].expiresAt, `${startTime.slice(0, 10)}T22:59:59.000Z`, title);
+  }
+});
+
+test("fuera de fecha no hay gratis: Premier 28/31-12 y Endesa 28-12 vuelven a pago", () => {
+  for (const startTime of ["2026-12-28T14:00:00.000Z", "2026-12-31T14:00:00.000Z"]) {
+    const pl = getWatchOptions({ ...boxing, startTime }, BEFORE);
+    assert.equal(pl.options.some((o) => o.accessType === "gratis"), false, startTime);
+  }
   const acb28 = getWatchOptions({ ...endesa27, startTime: "2026-12-28T15:30:00.000Z" }, BEFORE);
   assert.equal(acb28.options.some((o) => o.accessType === "gratis"), false);
   assert.equal(acb28.options[0].accessType, "pago");
@@ -56,9 +73,10 @@ test("caducidad: pasado el día del partido el aviso desaparece", () => {
 });
 
 test("filtro Solo gratis en España incluye Boxing Day y Liga Endesa en fecha", () => {
-  const result = filterFreeInSpain([boxing, endesa27, endesa30],
+  const pl29 = { ...boxing, title: "Tottenham vs Brighton", startTime: "2026-12-29T19:30:00.000Z" };
+  const result = filterFreeInSpain([boxing, pl29, endesa27, endesa30],
     (e) => getWatchOptions(e, BEFORE));
-  assert.equal(result.events.length, 3);
+  assert.equal(result.events.length, 4);
 });
 
 test("vista Dónde verlo muestra el aviso y su caducidad", () => {
@@ -72,12 +90,12 @@ test("vista Dónde verlo muestra el aviso y su caducidad", () => {
   }
 });
 
-test("UI 0.12.1: versión y SW v18", async () => {
+test("UI 0.12.2: versión y SW v19", async () => {
   const pkg = JSON.parse(await readFile(new URL("../package.json", import.meta.url), "utf8"));
   const sw = await readFile(new URL("../public/sw.js", import.meta.url), "utf8");
   const main = await readFile(new URL("../src/main.js", import.meta.url), "utf8");
-  assert.equal(pkg.version, "0.12.1");
-  assert.match(sw, /mi-tv-shell-v18/);
-  assert.match(main, /APP_VERSION = "0\.12\.1"/);
+  assert.equal(pkg.version, "0.12.2");
+  assert.match(sw, /mi-tv-shell-v19/);
+  assert.match(main, /APP_VERSION = "0\.12\.2"/);
   assert.match(main, /gratis en DAZN con registro/);
 });

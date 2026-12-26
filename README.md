@@ -22,9 +22,9 @@ npm run build
 npm run preview
 ```
 
-## Current implementation (0.12.1)
+## Current implementation (0.12.2)
 
-0.12.1 adds the dated «gratis en DAZN con registro» notice in «Dónde verlo» and the «Solo gratis en España» filter for Premier League Boxing Day (26-12-2026, verified on DAZN) and Liga Endesa (27 and 30-12-2026, verified on ACB), expiring at the end of each match day (Europe/Madrid) so no stale free claim remains; outside those dates both competitions show DAZN as paid in Spain.
+0.12.2 extends the dated «gratis en DAZN con registro» notice in «Dónde verlo» and the «Solo gratis en España» filter for Premier League matchdays 17-18 (26, 27, 29 and 30-12-2026, verified on DAZN) and Liga Endesa (27 and 30-12-2026, verified on ACB), expiring at the end of each match day (Europe/Madrid) so no stale free claim remains; outside those dates both competitions show DAZN as paid in Spain.
 
 ## Previous implementation (0.12.0)
 

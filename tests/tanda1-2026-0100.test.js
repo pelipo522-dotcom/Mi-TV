@@ -168,17 +168,17 @@ test("item 10: PDF de tu temporada válido, en el dispositivo", () => {
   assert.ok(many.pages >= 2);
 });
 
-test("UI 0.12.1: versión, SW v18 y cableado de la tanda 1", async () => {
+test("UI 0.12.2: versión, SW v19 y cableado de la tanda 1", async () => {
   const [main, pkg, sw, manifest] = await Promise.all([
     readFile(new URL("../src/main.js", import.meta.url), "utf8"),
     readFile(new URL("../package.json", import.meta.url), "utf8"),
     readFile(new URL("../public/sw.js", import.meta.url), "utf8"),
     readFile(new URL("../public/manifest.webmanifest", import.meta.url), "utf8")
   ]);
-  assert.equal(JSON.parse(pkg).version, "0.12.1");
-  assert.match(main, /const APP_VERSION = "0\.12\.1"/);
-  assert.match(main, /section-note">0\.12\.1</);
-  assert.match(sw, /mi-tv-shell-v18/);
+  assert.equal(JSON.parse(pkg).version, "0.12.2");
+  assert.match(main, /const APP_VERSION = "0\.12\.2"/);
+  assert.match(main, /section-note">0\.12\.2</);
+  assert.match(sw, /mi-tv-shell-v19/);
   assert.match(sw, /addEventListener\("push"/);
   assert.match(sw, /addEventListener\("notificationclick"/);
   assert.match(sw, /addEventListener\("pushsubscriptionchange"/);

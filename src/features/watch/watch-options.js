@@ -702,17 +702,17 @@ function buildNote(rule, options) {
 const DATED_FREE_PROMOS = [
   {
     ruleId: "premier-league",
-    dates: ["2026-12-26"],
+    dates: ["2026-12-26", "2026-12-27", "2026-12-29", "2026-12-30"],
     option: option({
-      id: "premier-league-boxing-day-dazn-gratis-2026",
+      id: "premier-league-navidad-dazn-gratis-2026",
       service: "DAZN — gratis con registro",
       accessType: "gratis",
       territory: "España",
       spainAccess: "si",
       registration: "si",
       url: URLS.daznBoxingDay2026,
-      verifiedAt: "2026-12-25",
-      note: "Boxing Day gratis en DAZN con registro, sin plan de pago, según DAZN (campaña navideña de 7 días). Aviso válido solo para los partidos de Premier League del 26-12-2026; caduca al terminar ese día.",
+      verifiedAt: "2026-12-26",
+      note: "Premier League gratis en DAZN con registro, sin plan de pago, según DAZN (campaña navideña de 7 días, solo registro): jornadas 17 y 18, 20 partidos del 26 al 30-12-2026. Aviso válido solo para los partidos del 26, 27, 29 y 30-12-2026; caduca al terminar el día del partido.",
     }),
   },
   {

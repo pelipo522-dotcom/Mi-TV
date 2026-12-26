@@ -116,17 +116,17 @@ test("ítem 7: no verificados devuelven null declarado, sin falsos positivos", (
   assert.equal(officialTicketsForEvent(null), null);
 });
 
-test("UI 0.12.1: versión, SW v18, cableado tanda 3 y bug de direcciones corregido", async () => {
+test("UI 0.12.2: versión, SW v19, cableado tanda 3 y bug de direcciones corregido", async () => {
   const [main, sw, pkg, index] = await Promise.all([
     readFile(new URL("../src/main.js", import.meta.url), "utf8"),
     readFile(new URL("../public/sw.js", import.meta.url), "utf8"),
     readFile(new URL("../package.json", import.meta.url), "utf8"),
     readFile(new URL("../index.html", import.meta.url), "utf8")
   ]);
-  assert.equal(JSON.parse(pkg).version, "0.12.1");
-  assert.match(main, /const APP_VERSION = "0\.12\.1"/);
-  assert.match(main, /section-note">0\.12\.1</);
-  assert.match(sw, /mi-tv-shell-v18/);
+  assert.equal(JSON.parse(pkg).version, "0.12.2");
+  assert.match(main, /const APP_VERSION = "0\.12\.2"/);
+  assert.match(main, /section-note">0\.12\.2</);
+  assert.match(sw, /mi-tv-shell-v19/);
   assert.match(main, /stadiumsHomeMarkup\(\)/);
   assert.match(main, /stadiumsMarkup\(\) \+ appearanceExtrasMarkup/);
   assert.match(main, /Mapa de estadios y entradas oficiales/);

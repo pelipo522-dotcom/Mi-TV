@@ -100,17 +100,17 @@ test("item 5: palmarés verificado Málaga CF y Unicaja con fuentes oficiales", 
   assert.match(unicajaTitles, /Basketball Champions League 2023\/24,2024\/25/);
 });
 
-test("UI 0.12.1: versión, SW v18, CSP SELAE y cableado de la tanda 2", async () => {
+test("UI 0.12.2: versión, SW v19, CSP SELAE y cableado de la tanda 2", async () => {
   const [main, sw, pkg, index] = await Promise.all([
     readFile(new URL("../src/main.js", import.meta.url), "utf8"),
     readFile(new URL("../public/sw.js", import.meta.url), "utf8"),
     readFile(new URL("../package.json", import.meta.url), "utf8"),
     readFile(new URL("../index.html", import.meta.url), "utf8")
   ]);
-  assert.equal(JSON.parse(pkg).version, "0.12.1");
-  assert.match(main, /const APP_VERSION = "0\.12\.1"/);
-  assert.match(main, /section-note">0\.12\.1</);
-  assert.match(sw, /mi-tv-shell-v18/);
+  assert.equal(JSON.parse(pkg).version, "0.12.2");
+  assert.match(main, /const APP_VERSION = "0\.12\.2"/);
+  assert.match(main, /section-note">0\.12\.2</);
+  assert.match(sw, /mi-tv-shell-v19/);
   assert.match(index, /connect-src[^"]*https:\/\/www\.loteriasyapuestas\.es/);
   assert.match(main, /quinielaBlockMarkup\(\)/);
   assert.match(main, /data-quiniela-load/);
